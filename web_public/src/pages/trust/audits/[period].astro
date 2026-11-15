@@ -3,6 +3,7 @@ import Base from "../../../layouts/Base.astro";
 import {
   audits,
   auditUrl,
+  withBase,
   formatDate,
   formatPercent,
   type BiasAudit,
@@ -127,7 +128,7 @@ const flagged = audit.domain_coverage.filter((row) => row.flagged);
     <dd>{audit.corrections.methodology_updates}</dd>
   </dl>
   <p class="prose">
-    Every correction is listed on our <a href="/trust/corrections/">corrections page</a>.
+    Every correction is listed on our <a href={withBase("/trust/corrections/")}>corrections page</a>.
   </p>
 
   {

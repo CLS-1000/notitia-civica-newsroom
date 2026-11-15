@@ -9,8 +9,10 @@ background threads and report through HTMX polling.
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Any, Final
@@ -42,6 +44,77 @@ TIERS: Final = {
     "tier_3_tertiary": "Tier 3 · Tertiary",
     "tier_4_unverified": "Tier 4 · Unverified",
 }
+
+
+
+SERIES_OPTIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("wsb", "World State Brief"),
+    ("narr-ops", "Narrative Operations"),
+    ("cib", "Civic Intelligence"),
+    ("cong-int", "Congressional Intelligence"),
+    ("fin", "Financial"),
+)
+SERIES_CODES: Final[frozenset[str]] = frozenset(code for code, _ in SERIES_OPTIONS)
+
+STAGE_OPTIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("breaking", "Breaking Signal"),
+    ("developing", "Developing Context"),
+    ("synthesis", "Verified Synthesis"),
+    ("reference", "Living Reference"),
+)
+STAGE_CODES: Final[frozenset[str]] = frozenset(code for code, _ in STAGE_OPTIONS)
+
+
+def load_presentation(path: Path) -> dict[str, dict[str, Any]]:
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def save_presentation_entry(path: Path, slug: str, entry: dict[str, Any]) -> None:
+    data = load_presentation(path)
+    data[slug] = entry
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2, sort_keys=True) + "\n"
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, delete=False
+    ) as tmp:
+        tmp.write(payload)
+        tmp_path = Path(tmp.name)
+    tmp_path.replace(path)
+
+
+def presentation_warnings(
+    articles: list[dict[str, Any]], presentation: dict[str, dict[str, Any]]
+) -> list[str]:
+    warnings: list[str] = []
+    known_threads = {
+        str(meta.get("thread")).strip()
+        for meta in presentation.values()
+        if isinstance(meta, dict) and str(meta.get("thread") or "").strip()
+    }
+    for article in articles:
+        slug = str(article["slug"])
+        meta = presentation.get(slug)
+        if not isinstance(meta, dict):
+            warnings.append(
+                f"{slug}: missing entry in presentation.json (will render unlabelled in stream)"
+            )
+            continue
+        series = str(meta.get("series") or "").strip()
+        stage = str(meta.get("stage") or "").strip()
+        if series not in SERIES_CODES or stage not in STAGE_CODES:
+            warnings.append(
+                f"{slug}: incomplete series or stage in presentation.json"
+            )
+        thread = str(meta.get("thread") or "").strip()
+        if thread and thread not in known_threads:
+            warnings.append(f"{slug}: unknown thread {thread!r}")
+    return warnings
 
 
 def status_badge(dsn: str) -> dict[str, Any]:
@@ -353,11 +426,16 @@ def register(
 
     @app.get("/publish", response_class=HTMLResponse)
     def publish_page(request: Request) -> HTMLResponse:
+        rows = signed_articles()
+        pres_path = deployer.config.web_public / "src" / "data" / "presentation.json"
+        presentation = load_presentation(pres_path)
         return page(
             request,
             "publish.html",
             "publish",
-            articles=signed_articles(),
+            articles=rows,
+            presentation=presentation,
+            preflight_warnings=presentation_warnings(rows, presentation),
             **deploy_context(),
         )
 

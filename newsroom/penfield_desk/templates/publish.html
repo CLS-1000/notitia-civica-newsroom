@@ -28,6 +28,16 @@
         <li>Copy <code>dist/</code> into <code>{{ config.target }}</code> (.git untouched, nothing deleted)</li>
         <li>Commit only the copied files and push to GitHub Pages</li>
       </ol>
+      {% if preflight_warnings %}
+      <div class="preflight-warnings" role="status">
+        <strong>Pre-flight presentation notes (non-blocking):</strong>
+        <ul>
+          {% for warn in preflight_warnings %}
+          <li>{{ warn }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
       <button class="publish" type="button" hx-post="/publish/deploy" hx-target="#deploy-log" hx-swap="outerHTML" hx-confirm="Export, build, and push the public site now?"{% if run and run.running %} disabled{% endif %}>Build &amp; Sync to Public Site</button>
       {% include "_deploy_log.html" %}
     </section>

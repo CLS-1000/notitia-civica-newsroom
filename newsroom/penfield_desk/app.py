@@ -59,6 +59,14 @@ from newsroom.penfield_desk.claude_drafter import (
     DraftError,
     DraftSource,
 )
+from newsroom.penfield_desk.cockpit import (
+    SERIES_CODES,
+    SERIES_OPTIONS,
+    STAGE_CODES,
+    STAGE_OPTIONS,
+    load_presentation,
+    save_presentation_entry,
+)
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import Fleet
 from newsroom.penfield_desk.manual_drafter import default_drafter
@@ -257,6 +265,34 @@ def no_allegations_from_form(form: dict[str, Any]) -> bool:
     return form.get("no_allegations_attested") == "on"
 
 
+
+_THREAD_SLUG: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def presentation_from_form(form: dict[str, Any]) -> dict[str, Any] | None:
+    series = str(form.get("pres_series", "")).strip()
+    stage = str(form.get("pres_stage", "")).strip()
+    jurisdiction = str(form.get("pres_jurisdiction", "")).strip().lower()
+    raw_topics = str(form.get("pres_topics", ""))
+    topics = [
+        re.sub(r"[^a-z0-9-]+", "-", item.strip().lower()).strip("-")
+        for item in raw_topics.split(",")
+        if item.strip()
+    ]
+    topics = [t for t in topics if t]
+    raw_thread = str(form.get("pres_thread", "")).strip().lower()
+    thread = raw_thread if raw_thread and _THREAD_SLUG.fullmatch(raw_thread) else None
+    if not any([series in SERIES_CODES, stage in STAGE_CODES, jurisdiction, topics, thread]):
+        return None
+    return {
+        "series": series if series in SERIES_CODES else None,
+        "stage": stage if stage in STAGE_CODES else None,
+        "thread": thread,
+        "jurisdiction": jurisdiction or None,
+        "topics": topics,
+    }
+
+
 def checks_from_form(form: dict[str, Any]) -> dict[str, bool]:
     return {name: form.get(f"check__{name}") == "on" for name in REQUIRED_CHECKS}
 
@@ -284,11 +320,15 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
     templates = Jinja2Templates(directory=_HERE / "templates")
+    active_deployer = deployer or Deployer(DeployConfig(dsn=database))
+    presentation_path = (
+        active_deployer.config.web_public / "src" / "data" / "presentation.json"
+    )
     cockpit.register(
         app,
         templates,
         fleet=fleet or Fleet(database, DEFAULT_RUN_LOG),
-        deployer=deployer or Deployer(DeployConfig(dsn=database)),
+        deployer=active_deployer,
         archive_root=archive_root
         or Path(os.environ.get("NOTITIA_ARCHIVE_ROOT", REPO_ROOT)),
     )
@@ -414,6 +454,9 @@ def create_app(
                 list(EDITABLE_STATUSES),
             ),
         )
+        entry = presentation_from_form(form)
+        if entry is not None:
+            save_presentation_entry(presentation_path, article["slug"], entry)
 
     def fetch_corrections(
         conn: psycopg.Connection[Any], article_id: uuid.UUID
@@ -468,6 +511,9 @@ def create_app(
             "required_checks": REQUIRED_CHECKS,
             "source_roles": SOURCE_ROLES,
             "badges": BADGES,
+            "series_options": SERIES_OPTIONS,
+            "stage_options": STAGE_OPTIONS,
+            "presentation": {},
             "correction_types": CORRECTION_TYPES,
             "article": None,
             "sources": [],
@@ -494,6 +540,7 @@ def create_app(
             }
             context.update(evaluate(conn, row, form))
             context["sources"] = sources
+            context["presentation"] = load_presentation(presentation_path).get(article, {})
             context["corrections"] = fetch_corrections(conn, row["article_id"])
             context.update(reply_context(conn, row))
             context["lead"] = next(

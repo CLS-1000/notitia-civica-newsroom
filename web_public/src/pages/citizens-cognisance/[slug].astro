@@ -11,12 +11,16 @@ import SourceLedgerFooter from "../../components/SourceLedgerFooter.astro";
 import SteelmanBox from "../../components/SteelmanBox.astro";
 import { parseBody } from "../../lib/article";
 import {
+  SERIES_MAP,
+  STAGE_LABELS,
   articles,
   correctionsFor,
   formatDate,
   formatDateTime,
+  presentationFor,
   tierClass,
   tierLabel,
+  withBase,
 } from "../../lib/data";
 import type { Article, Source } from "../../lib/data";
 
@@ -36,6 +40,12 @@ const retracted = article.status === "retracted";
 const headline = retracted ? `[RETRACTED] ${article.headline}` : article.headline;
 const blocks = parseBody(article);
 const corrections = correctionsFor(article.slug);
+const meta = presentationFor(article.slug);
+const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
+const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
+const sortedSourceIds = [...article.sources.map((s) => s.source_id)].sort();
+const archivedSources = article.sources.filter((s) => Boolean(s.archive_url));
+
 const sourceById = new Map<string, Source>(
   article.sources.map((item) => [item.source_id, item]),
 );
@@ -57,9 +67,31 @@ const proof = {
   <article>
     <header class="print-span">
       {retracted && article.retraction && <RetractionNotice retraction={article.retraction} />}
+      {(seriesInfo || stageLabel) && (
+        <p class="card-kicker">
+          {seriesInfo && (
+            <>
+              <span
+                class:list={["series-code", `series-${seriesInfo.code}`]}
+              >
+                {seriesInfo.code.toUpperCase()}
+              </span>{" "}
+              <span class="series-name">{seriesInfo.label}</span>
+            </>
+          )}
+          {seriesInfo && stageLabel && " · "}
+          {stageLabel && <span class="stage-name">{stageLabel}</span>}
+        </p>
+      )}
       <h1>{headline}</h1>
       {article.deck && <p class="lede">{article.deck}</p>}
       <p class="meta">
+        {meta.jurisdiction && (
+          <>
+            <span>{meta.jurisdiction.toUpperCase()}</span>
+            {" · "}
+          </>
+        )}
         Published <time datetime={article.published_at}>{formatDate(article.published_at)}</time>
       </p>
       {corrections.length > 0 && <ArticleCorrections corrections={corrections} />}
@@ -125,15 +157,90 @@ const proof = {
       </aside>
     </div>
 
-    <EpistemicGrid
-      verified={article.verified_claims.map((item) => item.claim)}
-      uncertain={article.uncertainty_disclosures}
-      retracted={retracted}
-    />
-    {article.steelman && <SteelmanBox steelman={article.steelman} />}
-    {article.quarantine && <SociologyQuarantine quarantine={article.quarantine} />}
-    {article.replies.length > 0 && <RightOfReply replies={article.replies} />}
-    <SourceLedgerFooter sources={article.sources} />
+    <details id="built-on-drawer" class="reviewer-drawer">
+      <summary>
+        What this is built on ({article.verified_claims.length} verified claims,{" "}
+        {article.sources.length} {article.sources.length === 1 ? "source" : "sources"})
+      </summary>
+      <div class="drawer-body">
+        <EpistemicGrid
+          verified={article.verified_claims.map((item) => item.claim)}
+          uncertain={article.uncertainty_disclosures}
+          retracted={retracted}
+        />
+        {article.steelman && <SteelmanBox steelman={article.steelman} />}
+        {article.quarantine && <SociologyQuarantine quarantine={article.quarantine} />}
+        {article.replies.length > 0 && <RightOfReply replies={article.replies} />}
+        <SourceLedgerFooter sources={article.sources} />
+      </div>
+    </details>
+
+    <details id="verify-drawer" class="reviewer-drawer">
+      <summary>Check this yourself (SHA-256 proof &amp; audit trail)</summary>
+      <div class="drawer-body">
+        <section aria-labelledby="self-check-heading">
+          <h2 id="self-check-heading">Independent verification</h2>
+          <p>
+            This article carries a SHA-256 editorial proof hash computed at sign-off over four
+            inputs: the exact body Markdown, sorted cited source IDs, editor name, and UTC
+            sign-off timestamp. Each sealed source also carries a SHA-256 digest of its raw
+            retrieved bytes.
+          </p>
+          <dl class="proof-inputs">
+            <dt>Editorial proof hash (SHA-256)</dt>
+            <dd><code class="mono">{article.editorial_proof_hash}</code></dd>
+            <dt>1. Body Markdown</dt>
+            <dd>{article.body_markdown.length} characters (exported verbatim in <code>articles.json</code>)</dd>
+            <dt>2. Sorted source IDs</dt>
+            <dd><code class="mono">{sortedSourceIds.join(", ") || "none"}</code></dd>
+            <dt>3. Signing editor</dt>
+            <dd>{article.editor_name}</dd>
+            <dt>4. Sign-off timestamp</dt>
+            <dd><time datetime={article.signed_at}>{article.signed_at}</time></dd>
+          </dl>
+
+          <h3>Archive &amp; correction history</h3>
+          <ul>
+            {archivedSources.length > 0 ? (
+              archivedSources.map((s) => (
+                <li>
+                  <a href={s.archive_url!}>Sealed copy for {s.source_id}</a>
+                </li>
+              ))
+            ) : (
+              <li>No public archive URLs attached yet; raw SHA-256 digests are recorded in the source ledger above.</li>
+            )}
+            <li>
+              <a href={withBase("/trust/corrections/")}>
+                Append-only corrections &amp; retractions log ({corrections.length} for this piece)
+              </a>
+            </li>
+            <li>
+              <a href={withBase("/trust/methodology/")}>
+                Verification &amp; hashing methodology
+              </a>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </details>
+
     <EditorialProofHeader {...proof} variant="footer" />
   </article>
+
+  <script>
+    const openDrawerForHash = (): void => {
+      if (window.location.hash.startsWith("#ledger-")) {
+        const drawer = document.getElementById("built-on-drawer") as HTMLDetailsElement | null;
+        if (drawer) drawer.open = true;
+      }
+    };
+    openDrawerForHash();
+    window.addEventListener("hashchange", openDrawerForHash);
+    window.addEventListener("beforeprint", () => {
+      for (const d of document.querySelectorAll<HTMLDetailsElement>(".reviewer-drawer")) {
+        d.open = true;
+      }
+    });
+  </script>
 </Base>

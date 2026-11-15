@@ -4,7 +4,7 @@ import "../styles/base.css";
 import "../styles/proof-stamp.css";
 import "../styles/epistemic-ui.css";
 import "../styles/print.css";
-import { IS_SAMPLE_BUILD } from "../lib/data";
+import { IS_SAMPLE_BUILD, withBase } from "../lib/data";
 
 interface Props {
   title: string;
@@ -38,11 +38,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <header class="site-header">
       <nav class="site-nav page" aria-label="Main">
         <ul>
-          <li class="brand"><a href="/">Notitia Civica</a></li>
-          <li><a href="/oregon-civic-tracker/">Oregon Civic Tracker</a></li>
-          <li><a href="/trust/methodology/">Methodology</a></li>
-          <li><a href="/trust/ownership/">Ownership</a></li>
-          <li><a href="/trust/corrections/">Corrections</a></li>
+          <li class="brand"><a href={withBase("/")}>Notitia Civica</a></li>
+          <li><a href={withBase("/oregon-civic-tracker/")}>Oregon Civic Tracker</a></li>
+          <li><a href={withBase("/trust/methodology/")}>Methodology</a></li>
+          <li><a href={withBase("/trust/ownership/")}>Ownership</a></li>
+          <li><a href={withBase("/trust/corrections/")}>Corrections</a></li>
         </ul>
       </nav>
     </header>

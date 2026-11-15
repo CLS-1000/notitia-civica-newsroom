@@ -32,6 +32,7 @@ REQUIRED_CHECKS: Final = {
     "quotes_verified": "I checked every quote against its source",
     "fairness_reviewed": "Subjects were treated fairly and given context",
     "legal_reviewed": "PII and defamation risk were reviewed",
+    "plain_language_reviewed": "Summary is plain language and free of insider jargon",
 }
 
 CORRECTION_TYPES: Final = ("clarification", "factual_correction", "methodology_update")

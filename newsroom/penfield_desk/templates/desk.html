@@ -98,6 +98,34 @@
       <label>Subjects of allegations (one per line: each needs a logged right of reply)
         <textarea name="allegation_subjects" class="disclosures">{{ article.allegation_subjects | join("\n") }}</textarea>
       </label>
+      <fieldset class="framing">
+        <legend>Public stream framing (saved to <code>presentation.json</code>, outside proof hash)</legend>
+        <label>Series
+          <select name="pres_series">
+            <option value="">Unassigned</option>
+            {% for code, label in series_options %}
+            <option value="{{ code }}"{% if presentation.get("series") == code %} selected{% endif %}>{{ label }} ({{ code.upper() }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Stage
+          <select name="pres_stage">
+            <option value="">Unassigned</option>
+            {% for code, label in stage_options %}
+            <option value="{{ code }}"{% if presentation.get("stage") == code %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Jurisdiction (e.g. <code>or</code>, <code>us-or-portland</code>, <code>us</code>)
+          <input type="text" name="pres_jurisdiction" value="{{ presentation.get('jurisdiction') or '' }}">
+        </label>
+        <label>Topics (comma-separated slugs, e.g. <code>campaign-finance, oregon-legislature</code>)
+          <input type="text" name="pres_topics" value="{{ (presentation.get('topics') or []) | join(', ') }}">
+        </label>
+        <label>Story thread slug (optional, e.g. <code>oregon-2026-session</code>)
+          <input type="text" name="pres_thread" value="{{ presentation.get('thread') or '' }}">
+        </label>
+      </fieldset>
       <button type="button" class="secondary" hx-post="/articles/{{ article.slug }}/save" hx-include="#draft-form" hx-swap="none">Save draft</button>
     </form>
   </section>

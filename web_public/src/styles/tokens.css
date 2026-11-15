@@ -45,6 +45,14 @@
   --nc-domain-6-bg: #F7E9F0;
   --nc-domain-6-stripe: #EFD6E3;
 
+
+  /* Editorial series accents */
+  --nc-series-wsb: #B83820;
+  --nc-series-narr-ops: #A86B1E;
+  --nc-series-cib: #266662;
+  --nc-series-cong-int: #1A2D50;
+  --nc-series-fin: #4A5E28;
+
   /* Print */
   --nc-print-paper: #FFFFFF;
   --nc-print-ink: #000000;
