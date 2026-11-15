@@ -54,6 +54,11 @@ from newsroom.harlan_eternity.signoff import (
     sign_and_promote_article,
 )
 from newsroom.penfield_desk import cockpit
+from newsroom.penfield_desk.claude_drafter import (
+    ClaudeDrafter,
+    DraftError,
+    DraftSource,
+)
 from newsroom.penfield_desk.cockpit import (
     SERIES_CODES,
     SERIES_OPTIONS,
@@ -61,11 +66,6 @@ from newsroom.penfield_desk.cockpit import (
     STAGE_OPTIONS,
     load_presentation,
     save_presentation_entry,
-)
-from newsroom.penfield_desk.claude_drafter import (
-    ClaudeDrafter,
-    DraftError,
-    DraftSource,
 )
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import Fleet
