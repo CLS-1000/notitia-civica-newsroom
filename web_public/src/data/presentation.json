@@ -1,0 +1,16 @@
+{
+  "brownsville-border-crossing-sees-estimated-wait-times-of-up-26451c50": {
+    "series": "cib",
+    "stage": "breaking",
+    "thread": null,
+    "jurisdiction": "us-tx",
+    "topics": ["border-crossings", "federal-operations"]
+  },
+  "snohomish-county-democratic-party-committee-reports-300-cash-c9a2dc65": {
+    "series": "fin",
+    "stage": "breaking",
+    "thread": null,
+    "jurisdiction": "wa",
+    "topics": ["campaign-finance", "washington-civic"]
+  }
+}

@@ -271,3 +271,47 @@ export function trackedMeasures(items: Article[]): Measure[] {
     return [];
   });
 }
+
+export type SeriesCode = "wsb" | "narr-ops" | "cib" | "cong-int" | "fin";
+export type StageCode = "breaking" | "developing" | "synthesis" | "reference";
+
+export interface PresentationMeta {
+  series?: SeriesCode;
+  stage?: StageCode;
+  thread?: string | null;
+  jurisdiction?: string;
+  topics?: string[];
+}
+
+export interface SeriesInfo {
+  code: SeriesCode;
+  label: string;
+  accent: string;
+}
+
+export const SERIES_MAP: Record<SeriesCode, SeriesInfo> = {
+  wsb: { code: "wsb", label: "World State Brief", accent: "#B83820" },
+  "narr-ops": { code: "narr-ops", label: "Narrative Operations", accent: "#A86B1E" },
+  cib: { code: "cib", label: "Civic Intelligence", accent: "#266662" },
+  "cong-int": { code: "cong-int", label: "Congressional Intelligence", accent: "#1A2D50" },
+  fin: { code: "fin", label: "Financial", accent: "#4A5E28" },
+};
+
+export const STAGE_LABELS: Record<StageCode, string> = {
+  breaking: "Breaking Signal",
+  developing: "Developing Context",
+  synthesis: "Verified Synthesis",
+  reference: "Living Reference",
+};
+
+function loadPresentation(): Record<string, PresentationMeta> {
+  const file = join(DATA_DIR, "presentation.json");
+  if (!existsSync(file)) return {};
+  return JSON.parse(readFileSync(file, "utf8")) as Record<string, PresentationMeta>;
+}
+
+export const presentationBySlug: Record<string, PresentationMeta> = loadPresentation();
+
+export function presentationFor(slug: string): PresentationMeta {
+  return presentationBySlug[slug] ?? {};
+}

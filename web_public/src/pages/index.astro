@@ -2,25 +2,36 @@
 import Base from "../layouts/Base.astro";
 import { firstParagraph } from "../lib/article";
 import {
+  SERIES_MAP,
+  STAGE_LABELS,
   articleUrl,
   formatDate,
   liveArticles,
-  tierClass,
-  tierLabel,
+  presentationFor,
+  primaryCount,
+  withBase,
 } from "../lib/data";
-import type { Article } from "../lib/data";
+import type { SeriesCode, StageCode } from "../lib/data";
 
-const isExplainer = (item: Article): boolean => item.badge_type === "DEEP EXPLAINER";
-const latest = liveArticles[0];
-const briefDay = latest?.published_at.slice(0, 10);
-const briefs = liveArticles.filter((item) => item.published_at.startsWith(briefDay ?? "-"));
-const featured = liveArticles.find(isExplainer);
-
-function primaryEvidence(article: Article) {
-  const claim = article.verified_claims[0];
-  const cited = article.sources.find((item) => item.source_id === claim?.source_ids[0]);
-  return { claim, source: cited ?? article.sources[0] };
+const threadCounts = new Map<string, number>();
+for (const article of liveArticles) {
+  const thread = presentationFor(article.slug).thread;
+  if (thread) {
+    threadCounts.set(thread, (threadCounts.get(thread) ?? 0) + 1);
+  }
 }
+
+const activeJurisdictions = new Set<string>();
+const activeTopics = new Set<string>();
+
+for (const article of liveArticles) {
+  const meta = presentationFor(article.slug);
+  if (meta.jurisdiction) activeJurisdictions.add(meta.jurisdiction);
+  for (const topic of meta.topics ?? []) activeTopics.add(topic);
+}
+
+const latest = liveArticles[0];
+const homeHref = withBase("/");
 ---
 
 <Base
@@ -34,53 +45,131 @@ function primaryEvidence(article: Article) {
     </p>
   </div>
 
-  <h1>World State Brief</h1>
+  <h1>Verified Stream</h1>
+
+  <nav class="stream-filters" aria-label="Filter stream">
+    <p class="filter-row">
+      <strong>Series:</strong>{" "}
+      <a href={homeHref}>All</a>
+      {(Object.keys(SERIES_MAP) as SeriesCode[]).map((code) => (
+        <>
+          {" · "}
+          <a href={`${homeHref}?series=${code}`}>{SERIES_MAP[code].label}</a>
+        </>
+      ))}
+    </p>
+    <p class="filter-row">
+      <strong>Stage:</strong>{" "}
+      <a href={homeHref}>All</a>
+      {(Object.keys(STAGE_LABELS) as StageCode[]).map((code) => (
+        <>
+          {" · "}
+          <a href={`${homeHref}?stage=${code}`}>{STAGE_LABELS[code]}</a>
+        </>
+      ))}
+    </p>
+    {activeJurisdictions.size > 0 && (
+      <p class="filter-row">
+        <strong>Place:</strong>{" "}
+        <a href={homeHref}>All</a>
+        {[...activeJurisdictions].sort().map((place) => (
+          <>
+            {" · "}
+            <a href={`${homeHref}?jurisdiction=${encodeURIComponent(place)}`}>
+              {place.toUpperCase()}
+            </a>
+          </>
+        ))}
+      </p>
+    )}
+    {activeTopics.size > 0 && (
+      <p class="filter-row">
+        <strong>Topic:</strong>{" "}
+        <a href={homeHref}>All</a>
+        {[...activeTopics].sort().map((topic) => (
+          <>
+            {" · "}
+            <a href={`${homeHref}?topic=${encodeURIComponent(topic)}`}>{topic}</a>
+          </>
+        ))}
+      </p>
+    )}
+  </nav>
+
+  <p id="filter-status" class="filter-status" hidden>
+    <span id="filter-status-text"></span>{" "}
+    <a href={homeHref}>Clear filter</a>
+  </p>
 
   {
-    briefs.length === 0 ? (
+    liveArticles.length === 0 ? (
       <p class="empty-state">
         No verified reporting has been published yet. Nothing appears here until a
         named editor has signed it off.
       </p>
     ) : (
-      <div class="brief-grid">
-        {briefs.map((article) => {
-          const evidence = primaryEvidence(article);
+      <div class="stream-list">
+        {liveArticles.map((article) => {
+          const meta = presentationFor(article.slug);
+          const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
+          const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
+          const threadCount = meta.thread ? (threadCounts.get(meta.thread) ?? 0) : 0;
+          const tier1 = primaryCount(article);
+
           return (
-            <article class="brief-card">
+            <article
+              class="brief-card"
+              data-series={meta.series ?? ""}
+              data-stage={meta.stage ?? ""}
+              data-jurisdiction={meta.jurisdiction ?? ""}
+              data-topics={(meta.topics ?? []).join(",")}
+            >
+              {(seriesInfo || stageLabel) && (
+                <p class="card-kicker">
+                  {seriesInfo && (
+                    <>
+                      <span
+                        class="series-code"
+                        style={`color: ${seriesInfo.accent}; font-family: monospace; font-weight: 700;`}
+                      >
+                        {seriesInfo.code.toUpperCase()}
+                      </span>{" "}
+                      <span class="series-name">{seriesInfo.label}</span>
+                    </>
+                  )}
+                  {seriesInfo && stageLabel && " · "}
+                  {stageLabel && <span class="stage-name">{stageLabel}</span>}
+                </p>
+              )}
+
               <h2>
                 <a href={articleUrl(article.slug)}>{article.headline}</a>
               </h2>
-              <dl class="brief-parts">
-                <div>
-                  <dt>What Happened</dt>
-                  <dd>{firstParagraph(article)}</dd>
-                </div>
-                <div>
-                  <dt>Primary Evidence</dt>
-                  <dd>
-                    {evidence.claim?.claim}{" "}
-                    {evidence.source && (
-                      <>
-                        <span
-                          class:list={["tier-tag", tierClass(evidence.source.tier)]}
-                        >
-                          {tierLabel(evidence.source.tier)}
-                        </span>{" "}
-                        {evidence.source.url ? (
-                          <a href={evidence.source.url}>{evidence.source.domain}</a>
-                        ) : (
-                          evidence.source.domain
-                        )}
-                      </>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Why It Matters</dt>
-                  <dd>{article.deck}</dd>
-                </div>
-              </dl>
+
+              <p>{firstParagraph(article)}</p>
+
+              <p class="card-meta">
+                {meta.jurisdiction && (
+                  <>
+                    <span>{meta.jurisdiction.toUpperCase()}</span>
+                    {" · "}
+                  </>
+                )}
+                <time datetime={article.published_at}>
+                  {formatDate(article.published_at)}
+                </time>
+              </p>
+
+              <p class="card-evidence">
+                {article.sources.length} {article.sources.length === 1 ? "source" : "sources"} ({tier1} Tier 1) · {article.evidence_bar}% evidence bar
+              </p>
+
+              {meta.thread && threadCount > 1 && (
+                <p class="card-thread">
+                  Part of{" "}
+                  <a href={withBase(`/stories/${meta.thread}/`)}>{meta.thread}</a>
+                </p>
+              )}
             </article>
           );
         })}
@@ -88,15 +177,33 @@ function primaryEvidence(article: Article) {
     )
   }
 
-  {
-    featured && (
-      <section class="featured" aria-labelledby="featured-heading">
-        <h2 id="featured-heading">Featured explainer</h2>
-        <h3>
-          <a href={articleUrl(featured.slug)}>{featured.headline}</a>
-        </h3>
-        <p>{featured.deck}</p>
-      </section>
-    )
-  }
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const filters: [string, string][] = [];
+    for (const key of ["series", "stage", "jurisdiction", "topic"] as const) {
+      const val = params.get(key);
+      if (val) filters.push([key, val]);
+    }
+    if (filters.length > 0) {
+      const cards = document.querySelectorAll<HTMLElement>(".stream-list .brief-card");
+      let shown = 0;
+      for (const card of cards) {
+        const match = filters.every(([key, val]) => {
+          if (key === "topic") {
+            return (card.dataset.topics ?? "").split(",").includes(val);
+          }
+          return card.dataset[key as "series" | "stage" | "jurisdiction"] === val;
+        });
+        card.hidden = !match;
+        if (match) shown++;
+      }
+      const status = document.getElementById("filter-status");
+      const text = document.getElementById("filter-status-text");
+      if (status && text) {
+        const label = filters.map(([k, v]) => `${k}: ${v}`).join(", ");
+        text.textContent = `Showing ${shown} item${shown === 1 ? "" : "s"} filtered by ${label}.`;
+        status.hidden = false;
+      }
+    }
+  </script>
 </Base>
