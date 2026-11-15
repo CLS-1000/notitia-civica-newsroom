@@ -193,8 +193,14 @@ function loadAudits(): BiasAudit[] {
 
 export const audits: BiasAudit[] = loadAudits();
 
+export function withBase(path: string): string {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const clean = path.startsWith("/") ? path : `/${path}`;
+  return `${base}${clean}`;
+}
+
 export function auditUrl(period: string): string {
-  return `/trust/audits/${period}/`;
+  return withBase(`/trust/audits/${period}/`);
 }
 
 export function formatPercent(value: number | null): string {
@@ -202,7 +208,7 @@ export function formatPercent(value: number | null): string {
 }
 
 export function articleUrl(slug: string): string {
-  return `/citizens-cognisance/${slug}/`;
+  return withBase(`/citizens-cognisance/${slug}/`);
 }
 
 export function formatDate(value: string): string {
