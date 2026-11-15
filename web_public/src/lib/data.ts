@@ -315,3 +315,41 @@ export const presentationBySlug: Record<string, PresentationMeta> = loadPresenta
 export function presentationFor(slug: string): PresentationMeta {
   return presentationBySlug[slug] ?? {};
 }
+
+export interface StoryThread {
+  thread: string;
+  title: string;
+  articles: Article[];
+}
+
+export function threadTitle(thread: string): string {
+  return thread
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+export function threadUrl(thread: string): string {
+  return withBase(`/stories/${thread}/`);
+}
+
+export function storyThreads(items: Article[] = liveArticles): StoryThread[] {
+  const grouped = new Map<string, Article[]>();
+  for (const article of items) {
+    const thread = presentationFor(article.slug).thread;
+    if (!thread) continue;
+    const list = grouped.get(thread) ?? [];
+    list.push(article);
+    grouped.set(thread, list);
+  }
+  return [...grouped.entries()]
+    .map(([thread, threadArticles]) => ({
+      thread,
+      title: threadTitle(thread),
+      articles: threadArticles.toSorted((a, b) =>
+        b.published_at.localeCompare(a.published_at),
+      ),
+    }))
+    .toSorted((a, b) => a.thread.localeCompare(b.thread));
+}
