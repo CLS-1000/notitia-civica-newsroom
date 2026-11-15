@@ -22,3 +22,8 @@ web_public/.astro/
 .env
 .env.bak
 data/manual_drafts/
+
+# Local agent workspace, team prompts & gh-pages worktree
+.claude/
+.gh-pages/
+NC_*_TEAM_PROMPT.md
