@@ -202,3 +202,13 @@ table.data thead th {
 }
 
 .mono { font-family: var(--nc-font-mono); overflow-wrap: anywhere; }
+
+.series-code {
+  font-family: var(--nc-font-mono);
+  font-weight: 700;
+}
+.series-wsb { color: var(--nc-series-wsb); }
+.series-narr-ops { color: var(--nc-series-narr-ops); }
+.series-cib { color: var(--nc-series-cib); }
+.series-cong-int { color: var(--nc-series-cong-int); }
+.series-fin { color: var(--nc-series-fin); }

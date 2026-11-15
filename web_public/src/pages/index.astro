@@ -129,8 +129,7 @@ const homeHref = withBase("/");
                   {seriesInfo && (
                     <>
                       <span
-                        class="series-code"
-                        style={`color: ${seriesInfo.accent}; font-family: monospace; font-weight: 700;`}
+                        class:list={["series-code", `series-${seriesInfo.code}`]}
                       >
                         {seriesInfo.code.toUpperCase()}
                       </span>{" "}
