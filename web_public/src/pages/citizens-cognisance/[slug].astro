@@ -157,7 +157,7 @@ const proof = {
       </aside>
     </div>
 
-    <details id="built-on-drawer" class="reviewer-drawer">
+    <details id="built-on-drawer" class="reviewer-drawer provenance-drawer">
       <summary>
         What this is built on ({article.verified_claims.length} verified claims,{" "}
         {article.sources.length} {article.sources.length === 1 ? "source" : "sources"})
@@ -175,7 +175,7 @@ const proof = {
       </div>
     </details>
 
-    <details id="verify-drawer" class="reviewer-drawer">
+    <details id="verify-drawer" class="reviewer-drawer provenance-drawer">
       <summary>Check this yourself (SHA-256 proof &amp; audit trail)</summary>
       <div class="drawer-body">
         <section aria-labelledby="self-check-heading">
@@ -235,6 +235,11 @@ const proof = {
         if (drawer) drawer.open = true;
       }
     };
+    if (document.documentElement.dataset.theme === "executive") {
+      for (const d of document.querySelectorAll<HTMLDetailsElement>(".reviewer-drawer")) {
+        d.open = true;
+      }
+    }
     openDrawerForHash();
     window.addEventListener("hashchange", openDrawerForHash);
     window.addEventListener("beforeprint", () => {
