@@ -18,6 +18,8 @@ import {
   formatDate,
   formatDateTime,
   presentationFor,
+  threadTitle,
+  threadUrl,
   tierClass,
   tierLabel,
   withBase,
@@ -93,6 +95,12 @@ const proof = {
           </>
         )}
         Published <time datetime={article.published_at}>{formatDate(article.published_at)}</time>
+        {meta.thread && (
+          <>
+            {" · Thread: "}
+            <a href={threadUrl(meta.thread)}>{threadTitle(meta.thread)}</a>
+          </>
+        )}
       </p>
       {corrections.length > 0 && <ArticleCorrections corrections={corrections} />}
     </header>
