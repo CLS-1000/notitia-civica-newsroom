@@ -76,7 +76,14 @@ HOST: Final = "127.0.0.1"
 PORT: Final = int(os.environ.get("PENFIELD_PORT", "8000"))
 ALLOWED_HOSTS: Final = [HOST, "localhost"]
 ALLOWED_ORIGINS: Final = frozenset(
-    {f"http://{HOST}:8000", "http://localhost:8000", f"http://{HOST}:8001", "http://localhost:8001", f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"}
+    {
+        f"http://{HOST}:8000",
+        "http://localhost:8000",
+        f"http://{HOST}:8001",
+        "http://localhost:8001",
+        f"http://{HOST}:{PORT}",
+        f"http://localhost:{PORT}",
+    }
 )
 SOURCE_ROLES: Final = (
     "government_record",
@@ -265,7 +272,6 @@ def no_allegations_from_form(form: dict[str, Any]) -> bool:
     return form.get("no_allegations_attested") == "on"
 
 
-
 _THREAD_SLUG: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
@@ -282,7 +288,9 @@ def presentation_from_form(form: dict[str, Any]) -> dict[str, Any] | None:
     topics = [t for t in topics if t]
     raw_thread = str(form.get("pres_thread", "")).strip().lower()
     thread = raw_thread if raw_thread and _THREAD_SLUG.fullmatch(raw_thread) else None
-    if not any([series in SERIES_CODES, stage in STAGE_CODES, jurisdiction, topics, thread]):
+    if not any(
+        [series in SERIES_CODES, stage in STAGE_CODES, jurisdiction, topics, thread]
+    ):
         return None
     return {
         "series": series if series in SERIES_CODES else None,
@@ -540,7 +548,9 @@ def create_app(
             }
             context.update(evaluate(conn, row, form))
             context["sources"] = sources
-            context["presentation"] = load_presentation(presentation_path).get(article, {})
+            context["presentation"] = load_presentation(presentation_path).get(
+                article, {}
+            )
             context["corrections"] = fetch_corrections(conn, row["article_id"])
             context.update(reply_context(conn, row))
             context["lead"] = next(

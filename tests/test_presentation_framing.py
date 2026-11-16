@@ -58,12 +58,24 @@ def test_save_and_load_presentation_roundtrip(tmp_path: Path) -> None:
     save_presentation_entry(
         target,
         "first-brief",
-        {"series": "fin", "stage": "breaking", "thread": None, "jurisdiction": "wa", "topics": []},
+        {
+            "series": "fin",
+            "stage": "breaking",
+            "thread": None,
+            "jurisdiction": "wa",
+            "topics": [],
+        },
     )
     save_presentation_entry(
         target,
         "second-brief",
-        {"series": "cib", "stage": "synthesis", "thread": "water-2026", "jurisdiction": "or", "topics": ["water"]},
+        {
+            "series": "cib",
+            "stage": "synthesis",
+            "thread": "water-2026",
+            "jurisdiction": "or",
+            "topics": ["water"],
+        },
     )
 
     loaded = load_presentation(target)

@@ -46,7 +46,6 @@ TIERS: Final = {
 }
 
 
-
 SERIES_OPTIONS: Final[tuple[tuple[str, str], ...]] = (
     ("wsb", "World State Brief"),
     ("narr-ops", "Narrative Operations"),
@@ -108,9 +107,7 @@ def presentation_warnings(
         series = str(meta.get("series") or "").strip()
         stage = str(meta.get("stage") or "").strip()
         if series not in SERIES_CODES or stage not in STAGE_CODES:
-            warnings.append(
-                f"{slug}: incomplete series or stage in presentation.json"
-            )
+            warnings.append(f"{slug}: incomplete series or stage in presentation.json")
         thread = str(meta.get("thread") or "").strip()
         if thread and thread not in known_threads:
             warnings.append(f"{slug}: unknown thread {thread!r}")
