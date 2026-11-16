@@ -43,6 +43,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
           <li><a href={withBase("/trust/methodology/")}>Methodology</a></li>
           <li><a href={withBase("/trust/ownership/")}>Ownership</a></li>
           <li><a href={withBase("/trust/corrections/")}>Corrections</a></li>
+          <li><button type="button" id="theme-toggle" class="filter-pill" aria-pressed="false">[SPEC-1] Executive</button></li>
         </ul>
       </nav>
     </header>
@@ -84,6 +85,26 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       sync();
       wide.addEventListener("change", sync);
       print.addEventListener("change", sync);
+    
+      const root = document.documentElement;
+      const toggle = document.getElementById("theme-toggle") as HTMLButtonElement | null;
+      const applyTheme = (mode: string): void => {
+        const isExec = mode === "executive";
+        root.dataset.theme = isExec ? "executive" : "public";
+        if (toggle) {
+          toggle.setAttribute("aria-pressed", String(isExec));
+          toggle.textContent = isExec ? "Public View" : "[SPEC-1] Executive";
+        }
+        for (const d of document.querySelectorAll<HTMLDetailsElement>(".provenance-drawer")) {
+          d.open = isExec;
+        }
+      };
+      applyTheme(localStorage.getItem("nc-theme") ?? "public");
+      toggle?.addEventListener("click", () => {
+        const next = root.dataset.theme === "executive" ? "public" : "executive";
+        localStorage.setItem("nc-theme", next);
+        applyTheme(next);
+      });
     </script>
   </body>
 </html>

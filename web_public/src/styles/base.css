@@ -23,6 +23,7 @@ h3 { font-size: var(--nc-text-lg); }
 p { margin: 0 0 var(--nc-space-4); }
 
 a { color: var(--nc-accent-civic); text-underline-offset: 0.15em; }
+a:hover { color: var(--nc-accent-orange); }
 
 :focus-visible {
   outline: 3px solid var(--nc-focus);
@@ -53,7 +54,11 @@ a { color: var(--nc-accent-civic); text-underline-offset: 0.15em; }
 
 .page { width: min(100% - 2rem, var(--nc-page)); margin-inline: auto; }
 
-.site-header { border-bottom: 3px double var(--nc-ink-primary); }
+.site-header {
+  background: var(--nc-bg-card);
+  border-bottom: 3px solid var(--nc-accent-civic);
+  box-shadow: 0 1px 0 var(--nc-accent-orange);
+}
 
 .site-nav ul {
   display: flex;
@@ -69,48 +74,291 @@ a { color: var(--nc-accent-civic); text-underline-offset: 0.15em; }
   display: inline-block;
   min-height: var(--nc-target-min);
   padding-block: var(--nc-space-1);
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.site-nav .brand { font-weight: 700; margin-inline-end: auto; }
+.site-nav a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--nc-accent-orange);
+  text-decoration-thickness: 2px;
+}
+
+.site-nav .brand {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin-inline-end: auto;
+}
+
+.site-nav .brand a {
+  color: var(--nc-accent-civic);
+  border-left: 4px solid var(--nc-accent-orange);
+  padding-left: var(--nc-space-2);
+}
 
 .site-footer {
   margin-top: var(--nc-space-6);
   padding-block: var(--nc-space-4);
-  border-top: 1px solid var(--nc-rule-strong);
+  border-top: 2px solid var(--nc-rule-strong);
   color: var(--nc-ink-muted);
   font: var(--nc-text-sm) var(--nc-font-ui);
 }
 
+/* Executive Masthead with 3D Blue/Orange Sheen */
 .masthead {
-  padding-block: var(--nc-space-5);
-  border-bottom: 1px solid var(--nc-rule-strong);
+  position: relative;
+  margin-top: var(--nc-space-4);
+  padding: var(--nc-space-5) var(--nc-space-4);
+  background-color: var(--nc-accent-civic);
+  background-image: var(--nc-masthead-bg);
+  color: var(--nc-ink-inverse);
+  border-radius: var(--nc-radius);
+  border-bottom: 4px solid var(--nc-accent-orange);
+  box-shadow: var(--nc-card-shadow);
   text-align: center;
+  overflow: hidden;
+}
+
+.masthead > * {
+  position: relative;
+  z-index: 1;
+}
+
+.masthead::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--nc-card-specular);
+  pointer-events: none;
 }
 
 .masthead-title {
   margin: 0;
   font-size: var(--nc-text-masthead);
+  font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1.05;
 }
 
 .masthead-line {
   margin: var(--nc-space-2) 0 0;
+  color: var(--nc-accent-blue-tint);
+  font: 600 var(--nc-text-sm) var(--nc-font-ui);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* Stream Filters */
+.stream-filters {
+  margin-bottom: var(--nc-space-4);
+  padding: var(--nc-space-3) var(--nc-space-4);
+  background: var(--nc-bg-card);
+  border: 1px solid var(--nc-rule);
+  border-left: 4px solid var(--nc-accent-civic);
+  border-radius: var(--nc-radius);
+  box-shadow: var(--nc-card-shadow);
+  font: var(--nc-text-sm) var(--nc-font-ui);
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nc-space-1) var(--nc-space-2);
+  margin: 0 0 var(--nc-space-2);
+}
+
+.filter-row:last-child { margin-bottom: 0; }
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nc-target-min);
+  padding: 0 var(--nc-space-2);
+  border: 1px solid var(--nc-rule);
+  border-radius: var(--nc-radius);
+  background: var(--nc-bg-paper);
+  color: var(--nc-ink-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.filter-pill:hover {
+  border-color: var(--nc-accent-orange);
+  background: var(--nc-accent-orange-tint);
+  color: var(--nc-accent-civic);
+}
+
+.filter-pill[aria-current="true"] {
+  background: var(--nc-accent-civic);
+  border-color: var(--nc-accent-civic);
+  color: var(--nc-ink-inverse);
+  box-shadow: inset 0 -2px 0 var(--nc-accent-orange);
+}
+
+.filter-status {
+  padding: var(--nc-space-2) var(--nc-space-3);
+  background: var(--nc-accent-orange-tint);
+  border-left: 4px solid var(--nc-accent-orange);
+  font: 600 var(--nc-text-sm) var(--nc-font-ui);
+}
+
+/* Single-Column Newest-First Stream & 3D Sheen Brief Cards */
+.stream-list,
+.brief-grid {
+  display: grid;
+  gap: var(--nc-space-4);
+}
+
+.brief-card {
+  position: relative;
+  padding: var(--nc-space-4) var(--nc-space-5);
+  background-color: var(--nc-bg-card);
+  background-image: var(--nc-card-sheen);
+  border: 1px solid var(--nc-rule);
+  border-top: 4px solid var(--nc-accent-civic);
+  border-radius: var(--nc-radius);
+  box-shadow: var(--nc-card-shadow);
+  break-inside: avoid;
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.brief-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.brief-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--nc-card-specular);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 260ms ease;
+}
+
+.brief-card:hover {
+  border-top-color: var(--nc-accent-orange);
+  box-shadow: var(--nc-card-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.brief-card:hover::before {
+  opacity: 0.95;
+  transform: translateX(4%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief-card,
+  .brief-card::before {
+    transition: none;
+    transform: none;
+  }
+}
+
+.brief-card h2 {
+  margin-top: var(--nc-space-1);
+  margin-bottom: var(--nc-space-2);
+}
+
+.brief-card h2 a {
+  text-decoration: none;
+}
+
+.brief-card h2 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--nc-accent-orange);
+  text-decoration-thickness: 2px;
+}
+
+.brief-card h3 { margin-top: 0; }
+
+.card-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nc-space-2);
+  margin-bottom: var(--nc-space-2);
+  font: 700 var(--nc-text-xs) var(--nc-font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.series-code {
+  display: inline-block;
+  padding: 0.1rem var(--nc-space-2);
+  border-radius: var(--nc-radius);
+  background: var(--nc-bg-sunken);
+  font-family: var(--nc-font-mono);
+  font-weight: 800;
+}
+
+.stage-name {
+  color: var(--nc-accent-orange);
+}
+
+.card-meta,
+.card-evidence,
+.card-thread {
+  margin-bottom: var(--nc-space-2);
   color: var(--nc-ink-muted);
   font: var(--nc-text-sm) var(--nc-font-ui);
 }
 
-.brief-grid { display: grid; gap: var(--nc-space-4); }
-
-.brief-card {
-  padding: var(--nc-space-4);
-  background: var(--nc-bg-card);
-  border: 1px solid var(--nc-rule);
-  border-top: 3px solid var(--nc-accent-civic);
-  break-inside: avoid;
+.card-evidence {
+  font-weight: 600;
+  color: var(--nc-accent-civic);
 }
 
-.brief-card h3 { margin-top: 0; }
+/* Progressive Disclosure Provenance Drawer */
+.provenance-drawer {
+  margin-top: var(--nc-space-3);
+  border: 1px solid var(--nc-rule);
+  border-left: 3px solid var(--nc-accent-orange);
+  border-radius: var(--nc-radius);
+  background: var(--nc-bg-paper);
+  font: var(--nc-text-sm) var(--nc-font-ui);
+}
+
+.provenance-drawer summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nc-space-2);
+  min-height: var(--nc-target-min);
+  padding: var(--nc-space-2) var(--nc-space-3);
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--nc-accent-civic);
+}
+
+.provenance-drawer summary:hover {
+  background: var(--nc-accent-blue-tint);
+}
+
+.provenance-body {
+  padding: var(--nc-space-3);
+  border-top: 1px solid var(--nc-rule);
+  background: var(--nc-bg-card);
+}
+
+.provenance-body p {
+  margin-bottom: var(--nc-space-2);
+}
+
+.provenance-sources {
+  margin: var(--nc-space-2) 0 0;
+  padding-left: var(--nc-space-4);
+}
+
+.provenance-sources li {
+  margin-bottom: var(--nc-space-1);
+}
 
 .brief-parts {
   display: grid;
@@ -203,10 +451,6 @@ table.data thead th {
 
 .mono { font-family: var(--nc-font-mono); overflow-wrap: anywhere; }
 
-.series-code {
-  font-family: var(--nc-font-mono);
-  font-weight: 700;
-}
 .series-wsb { color: var(--nc-series-wsb); }
 .series-narr-ops { color: var(--nc-series-narr-ops); }
 .series-cib { color: var(--nc-series-cib); }
