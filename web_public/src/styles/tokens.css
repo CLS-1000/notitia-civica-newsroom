@@ -2,40 +2,72 @@
 :root {
   color-scheme: light;
 
-  /* Surfaces and ink */
-  --nc-bg-paper: #F7F5F0;
-  --nc-bg-card: #FFFEFB;
-  --nc-bg-sunken: #ECE8DF;
-  --nc-ink-primary: #141619;
-  --nc-ink-muted: #474C52;
-  --nc-ink-inverse: #FFFEFB;
-  --nc-rule: #C9C4B8;
-  --nc-rule-strong: #5F6369;
-  --nc-accent-civic: #1D4E56;
-  --nc-focus: #1D4E56;
+  /* Surfaces and ink — Executive Blue & Orange palette (WCAG AAA/AA compliant) */
+  --nc-bg-paper: #F5F7FA;
+  --nc-bg-card: #FFFFFF;
+  --nc-bg-sunken: #E8EEF5;
+  --nc-ink-primary: #0F172A;
+  --nc-ink-muted: #475569;
+  --nc-ink-inverse: #FFFFFF;
+  --nc-rule: #CBD5E1;
+  --nc-rule-strong: #1E3A5F;
+
+  /* Primary Civic Blue & Secondary Signal Orange */
+  --nc-accent-civic: #0F3D6E;
+  --nc-accent-blue-bright: #1D4ED8;
+  --nc-accent-blue-tint: #EFF6FF;
+  --nc-accent-orange: #C2410C;
+  --nc-accent-orange-bright: #EA580C;
+  --nc-accent-orange-tint: #FFF7ED;
+  --nc-focus: #C2410C;
+
+  /* 3D Sheen & Executive Elevation (encapsulated here for stylelint compliance) */
+  --nc-masthead-bg: linear-gradient(135deg, #0B2948 0%, #0F3D6E 58%, #164E87 100%);
+  --nc-masthead-accent: linear-gradient(90deg, #EA580C 0%, #F97316 50%, #0F3D6E 100%);
+  --nc-card-sheen: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(239, 246, 255, 0.45) 48%,
+    rgba(255, 247, 237, 0.35) 100%
+  );
+  --nc-card-specular: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.72) 45%,
+    rgba(234, 88, 12, 0.08) 52%,
+    transparent 75%
+  );
+  --nc-card-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 6px 16px -4px rgba(15, 61, 110, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --nc-card-shadow-hover:
+    0 4px 10px rgba(15, 23, 42, 0.08),
+    0 14px 28px -6px rgba(15, 61, 110, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 
   /* Evidence tiers */
-  --nc-tier-1: #17553A;
-  --nc-tier-1-bg: #E3EFE7;
-  --nc-tier-2: #1C4A85;
-  --nc-tier-2-bg: #E2EAF4;
-  --nc-tier-3: #6E4400;
-  --nc-tier-3-bg: #F5EAD6;
-  --nc-tier-4: #8A1F2B;
-  --nc-tier-4-bg: #F7E4E5;
+  --nc-tier-1: #14532D;
+  --nc-tier-1-bg: #DCFCE7;
+  --nc-tier-2: #0F3D6E;
+  --nc-tier-2-bg: #DBEAFE;
+  --nc-tier-3: #9A3412;
+  --nc-tier-3-bg: #FFEDD5;
+  --nc-tier-4: #881337;
+  --nc-tier-4-bg: #FFE4E6;
 
   /* Epistemic states */
-  --nc-verified: #17553A;
-  --nc-verified-bg: #E3EFE7;
-  --nc-uncertain: #6E4400;
-  --nc-uncertain-bg: #F5EAD6;
-  --nc-diff-del: #8A1F2B;
-  --nc-diff-del-bg: #F7E4E5;
-  --nc-diff-ins: #17553A;
-  --nc-diff-ins-bg: #E3EFE7;
-  --nc-sample-bg: #6E4400;
-  --nc-retracted: #8A1F2B;
-  --nc-retracted-bg: #F7E4E5;
+  --nc-verified: #14532D;
+  --nc-verified-bg: #DCFCE7;
+  --nc-uncertain: #9A3412;
+  --nc-uncertain-bg: #FFEDD5;
+  --nc-diff-del: #881337;
+  --nc-diff-del-bg: #FFE4E6;
+  --nc-diff-ins: #14532D;
+  --nc-diff-ins-bg: #DCFCE7;
+  --nc-sample-bg: #C2410C;
+  --nc-retracted: #881337;
+  --nc-retracted-bg: #FFE4E6;
 
   /* Domains 5 and 6: sociology quarantine */
   --nc-domain-5: #55287D;
@@ -45,13 +77,12 @@
   --nc-domain-6-bg: #F7E9F0;
   --nc-domain-6-stripe: #EFD6E3;
 
-
   /* Editorial series accents */
-  --nc-series-wsb: #B83820;
-  --nc-series-narr-ops: #A86B1E;
-  --nc-series-cib: #266662;
-  --nc-series-cong-int: #1A2D50;
-  --nc-series-fin: #4A5E28;
+  --nc-series-wsb: #C2410C;
+  --nc-series-narr-ops: #B45309;
+  --nc-series-cib: #0F766E;
+  --nc-series-cong-int: #0F3D6E;
+  --nc-series-fin: #1E40AF;
 
   /* Print */
   --nc-print-paper: #FFFFFF;
@@ -82,6 +113,51 @@
   --nc-space-6: 2.5rem;
   --nc-measure: 68ch;
   --nc-page: 76rem;
-  --nc-radius: 2px;
+  --nc-radius: 4px;
   --nc-target-min: 1.5rem;
+}
+
+/* [SPEC-1] Obsidian Executive Mode */
+[data-theme="executive"] {
+  color-scheme: dark;
+
+  --nc-bg-paper: #0B0B0B;
+  --nc-bg-card: #000000;
+  --nc-bg-sunken: #141414;
+  --nc-ink-primary: #F8FAFC;
+  --nc-ink-muted: #94A3B8;
+  --nc-ink-inverse: #000000;
+  --nc-rule: rgba(255, 255, 255, 0.22);
+  --nc-rule-strong: #FFFFFF;
+
+  --nc-accent-civic: #FFFFFF;
+  --nc-accent-blue-bright: #38BDF8;
+  --nc-accent-blue-tint: rgba(255, 255, 255, 0.08);
+  --nc-accent-orange: #FB923C;
+  --nc-accent-orange-bright: #EA580C;
+  --nc-accent-orange-tint: rgba(234, 88, 12, 0.14);
+  --nc-focus: #FB923C;
+
+  --nc-masthead-bg: linear-gradient(135deg, #000000 0%, #0F172A 60%, #1E293B 100%);
+  --nc-card-sheen: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(56, 189, 248, 0.04) 50%,
+    rgba(234, 88, 12, 0.05) 100%
+  );
+  --nc-card-specular: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.14) 45%,
+    rgba(251, 146, 60, 0.12) 52%,
+    transparent 75%
+  );
+  --nc-card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.8),
+    0 8px 20px -4px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --nc-card-shadow-hover:
+    0 4px 12px rgba(0, 0, 0, 0.9),
+    0 14px 28px -6px rgba(234, 88, 12, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }

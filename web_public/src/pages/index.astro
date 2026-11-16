@@ -6,9 +6,12 @@ import {
   STAGE_LABELS,
   articleUrl,
   formatDate,
+  formatDateTime,
   liveArticles,
   presentationFor,
   primaryCount,
+  tierClass,
+  tierLabel,
   withBase,
 } from "../lib/data";
 import type { SeriesCode, StageCode } from "../lib/data";
@@ -49,48 +52,62 @@ const homeHref = withBase("/");
 
   <nav class="stream-filters" aria-label="Filter stream">
     <p class="filter-row">
-      <strong>Series:</strong>{" "}
-      <a href={homeHref}>All</a>
+      <strong>Series:</strong>
+      <a class="filter-pill" data-filter-key="series" data-filter-val="" href={homeHref}>All</a>
       {(Object.keys(SERIES_MAP) as SeriesCode[]).map((code) => (
-        <>
-          {" · "}
-          <a href={`${homeHref}?series=${code}`}>{SERIES_MAP[code].label}</a>
-        </>
+        <a
+          class="filter-pill"
+          data-filter-key="series"
+          data-filter-val={code}
+          href={`${homeHref}?series=${code}`}
+        >
+          {SERIES_MAP[code].label}
+        </a>
       ))}
     </p>
     <p class="filter-row">
-      <strong>Stage:</strong>{" "}
-      <a href={homeHref}>All</a>
+      <strong>Stage:</strong>
+      <a class="filter-pill" data-filter-key="stage" data-filter-val="" href={homeHref}>All</a>
       {(Object.keys(STAGE_LABELS) as StageCode[]).map((code) => (
-        <>
-          {" · "}
-          <a href={`${homeHref}?stage=${code}`}>{STAGE_LABELS[code]}</a>
-        </>
+        <a
+          class="filter-pill"
+          data-filter-key="stage"
+          data-filter-val={code}
+          href={`${homeHref}?stage=${code}`}
+        >
+          {STAGE_LABELS[code]}
+        </a>
       ))}
     </p>
     {activeJurisdictions.size > 0 && (
       <p class="filter-row">
-        <strong>Place:</strong>{" "}
-        <a href={homeHref}>All</a>
+        <strong>Place:</strong>
+        <a class="filter-pill" data-filter-key="jurisdiction" data-filter-val="" href={homeHref}>All</a>
         {[...activeJurisdictions].sort().map((place) => (
-          <>
-            {" · "}
-            <a href={`${homeHref}?jurisdiction=${encodeURIComponent(place)}`}>
-              {place.toUpperCase()}
-            </a>
-          </>
+          <a
+            class="filter-pill"
+            data-filter-key="jurisdiction"
+            data-filter-val={place}
+            href={`${homeHref}?jurisdiction=${encodeURIComponent(place)}`}
+          >
+            {place.toUpperCase()}
+          </a>
         ))}
       </p>
     )}
     {activeTopics.size > 0 && (
       <p class="filter-row">
-        <strong>Topic:</strong>{" "}
-        <a href={homeHref}>All</a>
+        <strong>Topic:</strong>
+        <a class="filter-pill" data-filter-key="topic" data-filter-val="" href={homeHref}>All</a>
         {[...activeTopics].sort().map((topic) => (
-          <>
-            {" · "}
-            <a href={`${homeHref}?topic=${encodeURIComponent(topic)}`}>{topic}</a>
-          </>
+          <a
+            class="filter-pill"
+            data-filter-key="topic"
+            data-filter-val={topic}
+            href={`${homeHref}?topic=${encodeURIComponent(topic)}`}
+          >
+            {topic}
+          </a>
         ))}
       </p>
     )}
@@ -132,11 +149,11 @@ const homeHref = withBase("/");
                         class:list={["series-code", `series-${seriesInfo.code}`]}
                       >
                         {seriesInfo.code.toUpperCase()}
-                      </span>{" "}
+                      </span>
                       <span class="series-name">{seriesInfo.label}</span>
                     </>
                   )}
-                  {seriesInfo && stageLabel && " · "}
+                  {seriesInfo && stageLabel && <span aria-hidden="true">·</span>}
                   {stageLabel && <span class="stage-name">{stageLabel}</span>}
                 </p>
               )}
@@ -169,6 +186,43 @@ const homeHref = withBase("/");
                   <a href={withBase(`/stories/${meta.thread}/`)}>{meta.thread}</a>
                 </p>
               )}
+
+              <details class="provenance-drawer">
+                <summary>
+                  <span>Provenance &amp; Cryptographic Proof</span>
+                  <span class="mono">sha256:{article.editorial_proof_hash.slice(0, 12)}…</span>
+                </summary>
+                <div class="provenance-body">
+                  <p>
+                    <strong>Signed by:</strong> {article.editor_name} ·{" "}
+                    <time datetime={article.signed_at}>{formatDateTime(article.signed_at)}</time>
+                  </p>
+                  <p>
+                    <strong>Editorial Proof SHA-256:</strong>{" "}
+                    <code class="mono">{article.editorial_proof_hash}</code>
+                  </p>
+                  {article.sources.length > 0 && (
+                    <>
+                      <p><strong>Sealed Sources ({article.sources.length}):</strong></p>
+                      <ul class="provenance-sources">
+                        {article.sources.map((src) => (
+                          <li>
+                            <span class:list={["tier-tag", tierClass(src.tier)]}>
+                              {tierLabel(src.tier)}
+                            </span>{" "}
+                            {src.url ? (
+                              <a href={src.url} rel="noopener noreferrer">{src.domain}</a>
+                            ) : (
+                              <span>{src.domain}</span>
+                            )}{" "}
+                            <span class="mono">({src.raw_sha256.slice(0, 12)}…)</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </details>
             </article>
           );
         })}
@@ -178,12 +232,23 @@ const homeHref = withBase("/");
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    const filters: [string, string][] = [];
+    const activeMap = new Map<string, string>();
     for (const key of ["series", "stage", "jurisdiction", "topic"] as const) {
       const val = params.get(key);
-      if (val) filters.push([key, val]);
+      if (val) activeMap.set(key, val);
     }
-    if (filters.length > 0) {
+
+    for (const pill of document.querySelectorAll<HTMLAnchorElement>(".filter-pill")) {
+      const key = pill.dataset.filterKey ?? "";
+      const val = pill.dataset.filterVal ?? "";
+      const activeVal = activeMap.get(key) ?? "";
+      if (activeVal === val) {
+        pill.setAttribute("aria-current", "true");
+      }
+    }
+
+    if (activeMap.size > 0) {
+      const filters = [...activeMap.entries()];
       const cards = document.querySelectorAll<HTMLElement>(".stream-list .brief-card");
       let shown = 0;
       for (const card of cards) {
