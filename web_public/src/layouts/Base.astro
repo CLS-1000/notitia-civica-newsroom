@@ -25,6 +25,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="data:," />
     {IS_SAMPLE_BUILD && <meta name="robots" content="noindex" />}
+    <script is:inline>try{if(localStorage.getItem("nc-theme")==="executive")document.documentElement.dataset.theme="executive";}catch{}</script>
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
