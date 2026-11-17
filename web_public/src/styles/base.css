@@ -16,7 +16,7 @@ body {
   overflow-wrap: break-word;
 }
 
-h1, h2, h3 { margin: var(--nc-space-5) 0 var(--nc-space-3); line-height: 1.2; }
+h1, h2, h3 { margin: var(--nc-space-5) 0 var(--nc-space-3); font-family: var(--nc-font-ui); line-height: 1.2; letter-spacing: 0.02em; }
 h1 { font-size: var(--nc-text-2xl); }
 h2 { font-size: var(--nc-text-xl); }
 h3 { font-size: var(--nc-text-lg); }
@@ -56,8 +56,7 @@ a:hover { color: var(--nc-accent-orange); }
 
 .site-header {
   background: var(--nc-bg-card);
-  border-bottom: 3px solid var(--nc-accent-civic);
-  box-shadow: 0 1px 0 var(--nc-accent-orange);
+  border-bottom: 1px solid var(--nc-rule-strong);
 }
 
 .site-nav ul {
@@ -85,15 +84,27 @@ a:hover { color: var(--nc-accent-orange); }
 }
 
 .site-nav .brand {
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   margin-inline-end: auto;
 }
 
 .site-nav .brand a {
-  color: var(--nc-accent-civic);
-  border-left: 4px solid var(--nc-accent-orange);
-  padding-left: var(--nc-space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nc-space-2);
+  color: var(--nc-ink-primary);
+  text-decoration: none;
+}
+
+.brand-badge {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--nc-rule-strong);
+  font-weight: 700;
+  font-size: var(--nc-text-xs);
+  letter-spacing: 0.14em;
 }
 
 .site-footer {
@@ -104,48 +115,32 @@ a:hover { color: var(--nc-accent-orange); }
   font: var(--nc-text-sm) var(--nc-font-ui);
 }
 
-/* Executive Masthead with 3D Blue/Orange Sheen */
+/* SPEC-1 Monochrome Masthead */
 .masthead {
   position: relative;
   margin-top: var(--nc-space-4);
   padding: var(--nc-space-5) var(--nc-space-4);
-  background-color: var(--nc-accent-civic);
-  background-image: var(--nc-masthead-bg);
-  color: var(--nc-ink-inverse);
-  border-radius: var(--nc-radius);
-  border-bottom: 4px solid var(--nc-accent-orange);
-  box-shadow: var(--nc-card-shadow);
-  text-align: center;
-  overflow: hidden;
-}
-
-.masthead > * {
-  position: relative;
-  z-index: 1;
-}
-
-.masthead::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background-image: var(--nc-card-specular);
-  pointer-events: none;
+  background: var(--nc-bg-card);
+  color: var(--nc-ink-primary);
+  border: 1px solid var(--nc-rule-strong);
+  text-align: left;
 }
 
 .masthead-title {
   margin: 0;
+  font-family: var(--nc-font-ui);
   font-size: var(--nc-text-masthead);
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   line-height: 1.05;
 }
 
 .masthead-line {
   margin: var(--nc-space-2) 0 0;
-  color: var(--nc-accent-blue-tint);
-  font: 600 var(--nc-text-sm) var(--nc-font-ui);
-  letter-spacing: 0.03em;
+  color: var(--nc-ink-muted);
+  font: 400 var(--nc-text-xs) var(--nc-font-mono);
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 

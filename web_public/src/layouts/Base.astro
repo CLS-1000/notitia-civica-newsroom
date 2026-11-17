@@ -24,6 +24,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
     {IS_SAMPLE_BUILD && <meta name="robots" content="noindex" />}
     <script is:inline>try{if(localStorage.getItem("nc-theme")==="executive")document.documentElement.dataset.theme="executive";}catch{}</script>
   </head>
@@ -39,7 +42,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <header class="site-header">
       <nav class="site-nav page" aria-label="Main">
         <ul>
-          <li class="brand"><a href={withBase("/")}>Notitia Civica</a></li>
+          <li class="brand"><a href={withBase("/")}><span class="brand-badge">S1</span><span>NOTITIA CIVICA</span></a></li>
           <li><a href={withBase("/stories/")}>Threads</a></li>
           <li><a href={withBase("/oregon-civic-tracker/")}>Oregon Civic Tracker</a></li>
           <li><a href={withBase("/trust/methodology/")}>Methodology</a></li>
