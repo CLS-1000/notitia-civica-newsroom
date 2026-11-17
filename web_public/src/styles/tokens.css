@@ -3,10 +3,12 @@
   color-scheme: light;
 
   /* Surfaces and ink — SPEC-1 Black-on-White Monochrome (WCAG AAA compliant) */
-  --nc-bg-paper: #F7F7F5;
+  --nc-bg-paper: #2C2C2A;
   --nc-bg-card: #FFFFFF;
   --nc-bg-sunken: #EFEFED;
   --nc-ink-primary: #000000;
+  --nc-ink-on-paper: #F5F5F3;
+  --nc-rule-on-paper: rgba(255, 255, 255, 0.24);
   --nc-ink-muted: rgba(0, 0, 0, 0.58);
   --nc-ink-inverse: #FFFFFF;
   --nc-rule: rgba(0, 0, 0, 0.22);
@@ -108,6 +110,8 @@
   --nc-bg-card: #000000;
   --nc-bg-sunken: #141414;
   --nc-ink-primary: #FFFFFF;
+  --nc-ink-on-paper: #FFFFFF;
+  --nc-rule-on-paper: rgba(255, 255, 255, 0.22);
   --nc-ink-muted: rgba(255, 255, 255, 0.55);
   --nc-ink-inverse: #000000;
   --nc-rule: rgba(255, 255, 255, 0.22);

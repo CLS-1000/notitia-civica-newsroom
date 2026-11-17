@@ -451,3 +451,13 @@ table.data thead th {
 .series-cib { color: var(--nc-series-cib); }
 .series-cong-int { color: var(--nc-series-cong-int); }
 .series-fin { color: var(--nc-series-fin); }
+
+/* High-contrast text directly over charcoal page canvas */
+main > h1, main > h2, main > p {
+  color: var(--nc-ink-on-paper);
+}
+
+.site-footer {
+  border-top-color: var(--nc-rule-on-paper);
+  color: var(--nc-ink-on-paper);
+}
