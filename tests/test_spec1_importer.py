@@ -401,3 +401,36 @@ def test_source_tiers_cover_federal_and_civic_records() -> None:
     assert (
         classify_source_tier("https://congress.gov.example.net/x") == "tier_3_secondary"
     )
+
+
+def test_parse_record_rejects_unsupported_schema_version() -> None:
+    line = json.dumps(_record(schema_version=99))
+    with pytest.raises(Spec1RecordError, match="unsupported schema_version"):
+        parse_record(line)
+
+
+def test_import_propagates_v2_provenance_metadata(tmp_path: Path) -> None:
+    web = Web()
+    digest = "a" * 64
+    store = _write(
+        tmp_path / "intel.jsonl",
+        [
+            _record(
+                record_id="rec-v2-prov",
+                schema_version=2,
+                raw_sha256=digest,
+                harvester_version="0.8.0",
+            )
+        ],
+    )
+    imported = import_spec1_records(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "archive",
+        transport=web.transport,
+    )
+    assert len(imported.packets) == 1
+    meta = imported.packets[0].source_artifacts[0].metadata
+    assert meta["spec1_schema_version"] == 2
+    assert meta["spec1_raw_sha256"] == digest
+    assert meta["spec1_harvester_version"] == "0.8.0"

@@ -60,6 +60,7 @@ ADAPTER_NAME: Final = "spec1_importer"
 SUBJECT_DOMAIN: Final = "spec1_osint"
 ARTIFACT_KIND: Final = "spec1_signal_source"
 LLM_VERIFIED: Final = "llm_verified"
+SUPPORTED_SCHEMA_VERSIONS: Final = frozenset({1, 2})
 VALID_VERDICTS: Final = frozenset({"correct", "incorrect", "partial", "unclear"})
 EXCERPT_CHARS: Final = 300
 
@@ -95,6 +96,10 @@ class Spec1Record:
     written_at: datetime
     public_question: str = ""
     public_interest_reason: str = ""
+    schema_version: int = 1
+    raw_sha256: str = ""
+    harvester_version: str = ""
+    source_type: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +148,11 @@ def parse_record(line: str) -> Spec1Record:
         raise Spec1RecordError(f"bad written_at: {written!r}") from error
     if written_at.tzinfo is None:
         written_at = written_at.replace(tzinfo=UTC)
+    raw_schema = raw.get("schema_version", 1)
+    if isinstance(raw_schema, bool) or not isinstance(raw_schema, int):
+        raise Spec1RecordError(f"bad schema_version: {raw_schema!r}")
+    if raw_schema not in SUPPORTED_SCHEMA_VERSIONS:
+        raise Spec1RecordError(f"unsupported schema_version: {raw_schema}")
     url = _text(raw, "signal_url")
     return Spec1Record(
         record_id=record_id,
@@ -159,6 +169,10 @@ def parse_record(line: str) -> Spec1Record:
         written_at=written_at,
         public_question=_text(raw, "public_question"),
         public_interest_reason=_text(raw, "public_interest_reason"),
+        schema_version=raw_schema,
+        raw_sha256=_text(raw, "raw_sha256"),
+        harvester_version=_text(raw, "harvester_version"),
+        source_type=_text(raw, "source_type"),
     )
 
 
@@ -360,6 +374,9 @@ def import_spec1_records(
                     "spec1_run_id": record.run_id,
                     "signal_source": record.signal_source,
                     "spec1_classification": record.classification,
+                    "spec1_schema_version": record.schema_version,
+                    "spec1_raw_sha256": record.raw_sha256 or None,
+                    "spec1_harvester_version": record.harvester_version or None,
                     "human_verdict": verdict.verdict if verdict else None,
                 },
             )
