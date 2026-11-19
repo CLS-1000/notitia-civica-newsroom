@@ -22,8 +22,10 @@ import httpx
 import psycopg
 import pytest
 
+from newsroom.harlan_eternity.custody import fetch_and_seal_source
 from spec1_bridge import mycroft_triage, pdx1_importer
 from spec1_bridge.adapters.base_adapter import excerpt_is_verbatim, read_artifact_text
+from spec1_bridge.moby_runner import allocate_source_id
 from spec1_bridge.mycroft_triage import (
     Enrichment,
     OllamaEnricher,
@@ -351,7 +353,7 @@ def test_only_hard_primary_records_clear_triage(
     )
     result = import_pdx1_signals(
         store,
-        lambda: mycroft_triage.allocate_source_id(db),
+        lambda: allocate_source_id(db),
         archive_dir=tmp_path / "a",
         transport=Web().transport,
     )
@@ -375,7 +377,7 @@ def test_cli_pdx1_store_writes_then_dedupes(
     monkeypatch.setattr(mycroft_triage, "OllamaEnricher", _OfflineEnricher)
     monkeypatch.setattr(mycroft_triage, "run_adapter", lambda *_args: TriageReport())
     web = Web()
-    real_seal = pdx1_importer.fetch_and_seal_source
+    real_seal = fetch_and_seal_source
 
     def offline_seal(*args: Any, **kwargs: Any) -> Any:
         return real_seal(*args, **{**kwargs, "transport": web.transport})
@@ -395,7 +397,8 @@ def test_cli_pdx1_store_writes_then_dedupes(
                 )
                 == 0
             )
-        return json.loads(buffer.getvalue())
+        result: dict[str, Any] = json.loads(buffer.getvalue())
+        return result
 
     assert run()["pdx1_importer"] == {"written": 1, "rejected": 0}
     assert run()["pdx1_importer"] == {"written": 0, "rejected": 0}

@@ -27,3 +27,6 @@ data/manual_drafts/
 .claude/
 .gh-pages/
 NC_*_TEAM_PROMPT.md
+
+# Local SWITCHBOARD agent workspace (focus/inbox/log/handoff notes)
+.switchboard/

@@ -579,8 +579,6 @@ def test_drafter_contains_api_failures(error: Exception) -> None:
 def test_drafter_falls_back_to_ollama_when_credit_is_exhausted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from newsroom.penfield_desk import claude_drafter
-
     anthropic_calls: list[httpx2.Request] = []
     ollama_calls: list[httpx.Request] = []
 
@@ -609,7 +607,7 @@ def test_drafter_falls_back_to_ollama_when_credit_is_exhausted(
     real_httpx_client = httpx.Client
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-" + "x" * 40)
     monkeypatch.setattr(
-        claude_drafter.anthropic,
+        anthropic,
         "Anthropic",
         lambda: real_anthropic(
             max_retries=0,
@@ -619,7 +617,7 @@ def test_drafter_falls_back_to_ollama_when_credit_is_exhausted(
         ),
     )
     monkeypatch.setattr(
-        claude_drafter.httpx,
+        httpx,
         "Client",
         lambda **kwargs: real_httpx_client(
             transport=httpx.MockTransport(ollama_respond), **kwargs

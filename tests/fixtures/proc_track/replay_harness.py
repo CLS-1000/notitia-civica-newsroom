@@ -5,9 +5,11 @@ small rule table, so the importer can be tested offline and deterministically.
 """
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
-RULES = [
+RULES: list[tuple[str, str, str, dict[str, Any]]] = [
     ("introduction", r"Introduction and first reading", "introduced", {}),
     ("passed", r"Third reading\. Passed", "passed", {}),
     (
@@ -23,40 +25,40 @@ RULES = [
 ]
 COMPILED = [(rid, re.compile(pat), st, pl) for rid, pat, st, pl in RULES]
 
-FLOW = {
+FLOW: dict[str | None, set[str]] = {
     None: {"introduced"},
     "introduced": {"passed"},
     "passed": {"enacted", "enacted_line_item_veto", "vetoed"},
     "vetoed": {"veto_overridden"},
 }
 
-DATA_CORRECTIONS = {}
+DATA_CORRECTIONS: dict[str, Any] = {}
 
 
 @dataclass
 class Emit:
-    state: object
-    payload: dict
+    state: str
+    payload: dict[str, Any]
     rule_id: str
-    span: tuple
+    span: tuple[int, int]
     text: str
 
 
 @dataclass
 class Item:
     id: str
-    chamber: object = None
-    states: dict = field(default_factory=dict)
-    payload: dict = field(default_factory=dict)
-    history: list = field(default_factory=list)
+    chamber: str | None = None
+    states: dict[str, str] = field(default_factory=dict)
+    payload: dict[str, Any] = field(default_factory=dict)
+    history: list[tuple[str, str, str | None, str, str]] = field(default_factory=list)
 
 
-def apply_corrections(rows):
+def apply_corrections(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-def parse_row(action_text):
-    hits = []
+def parse_row(action_text: str) -> tuple[list[Emit], list[Any]]:
+    hits: list[Emit] = []
     for rid, rx, state, payload in COMPILED:
         m = rx.search(action_text)
         if m:
@@ -67,7 +69,9 @@ def parse_row(action_text):
     return hits, []
 
 
-def replay(measure_id, rows):
+def replay(
+    measure_id: str, rows: Iterable[Mapping[str, str]]
+) -> tuple[Item, str | None, list[Any]]:
     item = Item(measure_id)
     for r in rows:
         emits, _ = parse_row(r["ActionText"])

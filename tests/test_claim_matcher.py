@@ -7,6 +7,7 @@ URL it was not given.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -35,6 +36,7 @@ from spec1_bridge.adapters.claim_matcher import (
     ZOMBIE_SIGNAL,
     ClaimIndex,
     ClaimMatcherAdapter,
+    ClaimReviewCache,
     DocumentedClaim,
     FactCheckReview,
     NarrativeCluster,
@@ -901,3 +903,13 @@ def test_keyless_triage_with_a_cache_does_not_warn(
 
     assert "is empty" not in caplog.text
     assert "matching 1 Domain 6 narratives against 1 cached claims" in caplog.text
+
+
+def test_claim_review_cache_uses_wal(tmp_path: Path) -> None:
+    path = tmp_path / "claimreview_cache.db"
+    ClaimReviewCache(path)
+    raw = sqlite3.connect(path)
+    try:
+        assert raw.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+    finally:
+        raw.close()

@@ -22,10 +22,12 @@ import pytest
 from conftest import Conn
 
 from spec1_bridge.adapters.base_adapter import (
+    SQLITE_BUSY_TIMEOUT_MS,
     BaseAdapter,
     EvidenceTarget,
     PollRequest,
     RequestSpool,
+    connect_sqlite,
     excerpt_is_verbatim,
     extract_pdf_text,
 )
@@ -1759,3 +1761,27 @@ def test_former_base_class_name_still_imports() -> None:
     from spec1_bridge.adapters.base_adapter import LazLongAdapter
 
     assert LazLongAdapter is BaseAdapter
+
+
+def test_request_spool_opens_existing_file_in_wal_with_busy_timeout(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "spool.db"
+    legacy = sqlite3.connect(path)
+    assert legacy.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+    legacy.close()
+
+    RequestSpool(path)
+
+    raw = sqlite3.connect(path)
+    try:
+        assert raw.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+    finally:
+        raw.close()
+    conn = connect_sqlite(path)
+    try:
+        assert conn.execute("PRAGMA busy_timeout").fetchone() == (
+            SQLITE_BUSY_TIMEOUT_MS,
+        )
+    finally:
+        conn.close()
