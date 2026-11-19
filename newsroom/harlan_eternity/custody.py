@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-USER_AGENT: Final = "NotitiaCivica-SPEC1/1.0 (+https://ominous-22.github.io/notitia-civica-ux/trust/ownership/)"
+USER_AGENT: Final = "NotitiaCivica-SPEC1/1.0 (+https://cls-1000.github.io/notitia-civica-ux/trust/ownership/)"
 DEFAULT_ARCHIVE_DIR: Final = Path("archive/warc")
 DEFAULT_TIMEOUT_SECONDS: Final = 30.0
 DEFAULT_MAX_BYTES: Final = 256 * 1024 * 1024

@@ -76,7 +76,7 @@ Editorial Desk, Evidence Vault, and Publish & Deploy.
 - **Publish & Deploy** exports, runs `npx astro build --base /notitia-civica-ux`,
   copies `web_public/dist` over `~/notitia-civica` (adding and replacing files,
   never deleting, never touching `.git`), then commits only the copied files and
-  pushes, which deploys https://ominous-22.github.io/notitia-civica-ux/.
+  pushes, which deploys https://cls-1000.github.io/notitia-civica-ux/.
 
 `npm run build:sample` builds the site from the labelled sample fixtures in
 `web_public/fixtures/` instead of the ledger.

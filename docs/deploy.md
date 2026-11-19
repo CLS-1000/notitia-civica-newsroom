@@ -4,15 +4,15 @@
 
 | | |
 |---|---|
-| Live URL | https://ominous-22.github.io/notitia-civica-ux/ |
-| Pages repo | `ominous-22/notitia-civica-ux` (the old names `CLS-1000/notitia-civica-ux` and `CLS-1000/notitia-civica` redirect to it) |
+| Live URL | https://cls-1000.github.io/notitia-civica-ux/ |
+| Pages repo | `CLS-1000/notitia-civica-ux` (moved from the `ominous-22` account; the old `ominous-22` Pages URL no longer serves the site) |
 | Pages source | branch `main`, folder `/`, HTTPS enforced, no custom domain |
 | Local checkout | `~/notitia-civica` (deploy target) |
 | Astro `base` | `/notitia-civica-ux` (passed as `--base` by the deploy and `npm run build:pages`) |
-| Astro `site` | `NC_SITE`, default `https://ominous-22.github.io` |
+| Astro `site` | `NC_SITE`, default `https://cls-1000.github.io` |
 
 The canonical link on every page is `site + base + path`, for example
-`https://ominous-22.github.io/notitia-civica-ux/trust/methodology/`.
+`https://cls-1000.github.io/notitia-civica-ux/trust/methodology/`.
 
 ## What the deploy does
 
@@ -42,25 +42,25 @@ npm run check:contrast
 ## Manual steps (not automated)
 
 ### GitHub Pages settings
-Nothing needs to change today. Settings → Pages for `ominous-22/notitia-civica-ux`
+Nothing needs to change today. Settings → Pages for `CLS-1000/notitia-civica-ux`
 should stay: *Deploy from a branch*, `main`, `/ (root)`, *Enforce HTTPS* on.
 
 ### Custom domain `notitiacivica.com` (when you are ready)
 `notitiacivica.com` has no DNS records today. Check that the domain is registered to you first.
 
 1. **Verify the domain** for your account: GitHub → your Settings → Pages → *Add a domain*,
-   then add the TXT record it shows (`_github-pages-challenge-ominous-22.notitiacivica.com`).
+   then add the TXT record it shows (`_github-pages-challenge-CLS-1000.notitiacivica.com`).
 2. **DNS at your registrar**:
    - apex `notitiacivica.com`: `A` 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153
    - apex `notitiacivica.com`: `AAAA` 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153, 2606:50c0:8003::153
-   - `www`: `CNAME` → `ominous-22.github.io`
+   - `www`: `CNAME` → `cls-1000.github.io`
 3. **Repo**: Settings → Pages → *Custom domain* `notitiacivica.com` (this commits a `CNAME`
    file to `main`). Tick *Enforce HTTPS* once the certificate is issued.
 4. **Then change the build, in the same deploy**: a custom domain serves the project at the
    domain root, so the base becomes `/`. Set `DEFAULT_BASE = "/"` in `deploy.py`,
    `build:pages`/`check:links` in `web_public/package.json` to `--base /`, and
    `NC_SITE=https://notitiacivica.com`. The link check will fail any page still pointing
-   at `/notitia-civica-ux/`. Old `ominous-22.github.io/notitia-civica-ux/...` URLs redirect
+   at `/notitia-civica-ux/`. Old `cls-1000.github.io/notitia-civica-ux/...` URLs redirect
    to the custom domain automatically.
 
 ### Contact address
@@ -69,7 +69,7 @@ address, and the repository README says "Contact address: TODO".
 
 ## Public export hygiene (report only; nothing in the public repo was removed)
 
-Live at https://ominous-22.github.io/notitia-civica-ux/ today (HTTP 200 checked 2026-11-19):
+Live at https://cls-1000.github.io/notitia-civica-ux/ today (HTTP 200 checked 2026-11-19):
 
 | Path | Why it should be private |
 |---|---|

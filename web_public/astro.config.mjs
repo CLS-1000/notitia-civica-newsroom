@@ -5,7 +5,7 @@ import { defineConfig } from "astro/config";
 // links point at. It defaults to the live Pages host until a custom domain is
 // set up; set NC_SITE=https://notitiacivica.com then (see docs/deploy.md).
 export default defineConfig({
-  site: process.env.NC_SITE ?? "https://ominous-22.github.io",
+  site: process.env.NC_SITE ?? "https://cls-1000.github.io",
   output: "static",
   trailingSlash: "always",
   build: { inlineStylesheets: "never" },
