@@ -338,6 +338,19 @@ def _register_artifact(conn: Connection, artifact: SourceArtifact) -> None:
         )
 
 
+def json_safe(value: Any) -> Any:
+    """Return value with anything JSON cannot hold turned into a string."""
+    if isinstance(value, dict):
+        return {str(key): json_safe(item) for key, item in value.items()}
+    if isinstance(value, list | tuple | set | frozenset):
+        return [json_safe(item) for item in value]
+    if value is None or isinstance(value, bool | int | float | str):
+        return value
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return str(value)
+
+
 def _write_record(
     conn: Connection,
     packet: Spec1LeadPacket,
@@ -350,7 +363,17 @@ def _write_record(
         "lead_timestamp": packet.timestamp.isoformat(),
         "verbatim_excerpts": packet.verbatim_excerpts,
         "artifacts": [
-            {"source_id": item.source_id, "kind": item.metadata.get("kind")}
+            {
+                "source_id": item.source_id,
+                "kind": item.metadata.get("kind"),
+                "tier": item.tier,
+                "origin_url": item.origin_url,
+                "sha256": item.sha256_hash,
+                "captured_at": item.captured_at.isoformat(),
+                # The importer's provenance (spec-1's own tier, schema version and
+                # verdict; pdx-1i's origin and tier) travels with the record.
+                "metadata": json_safe(item.metadata),
+            }
             for item in packet.source_artifacts
         ],
         "enrichment": asdict(enrichment),
@@ -478,13 +501,23 @@ def run_spec1(
     verdicts_path: str | None,
     conn: Connection,
     enricher: OllamaEnricher,
+    since_days: int | None = None,
 ) -> TriageReport:
-    """Import spec-1's intelligence store and triage its model-verified leads."""
+    """Import spec-1's intelligence store and triage its model-verified leads.
+
+    since_days, when set, imports only records written in that many past days.
+    """
+    since = (
+        datetime.now(UTC) - timedelta(days=since_days)
+        if since_days is not None
+        else None
+    )
     imported = import_spec1_records(
         store_path,
         lambda: allocate_source_id(conn),
         verdicts_path=verdicts_path,
         is_known=_known_lead(conn),
+        since=since,
     )
     for error in imported.errors:
         logger.warning("spec-1: %s", error)
@@ -598,6 +631,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to spec-1's verdicts.jsonl; records judged 'incorrect' are left out",
     )
     parser.add_argument(
+        "--spec1-since-days",
+        type=int,
+        default=None,
+        help="Import only spec-1 records written in the last N days",
+    )
+    parser.add_argument(
         "--proc-track-path",
         default=os.environ.get("PROC_TRACK_PATH"),
         help="Path to a CLS-1000/proc_track checkout; skipped without one",
@@ -668,7 +707,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         if args.spec1_jsonl:
             reports["spec1_importer"] = run_spec1(
-                args.spec1_jsonl, args.spec1_verdicts, conn, enricher
+                args.spec1_jsonl,
+                args.spec1_verdicts,
+                conn,
+                enricher,
+                since_days=args.spec1_since_days,
             )
         if args.proc_track_path:
             try:
