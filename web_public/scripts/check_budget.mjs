@@ -5,8 +5,12 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const DIST = "dist";
+// Builds made with --base prefix every asset URL; strip it to find the file.
+const baseArg = process.argv.indexOf("--base");
+const BASE = (baseArg > -1 ? process.argv[baseArg + 1] : process.env.NC_BASE ?? "").replace(/\/+$/, "");
 const BUDGET_BYTES = 80 * 1024;
-const ASSET = /<(?:link[^>]+href|script[^>]+src)="([^"]+)"/g;
+// canonical and alternate links name pages, not assets the browser loads.
+const ASSET = /<(?:link(?![^>]*rel="(?:canonical|alternate)")[^>]+href|script[^>]+src)="([^"]+)"/g;
 
 function htmlFiles(directory) {
   return readdirSync(directory).flatMap((name) => {
@@ -35,7 +39,8 @@ for (const page of pages) {
       continue;
     }
     if (/\.(css|js)$/.test(url)) {
-      total += statSync(join(DIST, url)).size;
+      const local = BASE && url.startsWith(`${BASE}/`) ? url.slice(BASE.length) : url;
+      total += statSync(join(DIST, local)).size;
     }
   }
   const kilobytes = (total / 1024).toFixed(1);

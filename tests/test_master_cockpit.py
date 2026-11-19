@@ -56,10 +56,13 @@ def never_run(_work: Callable[[], None]) -> None:
 class FakeCommands:
     """Stands in for subprocess.run and records each command."""
 
-    def __init__(self, fail: str | None = None, staged: bool = False) -> None:
+    def __init__(
+        self, fail: str | None = None, staged: bool = False, ignored: Sequence[str] = ()
+    ) -> None:
         self.calls: list[tuple[list[str], Path]] = []
         self.fail = fail
         self.staged = staged
+        self.ignored = set(ignored)
 
     def __call__(
         self, argv: Sequence[str], cwd: Path
@@ -77,6 +80,11 @@ class FakeCommands:
             code = 1 if (added or self.staged) else 0
         elif args[:2] == ["git", "rev-parse"]:
             out = "abc1234\n"
+        elif args[:2] == ["git", "check-ignore"]:
+            # check-ignore exits 1 when nothing given is ignored.
+            ignored = [a for a in args[4:] if a in self.ignored]
+            code = 0 if ignored else 1
+            out = "".join(f"{a}\n" for a in ignored)
         return subprocess.CompletedProcess(args, code, out, "")
 
     def ran(self, *prefix: str) -> bool:
@@ -631,7 +639,7 @@ def test_publish_lists_only_signed_verified_articles(
     sign(db)
     after = cockpit.get("/publish").text
     assert "Department reports shortfall" in after
-    assert "https://cls-1000.github.io/notitia-civica-ux/" in after
+    assert "https://ominous-22.github.io/notitia-civica-ux/" in after
     assert "Build &amp; Sync to Public Site" in after
     assert "hx-confirm=" in after
 
@@ -650,7 +658,7 @@ def test_deploy_exports_builds_copies_and_pushes(
         log = client.post("/publish/deploy").text
         assert log.count("OK</span>") == 4
         assert "Deployed as abc1234" in log
-        assert "https://cls-1000.github.io/notitia-civica-ux/" in log
+        assert "https://ominous-22.github.io/notitia-civica-ux/" in log
         assert client.get("/publish/deploy/log").text.count("OK</span>") == 4
 
     export = commands.calls[1][0]
@@ -660,6 +668,11 @@ def test_deploy_exports_builds_copies_and_pushes(
     assert (["npx", "astro", "build", "--base", "/notitia-civica-ux"], web) in (
         commands.calls
     )
+    link_check = [
+        "node", "scripts/check_links.mjs", "--base", "/notitia-civica-ux",
+        "--pages-dir", str(target),
+    ]  # fmt: skip
+    assert (link_check, web) in commands.calls
     assert (target / "index.html").read_text() == "<html>new</html>"
     assert (target / "_astro" / "a.css").exists()
     assert (target / "owc" / "legacy.html").read_text() == "legacy"
@@ -667,6 +680,92 @@ def test_deploy_exports_builds_copies_and_pushes(
     add = next(call[0] for call in commands.calls if call[0][:2] == ["git", "add"])
     assert sorted(add[3:]) == ["_astro/a.css", "index.html"]
     assert commands.ran("git", "push", "origin", "HEAD")
+
+
+def test_deploy_rebuilds_the_oregon_index_from_the_checkout(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    (target / "oregon" / "2025R1").mkdir(parents=True)
+    commands = FakeCommands()
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target, python="py"),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    index = [
+        "py", str(web / "scripts" / "build_oregon_index.py"),
+        "--source", str(target / "oregon"),
+    ]  # fmt: skip
+    assert (index, web) in commands.calls
+
+
+def test_deploy_stops_when_the_link_check_fails(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    commands = FakeCommands(fail="check_links.mjs")
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None
+    assert [step.state for step in run.steps] == [
+        "ok", "failed", "skipped", "skipped",
+    ]  # fmt: skip
+    assert (target / "index.html").read_text() == "<html>old</html>"
+
+
+def test_deploy_refuses_to_publish_an_ignored_path(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    (web / "dist" / "owc").mkdir()
+    (web / "dist" / "owc" / "notes.md").write_text("private")
+    commands = FakeCommands(ignored=["owc/notes.md"])
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None and not run.succeeded
+    assert run.steps[3].state == "failed"
+    assert "match .gitignore" in "\n".join(run.steps[3].lines)
+    assert not commands.ran("git", "add")
+    assert not commands.ran("git", "push")
+
+
+def test_deploy_warns_about_tracked_files_that_are_now_ignored(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+
+    class TrackedIgnored(FakeCommands):
+        def __call__(
+            self, argv: Sequence[str], cwd: Path
+        ) -> subprocess.CompletedProcess[str]:
+            if list(argv)[:2] == ["git", "ls-files"]:
+                self.calls.append((list(argv), cwd))
+                return subprocess.CompletedProcess(list(argv), 0, "owc/a.md\n", "")
+            return super().__call__(argv, cwd)
+
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=TrackedIgnored(),
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None and run.succeeded
+    lines = "\n".join(run.steps[3].lines)
+    assert "1 tracked files match .gitignore" in lines
+    assert "owc/a.md" in lines
 
 
 def test_deploy_stops_when_export_fails(

@@ -76,7 +76,7 @@ Editorial Desk, Evidence Vault, and Publish & Deploy.
 - **Publish & Deploy** exports, runs `npx astro build --base /notitia-civica-ux`,
   copies `web_public/dist` over `~/notitia-civica` (adding and replacing files,
   never deleting, never touching `.git`), then commits only the copied files and
-  pushes, which deploys https://cls-1000.github.io/notitia-civica-ux/.
+  pushes, which deploys https://ominous-22.github.io/notitia-civica-ux/.
 
 `npm run build:sample` builds the site from the labelled sample fixtures in
 `web_public/fixtures/` instead of the ledger.
@@ -96,8 +96,8 @@ check, both builds, the 80 KB page budget, and pa11y.
 
 ## Ownership and rights
 
-Notitia Civica is published by EVASTARARCANA LLC, a commercial entity, as stated on the
-site's [ownership page](web_public/src/pages/trust/ownership.astro).
+Notitia Civica — published by Matthew J. Lakamp, as stated on the site's
+[ownership page](web_public/src/pages/trust/ownership.astro). Contact address: TODO.
 
-© EVASTARARCANA LLC. All rights reserved. This is not open source. Issues and data
+© Matthew J. Lakamp. All rights reserved. This is not open source. Issues and data
 corrections are welcome; outside pull requests are not accepted.

@@ -5,13 +5,20 @@ Steps, each stopping the run if it fails:
 1. Export: web_public/scripts/export_verified.py writes the verified articles to
    web_public/src/data. It exits non-zero when an article was edited after
    sign-off, so a tampered article stops the deploy here.
-2. Build: ``npx astro build --base <base>`` inside web_public.
+2. Build: rebuild the Oregon tracker index from the signed cards the Pages
+   checkout already serves (stops if they disagree with summary.json), run
+   ``npx astro build --base <base>`` inside web_public, then the link check,
+   which fails if any internal href or src leaves the base or resolves to nothing
+   in the build or the checkout.
 3. Copy: every file in web_public/dist is copied over the Pages checkout. Files
    are added or replaced, never deleted, and ``.git`` is never touched, because
    the checkout also holds pages that the Astro build does not make.
 4. Publish: only the copied paths are staged, committed and pushed, so stray
    files in the checkout (scripts, backups) are never published by accident.
-   The run refuses to start if anything is already staged there.
+   The run refuses to start if anything is already staged there, and refuses
+   to publish if any copied path matches the checkout's .gitignore, so ignored
+   working files (owc/, intake/raw/private/ and the like) cannot be published.
+   Files that are tracked but now ignored are listed as a warning.
 """
 
 from __future__ import annotations
@@ -29,7 +36,7 @@ from typing import Final, Literal
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 DEFAULT_TARGET: Final = Path.home() / "notitia-civica"
 DEFAULT_BASE: Final = "/notitia-civica-ux"
-PUBLIC_URL: Final = "https://cls-1000.github.io/notitia-civica-ux/"
+PUBLIC_URL: Final = "https://ominous-22.github.io/notitia-civica-ux/"
 STEP_NAMES: Final = ("Export", "Build", "Copy", "Publish")
 _GIT_ADD_BATCH: Final = 200
 
@@ -168,10 +175,31 @@ class Deployer:
         )
 
     def _build(self, step: Step) -> None:
+        web = self.config.web_public
+        oregon = self.config.target / "oregon"
+        if oregon.is_dir():
+            self._check(
+                step,
+                [
+                    self.config.python,
+                    str(web / "scripts" / "build_oregon_index.py"),
+                    "--source",
+                    str(oregon),
+                ],
+                web,
+            )
+        self._check(step, ["npx", "astro", "build", "--base", self.config.base], web)
         self._check(
             step,
-            ["npx", "astro", "build", "--base", self.config.base],
-            self.config.web_public,
+            [
+                "node",
+                "scripts/check_links.mjs",
+                "--base",
+                self.config.base,
+                "--pages-dir",
+                str(self.config.target),
+            ],
+            web,
         )
 
     def _copy(self, step: Step, run: DeployRun) -> None:
@@ -199,6 +227,8 @@ class Deployer:
             step.lines.append("Push disabled; files copied but not committed.")
             step.state = "skipped"
             return
+        self._refuse_ignored(step, run.copied)
+        self._warn_tracked_ignored(step)
         for start in range(0, len(run.copied), _GIT_ADD_BATCH):
             batch = run.copied[start : start + _GIT_ADD_BATCH]
             self._check(step, ["git", "add", "--", *batch], target)
@@ -212,6 +242,39 @@ class Deployer:
             step, ["git", "rev-parse", "--short", "HEAD"], target
         ).strip()
         self._check(step, ["git", "push", "origin", "HEAD"], target)
+
+    def _refuse_ignored(self, step: Step, paths: Sequence[str]) -> None:
+        """Stop if any path about to be published matches the checkout's .gitignore."""
+        ignored: list[str] = []
+        for start in range(0, len(paths), _GIT_ADD_BATCH):
+            batch = list(paths[start : start + _GIT_ADD_BATCH])
+            result = self._command(
+                ["git", "check-ignore", "--no-index", "--", *batch], self.config.target
+            )
+            if result.returncode == 0:
+                ignored.extend(line for line in result.stdout.splitlines() if line)
+            elif result.returncode != 1:
+                raise DeployError(f"git check-ignore exited {result.returncode}")
+        if ignored:
+            step.lines.extend(f"ignored: {path}" for path in ignored[:20])
+            raise DeployError(
+                f"{len(ignored)} copied paths match .gitignore in the checkout; "
+                "refusing to publish them"
+            )
+
+    def _warn_tracked_ignored(self, step: Step) -> None:
+        """List files that are public although .gitignore now excludes them."""
+        result = self._command(
+            ["git", "ls-files", "--cached", "--ignored", "--exclude-standard"],
+            self.config.target,
+        )
+        tracked = [line for line in result.stdout.splitlines() if line]
+        if result.returncode == 0 and tracked:
+            step.lines.append(
+                f"WARNING: {len(tracked)} tracked files match .gitignore and are still "
+                "public; remove them with git rm --cached:"
+            )
+            step.lines.extend(f"  {path}" for path in tracked[:20])
 
     def _preflight(self) -> None:
         target = self.config.target
