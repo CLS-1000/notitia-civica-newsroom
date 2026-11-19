@@ -30,3 +30,5 @@ NC_*_TEAM_PROMPT.md
 
 # Local SWITCHBOARD agent workspace (focus/inbox/log/handoff notes)
 .switchboard/
+*.db-wal
+*.db-shm
