@@ -30,6 +30,29 @@ PG_BIN = Path("/usr/lib/postgresql/18/bin")
 Conn = psycopg.Connection[tuple[Any, ...]]
 
 
+@pytest.fixture(autouse=True)
+def _keep_local_sqlite_out_of_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Point the spool and ClaimReview cache defaults at tmp_path.
+
+    Both defaults are relative (``data/spool_fallback.db``,
+    ``data/claimreview_cache.db``) and are bound into the ``__init__`` signatures,
+    so an adapter built without an explicit path in a test run from the repo root
+    opened the checkout's own files. Tests that pass a path still win.
+    """
+    from spec1_bridge.adapters import base_adapter, claim_matcher
+
+    spool = tmp_path / "data" / "spool_fallback.db"
+    cache = tmp_path / "data" / "claimreview_cache.db"
+    monkeypatch.setattr(base_adapter, "DEFAULT_SPOOL_PATH", spool)
+    base_defaults = base_adapter.BaseAdapter.__init__.__kwdefaults__
+    matcher_defaults = claim_matcher.ClaimMatcherAdapter.__init__.__kwdefaults__
+    assert base_defaults is not None and matcher_defaults is not None
+    monkeypatch.setitem(base_defaults, "spool_path", spool)
+    monkeypatch.setitem(matcher_defaults, "cache_path", cache)
+
+
 def _pg_tool(name: str) -> str:
     return shutil.which(name) or str(PG_BIN / name)
 

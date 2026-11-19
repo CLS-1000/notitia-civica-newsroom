@@ -47,6 +47,23 @@ _LEAD_NAMESPACE: Final = uuid.UUID("6f0d4c1e-8a57-5b1e-9c3a-2f1b7d5e4a10")
 _RETRYABLE_STATUS: Final = frozenset({408, 425, 429, 500, 502, 503, 504})
 _MAX_BACKOFF_SECONDS: Final = 60.0
 _MAX_PAGES_PER_REQUEST: Final = 500
+SQLITE_BUSY_TIMEOUT_MS: Final = 5000
+
+
+def connect_sqlite(path: Path) -> sqlite3.Connection:
+    """Open a local SQLite file in WAL mode with a busy timeout.
+
+    WAL lets a reader and the single writer work at once; busy_timeout is
+    per connection, so it is set on every connection this helper opens.
+    """
+    conn = sqlite3.connect(path, timeout=SQLITE_BUSY_TIMEOUT_MS / 1000)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_MS:d}")
+    except sqlite3.Error:
+        conn.close()
+        raise
+    return conn
 
 
 class PollError(RuntimeError):
@@ -212,7 +229,7 @@ class RequestSpool:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self._path)
+        conn = connect_sqlite(self._path)
         try:
             with conn:
                 yield conn

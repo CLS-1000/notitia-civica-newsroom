@@ -24,6 +24,7 @@ import pytest
 
 from spec1_bridge import mycroft_triage
 from spec1_bridge.adapters.base_adapter import excerpt_is_verbatim, read_artifact_text
+from spec1_bridge.moby_runner import allocate_source_id
 from spec1_bridge.mycroft_triage import Enrichment, OllamaEnricher, triage_packets
 from spec1_bridge.proc_track_importer import (
     ADAPTER_NAME,
@@ -262,7 +263,7 @@ def test_leads_clear_triage_and_land_in_the_ledger(
     result = import_proc_track(
         proc_track,
         SESSION,
-        lambda: mycroft_triage.allocate_source_id(db),
+        lambda: allocate_source_id(db),
         archive_dir=tmp_path / "a",
     )
     report = triage_packets(result.packets, "oregon_civic", db, _OfflineEnricher())

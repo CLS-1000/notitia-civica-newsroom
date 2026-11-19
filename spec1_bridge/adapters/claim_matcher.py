@@ -46,6 +46,7 @@ from spec1_bridge.adapters.base_adapter import (
     BaseAdapter,
     EvidenceTarget,
     PollRequest,
+    connect_sqlite,
     host_of,
     render_prompt,
 )
@@ -363,7 +364,7 @@ class ClaimReviewCache:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self._path)
+        conn = connect_sqlite(self._path)
         try:
             with conn:
                 yield conn

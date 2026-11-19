@@ -23,8 +23,10 @@ import httpx
 import psycopg
 import pytest
 
+from newsroom.harlan_eternity.custody import fetch_and_seal_source
 from spec1_bridge import mycroft_triage, spec1_importer
 from spec1_bridge.adapters.base_adapter import excerpt_is_verbatim, read_artifact_text
+from spec1_bridge.moby_runner import allocate_source_id
 from spec1_bridge.mycroft_triage import (
     Enrichment,
     OllamaEnricher,
@@ -170,7 +172,7 @@ def test_lead_id_hash_is_marked_usedforsecurity_false(
         calls.append(kwargs)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(spec1_importer.hashlib, "sha256", spy)
+    monkeypatch.setattr(hashlib, "sha256", spy)
     lead_id_for(parse_record(json.dumps(_record())))
     assert calls == [{"usedforsecurity": False}]
 
@@ -344,7 +346,7 @@ def test_primary_source_clears_triage_and_news_alone_does_not(
     )
     result = import_spec1_records(
         store,
-        lambda: mycroft_triage.allocate_source_id(db),
+        lambda: allocate_source_id(db),
         archive_dir=tmp_path / "a",
         transport=Web().transport,
     )
@@ -366,7 +368,7 @@ def test_cli_spec1_jsonl_writes_then_dedupes(
     monkeypatch.setattr(mycroft_triage, "OllamaEnricher", _OfflineEnricher)
     monkeypatch.setattr(mycroft_triage, "run_adapter", lambda *_args: TriageReport())
     web = Web()
-    real_seal = spec1_importer.fetch_and_seal_source
+    real_seal = fetch_and_seal_source
 
     def offline_seal(*args: Any, **kwargs: Any) -> Any:
         return real_seal(*args, **{**kwargs, "transport": web.transport})
@@ -381,7 +383,8 @@ def test_cli_spec1_jsonl_writes_then_dedupes(
                 mycroft_triage.main(["--dsn", ledger_dsn, "--spec1-jsonl", str(store)])
                 == 0
             )
-        return json.loads(buffer.getvalue())
+        result: dict[str, Any] = json.loads(buffer.getvalue())
+        return result
 
     assert run()["spec1_importer"] == {"written": 1, "rejected": 0}
     assert run()["spec1_importer"] == {"written": 0, "rejected": 0}
