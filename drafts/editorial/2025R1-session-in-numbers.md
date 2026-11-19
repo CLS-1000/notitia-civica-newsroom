@@ -9,11 +9,11 @@ status: DRAFT — not for publication until signed off on the desk
 sources:
   - id: summary
     what: "Oregon 2025R1 summary, built 2026-10-20T09:33:51Z"
-    url: https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/summary.json
+    url: https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/summary.json
     sha256: "sha256:16764190530424c0e698cd88fb6758365408f0dffd49d52f12f83fc070841607"
   - id: cards
     what: "3,466 signed measure cards, chain civica.publish, anchor seq 10399, key f7b1282a4a9ccf50"
-    url: https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/
+    url: https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/
   - id: olis
     what: "Oregon Legislature OData service, MeasureHistoryActions, session 2025R1 (the cards' upstream)"
     url: https://api.oregonlegislature.gov/odata/odataservice.svc/
@@ -32,25 +32,25 @@ Of those 3,466:
 
 | Outcome | Measures | Share |
 |---|---:|---:|
-| [Became law](https://ominous-22.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=law#measures) | 633 | 18.3% |
-| [Adopted](https://ominous-22.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=adopted#measures) (resolutions and memorials that do not go to the Governor) | 66 | 1.9% |
-| [Vetoed](https://ominous-22.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=vetoed#measures) | 7 | 0.2% |
-| [Voted down](https://ominous-22.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=failed#measures) | 1 | <0.1% |
-| [Did not pass](https://ominous-22.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=stopped#measures) (still in committee or a chamber when the session ended) | 2,759 | 79.6% |
+| [Became law](https://cls-1000.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=law#measures) | 633 | 18.3% |
+| [Adopted](https://cls-1000.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=adopted#measures) (resolutions and memorials that do not go to the Governor) | 66 | 1.9% |
+| [Vetoed](https://cls-1000.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=vetoed#measures) | 7 | 0.2% |
+| [Voted down](https://cls-1000.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=failed#measures) | 1 | <0.1% |
+| [Did not pass](https://cls-1000.github.io/notitia-civica-ux/oregon-civic-tracker/?outcome=stopped#measures) (still in committee or a chamber when the session ended) | 2,759 | 79.6% |
 
 Counts are from `summary.json` [summary]; shares are each count divided by 3,466,
 rounded to one decimal place. The five outcomes add to 3,466.
 
 **The seven vetoes.** The Governor vetoed seven measures from the session:
-[HB 2596](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#HB2596),
-[HB 3795](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#HB3795),
-[SB 302](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#SB302),
-[SB 736](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#SB736),
-[SB 875](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#SB875),
-[SB 976](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#SB976) and
-[SB 1047](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#SB1047). [summary] [cards]
+[HB 2596](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#HB2596),
+[HB 3795](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#HB3795),
+[SB 302](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#SB302),
+[SB 736](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#SB736),
+[SB 875](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#SB875),
+[SB 976](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#SB976) and
+[SB 1047](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#SB1047). [summary] [cards]
 
-**The one measure voted down.** [SB 233](https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#SB233)
+**The one measure voted down.** [SB 233](https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#SB233)
 was voted down on June 11, 2025. It is the only 2025 measure whose recorded
 outcome is a failed floor vote. [cards]
 
@@ -88,7 +88,7 @@ and the chain verifies (`OK: 10,400 records, 1 seals, head 10399`, checked
 
 Download `PUBLIC_KEY.txt`, `anchor.json`, `chain.zip`, `verify.py` and
 `civica_publish_card_policy.py` from
-<https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/verify/>, then:
+<https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/verify/>, then:
 
 ```bash
 unzip chain.zip

@@ -36,7 +36,7 @@ from typing import Final, Literal
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 DEFAULT_TARGET: Final = Path.home() / "notitia-civica"
 DEFAULT_BASE: Final = "/notitia-civica-ux"
-PUBLIC_URL: Final = "https://ominous-22.github.io/notitia-civica-ux/"
+PUBLIC_URL: Final = "https://cls-1000.github.io/notitia-civica-ux/"
 STEP_NAMES: Final = ("Export", "Build", "Copy", "Publish")
 _GIT_ADD_BATCH: Final = 200
 

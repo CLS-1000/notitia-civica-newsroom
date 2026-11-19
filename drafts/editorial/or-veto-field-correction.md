@@ -19,10 +19,10 @@ sources:
     url: null
   - id: S4
     what: "Evidence pack or_veto_pack_2026-10-01: 56 sealed records, Ed25519 key f7b1282a4a9ccf50; verify.py exits 0 (checked 2026-11-19)"
-    url: https://ominous-22.github.io/notitia-civica-ux/evidence/or_veto_pack_2026-10-01/README.txt
+    url: https://cls-1000.github.io/notitia-civica-ux/evidence/or_veto_pack_2026-10-01/README.txt
   - id: S5
     what: "Civic Intelligence Brief OR-001, 2026-10-06"
-    url: https://ominous-22.github.io/notitia-civica-ux/published/civic-intelligence-brief_OR-001_2026-10-06.html
+    url: https://cls-1000.github.io/notitia-civica-ux/published/civic-intelligence-brief_OR-001_2026-10-06.html
 ---
 
 # Oregon corrected its legislative data on vetoes. Here is what changed, and what the Legislature confirmed.
@@ -95,11 +95,11 @@ python3 verify.py chain \
 ```
 
 Pin the public key from
-<https://ominous-22.github.io/notitia-civica-ux/evidence/OPERATOR_KEY.md>, not from
+<https://cls-1000.github.io/notitia-civica-ux/evidence/OPERATOR_KEY.md>, not from
 the copy inside the pack.
 
 ## Related
 
-- [Civic Intelligence Brief OR-001](https://ominous-22.github.io/notitia-civica-ux/published/civic-intelligence-brief_OR-001_2026-10-06.html) (6 October 2026)
-- [Oregon Civic Tracker](https://ominous-22.github.io/notitia-civica-ux/oregon-civic-tracker/): every 2025 measure, including the seven vetoes
-- [Corrections](https://ominous-22.github.io/notitia-civica-ux/trust/corrections/)
+- [Civic Intelligence Brief OR-001](https://cls-1000.github.io/notitia-civica-ux/published/civic-intelligence-brief_OR-001_2026-10-06.html) (6 October 2026)
+- [Oregon Civic Tracker](https://cls-1000.github.io/notitia-civica-ux/oregon-civic-tracker/): every 2025 measure, including the seven vetoes
+- [Corrections](https://cls-1000.github.io/notitia-civica-ux/trust/corrections/)

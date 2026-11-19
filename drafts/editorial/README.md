@@ -16,4 +16,4 @@ carries a source; confidence uses the four phrases in
 Directional signal, Watch item / unconfirmed signal). Individuals are not named
 where an institution can be.
 
-Card links point at the live record, `https://ominous-22.github.io/notitia-civica-ux/oregon/2025R1/#<MEASURE>`.
+Card links point at the live record, `https://cls-1000.github.io/notitia-civica-ux/oregon/2025R1/#<MEASURE>`.

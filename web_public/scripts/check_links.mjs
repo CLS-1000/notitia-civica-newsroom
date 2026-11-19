@@ -6,7 +6,7 @@
 // file the Pages checkout already serves (oregon/2025R1/, published/, evidence/):
 // the deploy copies dist over that checkout and never deletes, so those paths stay.
 //
-//   node scripts/check_links.mjs --base /notitia-civica-ux [--site https://ominous-22.github.io]
+//   node scripts/check_links.mjs --base /notitia-civica-ux [--site https://cls-1000.github.io]
 //        [--pages-dir ~/notitia-civica] [--report link-report.md]
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -20,7 +20,7 @@ const args = Object.fromEntries(
 const DIST = "dist";
 const base = (args.base ?? process.env.NC_BASE ?? "/").replace(/\/+$/, "");
 const basePrefix = `${base}/`;
-const site = new URL(args.site ?? process.env.NC_SITE ?? "https://ominous-22.github.io");
+const site = new URL(args.site ?? process.env.NC_SITE ?? "https://cls-1000.github.io");
 const pagesDir = args["pages-dir"] ?? process.env.NC_PAGES_DIR;
 // Without a Pages checkout (CI), links under these prefixes are reported as
 // "served by the checkout, not verified" instead of broken.

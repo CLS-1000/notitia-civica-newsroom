@@ -695,7 +695,7 @@ def test_publish_lists_only_signed_verified_articles(
     sign(db)
     after = cockpit.get("/publish").text
     assert "Department reports shortfall" in after
-    assert "https://ominous-22.github.io/notitia-civica-ux/" in after
+    assert "https://cls-1000.github.io/notitia-civica-ux/" in after
     assert "Build &amp; Sync to Public Site" in after
     assert "hx-confirm=" in after
 
@@ -714,7 +714,7 @@ def test_deploy_exports_builds_copies_and_pushes(
         log = client.post("/publish/deploy").text
         assert log.count("OK</span>") == 4
         assert "Deployed as abc1234" in log
-        assert "https://ominous-22.github.io/notitia-civica-ux/" in log
+        assert "https://cls-1000.github.io/notitia-civica-ux/" in log
         assert client.get("/publish/deploy/log").text.count("OK</span>") == 4
 
     export = commands.calls[1][0]
