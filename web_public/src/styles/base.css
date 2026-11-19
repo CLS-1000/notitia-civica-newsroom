@@ -502,3 +502,4 @@ table.data td.num, table.data th.num { text-align: right; }
 
 #tracker-table td:nth-child(2), #tracker-table td:nth-child(3), #tracker-table td:nth-child(5), #tracker-table td:nth-child(6) { white-space: nowrap; }
 main#content > article > header { padding-top: var(--nc-space-5); }
+.verify-cmd { padding: var(--nc-space-3); overflow-x: auto; background: var(--nc-bg-sunken); border: 1px solid var(--nc-rule); font-size: var(--nc-text-sm); }

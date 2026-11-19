@@ -161,8 +161,18 @@ const fmt = (n: number) => n.toLocaleString("en-US");
       <li><a href={verify("anchor.json")}>anchor.json</a>: chain <span class="mono">{summary.anchor.chain_id}</span>, seq <span class="mono">{summary.anchor.seq}</span></li>
       <li><a href={verify("chain.zip")}>chain.zip</a>: every sealed record</li>
       <li><a href={verify("verify.py")}>verify.py</a>: the standard-library verifier</li>
+      <li><a href={verify("civica_publish_card_policy.py")}>civica_publish_card_policy.py</a>: the rules each card was checked against</li>
       <li><a href={withBase("/oregon/2025R1/summary.json")}>summary.json</a>: <span class="mono">{summary.summary_sha256}</span></li>
     </ul>
+    <p>Put the five files in one folder, then run:</p>
+    <pre class="mono verify-cmd"><code>{`unzip chain.zip
+python3 verify.py chain --pubkey ${summary.public_key_hex} \
+  --anchor anchor.json \
+  --policy civica.publish_card=civica_publish_card_policy.py`}</code></pre>
+    <p class="meta">
+      Expected result: <span class="mono">{`OK: ${fmt(summary.anchor.seq + 1)} records, 1 seals, head ${summary.anchor.seq}`}</span>
+      (checked on 19 November 2026).
+    </p>
     <p class="meta">
       Pin the key from <a href={withBase("/evidence/OPERATOR_KEY.md")}>the operator's published location</a>,
       not from a copy that ships with the data.
