@@ -1,0 +1,39 @@
+<div id="candidate-rows">
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  <p class="muted count">{{ candidates | length }} candidate{{ '' if candidates|length == 1 else 's' }}</p>
+  <table class="dense">
+    <thead><tr><th>Candidate</th><th>Trigger</th><th>Series · Stage</th><th>Records</th><th>Sources</th><th>Decision</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for c in candidates %}
+    <tr class="candidate-row d-{{ c.decision }}">
+      <td class="question">
+        <a href="/candidates/{{ c.candidate_id }}"><strong>{{ c.title }}</strong></a>
+        <div class="why">{{ c.why_news }}</div>
+        <span class="badge input-badge">{{ input_label }}</span>
+      </td>
+      <td><span class="badge trig trig-{{ c.trigger_kind }}">{{ c.trigger_kind }}</span></td>
+      <td>{{ series_label(c.series) }}<br><span class="muted">{{ stage_label(c.stage) }}</span></td>
+      <td class="num-cell">{{ "{:,}".format(c.record_count) }}<br><span class="muted">{{ c.numbers | length }} numbers</span></td>
+      <td>{% for s in c.source_ids %}<code>{{ s }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      <td><span class="status-pill dec-{{ c.decision }}">{{ decision_label(c.decision) }}</span></td>
+      <td class="actions">
+        {% if c.article_slug %}
+          <a class="chip" href="/?article={{ c.article_slug }}">On desk · {{ c.article_status }}</a>
+        {% else %}
+          {% for value, label in [("promoted", "Promote"), ("held", "Hold"), ("killed", "Kill")] %}
+          {% if c.decision != value %}
+          <button type="button" class="{{ 'publish' if value == 'promoted' else 'secondary' }}" hx-post="/candidates/{{ c.candidate_id }}/decision" hx-vals='{"decision": "{{ value }}"{% if show_killed %}, "killed": "on"{% endif %}}' hx-target="#candidate-rows" hx-swap="outerHTML">{{ label }}</button>
+          {% endif %}
+          {% endfor %}
+          {% if c.decision == "promoted" %}
+          <button type="button" class="publish" hx-post="/candidates/{{ c.candidate_id }}/draft" hx-disabled-elt="this">Draft on desk</button>
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">No candidates. Run <code>python -m newsroom.story_builder</code> to build them from sealed datasets.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -374,6 +374,12 @@ code, kbd, samp, .mono, .hash-value { font-family: var(--nc-font-mono); font-siz
   font-family: var(--nc-font-ui);
 }
 .record-feed h2 { margin: 0 0 var(--nc-space-1); font-size: var(--nc-text-lg); }
+.record-note {
+  margin: 0 0 var(--nc-space-2);
+  color: var(--nc-ink-muted);
+  font-size: var(--nc-text-sm);
+}
+
 .record-label {
   display: inline-block;
   margin-bottom: var(--nc-space-2);

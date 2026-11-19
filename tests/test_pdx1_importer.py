@@ -368,6 +368,15 @@ def test_only_hard_primary_records_clear_triage(
         "SELECT adapter_name, analysis_tier::text, anomaly_score FROM triage_records"
     ).fetchone()
     assert row == ("pdx1_importer", "rule_based", 100.0)
+    receipt = db.execute("SELECT decomposition_receipt FROM triage_records").fetchone()
+    assert receipt is not None
+    (artifact,) = receipt[0]["artifacts"]
+    meta = artifact["metadata"]
+    assert meta["engine"] == "pdx-1i"
+    assert meta["pdx1_record_id"] == "rec_hard"
+    assert meta["pdx1_tier"] == "HARD_RECORD"
+    assert meta["pdx1_origin"] == "live"
+    assert artifact["tier"] == "tier_1_primary"
 
 
 def test_cli_pdx1_store_writes_then_dedupes(

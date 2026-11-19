@@ -127,7 +127,8 @@ const homeHref = withBase("/");
   }
 
   <section class="record-feed" aria-labelledby="record-feed-h">
-    <span class="record-label">Public record · machine-signed data, not editor-signed reporting</span>
+    <span class="record-label">Record: compiled from OLIS by a fixed procedure, chain-verified</span>
+    <p class="record-note">A record, not an article: no editor wrote or signed it. <a href={withBase("/trust/methodology/#records")}>How records differ from reporting</a></p>
     <h2 id="record-feed-h">Oregon Legislature, 2025 regular session</h2>
     <p>
       {`${oregon.measures_published.toLocaleString("en-US")} measures, one signed card each: ${oregon.outcomes.law} became law, ${oregon.outcomes.vetoed} were vetoed, ${oregon.outcomes.adopted} were adopted, ${oregon.outcomes.failed} was voted down and ${oregon.outcomes.stopped.toLocaleString("en-US")} did not pass.`}

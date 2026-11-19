@@ -39,6 +39,8 @@ h1, h2 {
 
 .queue { flex: 0 1 26%; min-height: 80px; overflow-y: auto; }
 .receipt { flex: 0 1 22%; min-height: 60px; overflow-y: auto; }
+/* A drafted story candidate lists its numbers and records here. */
+.receipt.has-candidate { flex: 1 1 48%; }
 .viewer { flex: 1 1 0; min-height: 0; overflow-y: auto; scroll-behavior: auto; }
 
 .lead {

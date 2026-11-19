@@ -53,6 +53,7 @@ from newsroom.harlan_eternity.signoff import (
     record_correction,
     sign_and_promote_article,
 )
+from newsroom.penfield_desk import candidates as candidates_tab
 from newsroom.penfield_desk import cockpit
 from newsroom.penfield_desk.claude_drafter import (
     ClaudeDrafter,
@@ -71,6 +72,8 @@ from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import Fleet
 from newsroom.penfield_desk.manual_drafter import default_drafter
 from newsroom.penfield_desk.reply_log import ReplyLogError, add_reply, update_reply
+from newsroom.story_builder import drafting as candidate_drafting
+from newsroom.story_builder import store as candidate_store
 
 HOST: Final = "127.0.0.1"
 PORT: Final = int(os.environ.get("PENFIELD_PORT", "8000"))
@@ -109,6 +112,10 @@ _SENTENCE: Final = re.compile(r"\S.*?(?:[.!?](?=\s|$)|$)", re.DOTALL)
 _TAG_SPLIT: Final = re.compile(r"(\[S-\d+\])")
 _QUOTED: Final = re.compile(r'"([^"]+)"')
 _WORD: Final = re.compile(r"[a-z0-9$][a-z0-9,.$]*")
+# A sealed dataset (a session's full action history, a contributions query) can
+# run to megabytes. Its text still backs the quote check, but the viewer and the
+# sentence locator skip it; the records a story uses are shown with its candidate.
+VIEWER_TEXT_LIMIT: Final = 200_000
 
 DrafterFactory = Callable[[], ClaudeDrafter]
 
@@ -148,6 +155,8 @@ class Sentence:
 
 
 def split_sentences(text: str) -> list[Sentence]:
+    if len(text) > VIEWER_TEXT_LIMIT:
+        return []
     return [
         Sentence(index, match.group(), normalize_text(match.group()))
         for index, match in enumerate(_SENTENCE.finditer(text))
@@ -345,6 +354,12 @@ def create_app(
         archive_root=archive_root
         or Path(os.environ.get("NOTITIA_ARCHIVE_ROOT", REPO_ROOT)),
     )
+    candidates_tab.register(
+        app,
+        templates,
+        drafter_factory=drafter_factory,
+        presentation_path=presentation_path,
+    )
 
     def fetch_article(conn: psycopg.Connection[Any], slug: str) -> dict[str, Any]:
         with conn.cursor(row_factory=dict_row) as cursor:
@@ -538,6 +553,8 @@ def create_app(
             sources = fetch_sources(conn, row["source_ids"])
             for source in sources:
                 source["sentences"] = split_sentences(source["text"])
+                source["large"] = len(source["text"]) > VIEWER_TEXT_LIMIT
+                source["length"] = len(source["text"])
             form = {
                 "headline": row["headline"],
                 "body_markdown": row["body_markdown"],
@@ -561,6 +578,13 @@ def create_app(
             context["lead"] = next(
                 (item for item in leads if item["slug"] == article), None
             )
+            candidate = candidate_store.candidate_for_article(conn, row["article_id"])
+            if candidate is not None:
+                context["candidate"] = candidate
+                context["candidate_groups"] = candidates_tab.records_by_number(
+                    candidate
+                )
+                context["candidate_notes"] = candidate_drafting.caveat_notes(candidate)
         return templates.TemplateResponse(request, "desk.html", context)
 
     @app.post("/leads/{record_id}/draft")

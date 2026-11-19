@@ -294,11 +294,13 @@ def import_spec1_records(
     is_known: Callable[[str], bool] = lambda _lead_id: False,
     archive_dir: Path = DEFAULT_ARCHIVE_DIR,
     transport: httpx.BaseTransport | None = None,
+    since: datetime | None = None,
 ) -> Spec1Import:
     """Read spec1_intelligence.jsonl and emit leads for model-verified records.
 
     Sources are fetched only for new leads that clear every check above, so a
-    re-run over the same store fetches nothing.
+    re-run over the same store fetches nothing. since, when given, leaves out
+    records written before it (counted as skipped "before_window").
     """
     result = Spec1Import()
     verdicts, verdict_errors = load_verdicts(verdicts_path)
@@ -318,6 +320,9 @@ def import_spec1_records(
             except Spec1RecordError as error:
                 result.skipped["malformed"] += 1
                 result.errors.append(f"line {number}: {error}")
+                continue
+            if since is not None and record.written_at < since:
+                result.skipped["before_window"] += 1
                 continue
             if record.analysis_tier != LLM_VERIFIED:
                 result.skipped["not_llm_verified"] += 1
@@ -374,6 +379,9 @@ def import_spec1_records(
                     "spec1_run_id": record.run_id,
                     "signal_source": record.signal_source,
                     "spec1_classification": record.classification,
+                    "spec1_analysis_tier": record.analysis_tier,
+                    "spec1_confidence": record.confidence,
+                    "spec1_written_at": record.written_at.isoformat(),
                     "spec1_schema_version": record.schema_version,
                     "spec1_raw_sha256": record.raw_sha256 or None,
                     "spec1_harvester_version": record.harvester_version or None,

@@ -845,6 +845,62 @@ def test_deploy_stops_when_export_fails(
     assert not commands.ran("npx")
 
 
+def test_deploy_passes_a_fully_signed_article(
+    ledger_dsn: str, db: Conn, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    seed(db)
+    sign(db)
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target, python="py"),
+        command=FakeCommands(),
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None and run.succeeded
+    assert "every public article is signed" in "\n".join(run.steps[0].lines)
+
+
+@pytest.mark.parametrize(
+    ("tamper", "reason"),
+    [
+        ("sign_off_checks = '{\"sources_read\": true}'", "desk checks not ticked"),
+        ("sign_off_checks = NULL", "desk checks not ticked"),
+        ("editor_name = '  '", "no editor signature"),
+        ("signed_at = NULL", "no signed_at"),
+    ],
+)
+def test_deploy_refuses_an_article_without_a_complete_sign_off(
+    ledger_dsn: str, db: Conn, site: tuple[Path, Path], tamper: str, reason: str
+) -> None:
+    web, target = site
+    seed(db)
+    sign(db)
+    # A published row edited outside the desk keeps its tier and proof hash, so
+    # the ledger trigger lets it stand; the deploy must still refuse it.
+    db.execute(f"UPDATE articles SET {tamper} WHERE slug = %s", (SLUG,))
+    commands = FakeCommands()
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target, python="py"),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None and not run.succeeded
+    assert [step.state for step in run.steps] == [
+        "failed", "skipped", "skipped", "skipped",
+    ]  # fmt: skip
+    lines = "\n".join(run.steps[0].lines)
+    assert "lack a complete desk sign-off" in lines
+    assert f"{SLUG} (published)" in lines and reason in lines
+    assert not commands.ran("py")
+    assert not commands.ran("npx")
+    assert not commands.ran("git", "push")
+    assert (target / "index.html").read_text() == "<html>old</html>"
+
+
 def test_deploy_refuses_a_checkout_with_staged_changes(
     ledger_dsn: str, site: tuple[Path, Path]
 ) -> None:

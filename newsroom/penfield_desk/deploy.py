@@ -2,6 +2,10 @@
 
 Steps, each stopping the run if it fails:
 
+0. Sign-off preflight: before anything is exported, every published or
+   retracted article in the ledger must be llm_verified, human_approved, signed
+   (editor, timestamp and proof hash) and carry every desk check ticked. One
+   that does not stops the run, so nothing reaches the site without the desk.
 1. Export: web_public/scripts/export_verified.py writes the verified articles to
    web_public/src/data. It exits non-zero when an article was edited after
    sign-off, so a tampered article stops the deploy here.
@@ -31,7 +35,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
+
+import psycopg
+from psycopg.rows import dict_row
+
+from newsroom.harlan_eternity.signoff import REQUIRED_CHECKS
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 DEFAULT_TARGET: Final = Path.home() / "notitia-civica"
@@ -87,6 +96,46 @@ class DeployRun:
 
 class DeployError(RuntimeError):
     pass
+
+
+def signoff_problems(conn: psycopg.Connection[Any]) -> list[str]:
+    """Name every public article that did not come through a complete desk sign-off.
+
+    Public means published or retracted, the two statuses the export reads.
+    """
+    with conn.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(
+            """
+            SELECT slug, status::text AS status, analysis_tier::text AS tier,
+                   human_approved, editor_name, signed_at, editorial_proof_hash,
+                   sign_off_checks
+            FROM articles
+            WHERE status IN ('published', 'retracted')
+            ORDER BY slug
+            """
+        ).fetchall()
+    problems: list[str] = []
+    for row in rows:
+        issues: list[str] = []
+        if row["tier"] != "llm_verified":
+            issues.append(f"analysis_tier is {row['tier']}")
+        if row["human_approved"] is not True:
+            issues.append("not human_approved")
+        if not (row["editor_name"] or "").strip():
+            issues.append("no editor signature")
+        if not row["signed_at"]:
+            issues.append("no signed_at")
+        if not row["editorial_proof_hash"]:
+            issues.append("no proof hash")
+        checks = (
+            row["sign_off_checks"] if isinstance(row["sign_off_checks"], dict) else {}
+        )
+        unticked = [name for name in REQUIRED_CHECKS if checks.get(name) is not True]
+        if unticked:
+            issues.append(f"desk checks not ticked: {', '.join(unticked)}")
+        if issues:
+            problems.append(f"{row['slug']} ({row['status']}): {'; '.join(issues)}")
+    return problems
 
 
 def _now() -> str:
@@ -161,6 +210,7 @@ class Deployer:
     def _export(self, step: Step) -> None:
         web = self.config.web_public
         self._preflight()
+        self._signoff_preflight(step)
         self._check(
             step,
             [
@@ -275,6 +325,20 @@ class Deployer:
                 "public; remove them with git rm --cached:"
             )
             step.lines.extend(f"  {path}" for path in tracked[:20])
+
+    def _signoff_preflight(self, step: Step) -> None:
+        try:
+            with psycopg.connect(self.config.dsn, autocommit=True) as conn:
+                problems = signoff_problems(conn)
+        except psycopg.Error as error:
+            raise DeployError(f"sign-off preflight could not read the ledger: {error}")
+        if problems:
+            step.lines.append("Sign-off preflight refused these articles:")
+            step.lines.extend(f"  {item}" for item in problems[:20])
+            raise DeployError(
+                f"{len(problems)} public article(s) lack a complete desk sign-off"
+            )
+        step.lines.append("Sign-off preflight: every public article is signed.")
 
     def _preflight(self) -> None:
         target = self.config.target

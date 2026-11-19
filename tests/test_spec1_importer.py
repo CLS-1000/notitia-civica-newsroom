@@ -437,3 +437,75 @@ def test_import_propagates_v2_provenance_metadata(tmp_path: Path) -> None:
     assert meta["spec1_schema_version"] == 2
     assert meta["spec1_raw_sha256"] == digest
     assert meta["spec1_harvester_version"] == "0.8.0"
+
+
+def test_since_window_skips_older_records(tmp_path: Path) -> None:
+    old = (datetime.now(UTC) - timedelta(days=30)).isoformat()
+    store = _write(
+        tmp_path / "s.jsonl",
+        [_record(record_id="rec-new"), _record(record_id="rec-old", written_at=old)],
+    )
+    result = import_spec1_records(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=Web().transport,
+        since=datetime.now(UTC) - timedelta(days=14),
+    )
+    assert set(_by_record(result.packets)) == {"rec-new"}
+    assert result.skipped == {"before_window": 1}
+
+
+def test_spec1_tier_and_provenance_survive_into_the_receipt(
+    tmp_path: Path, db: psycopg.Connection[tuple[Any, ...]]
+) -> None:
+    digest = "b" * 64
+    store = _write(
+        tmp_path / "s.jsonl",
+        [
+            _record(
+                record_id="rec-gov",
+                schema_version=2,
+                raw_sha256=digest,
+                harvester_version="0.9.1",
+            )
+        ],
+    )
+    verdicts = _write(
+        tmp_path / "v.jsonl",
+        [
+            {
+                "record_id": "rec-gov",
+                "verdict": "correct",
+                "reviewer": "matt",
+                "reviewed_at": "2026-11-01T00:00:00+00:00",
+            }
+        ],
+    )
+    result = import_spec1_records(
+        store,
+        lambda: allocate_source_id(db),
+        verdicts_path=verdicts,
+        archive_dir=tmp_path / "a",
+        transport=Web().transport,
+    )
+    triage_packets(result.packets, "spec1_osint", db, _OfflineEnricher())
+    row = db.execute(
+        "SELECT analysis_tier::text, decomposition_receipt FROM triage_records"
+    ).fetchone()
+    assert row is not None
+    ledger_tier, receipt = row
+    # The ledger tier marks how the record came in; spec-1's own tier is kept apart.
+    assert ledger_tier == "rule_based"
+    (artifact,) = receipt["artifacts"]
+    assert artifact["tier"] == "tier_1_primary"
+    assert artifact["origin_url"] == GOV_URL
+    assert len(artifact["sha256"]) == 64
+    meta = artifact["metadata"]
+    assert meta["engine"] == "spec-1"
+    assert meta["spec1_record_id"] == "rec-gov"
+    assert meta["spec1_analysis_tier"] == "llm_verified"
+    assert meta["spec1_schema_version"] == 2
+    assert meta["spec1_raw_sha256"] == digest
+    assert meta["spec1_harvester_version"] == "0.9.1"
+    assert meta["human_verdict"] == "correct"

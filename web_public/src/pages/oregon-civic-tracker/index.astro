@@ -39,7 +39,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   section="tracker"
 >
   <div class="section-head">
-    <span class="record-label">Public record · machine-signed data, not editor-signed reporting</span>
+    <span class="record-label">Record: compiled from OLIS by a fixed procedure, chain-verified</span>
+    <p class="record-note">A record, not an article: no editor wrote or signed it. <a href={withBase("/trust/methodology/#records")}>How records differ from reporting</a></p>
     <h1 id="tracker-heading">Oregon Civic Tracker</h1>
     <p>
       {`Oregon Legislature, 2025 regular session (${summary.session}). Session closed. ${fmt(summary.measures_published)} measures published, ${summary.measures_withheld} withheld. Built ${formatDateTime(summary.built_at)} UTC from the Legislature's own action records.`}

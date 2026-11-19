@@ -21,9 +21,15 @@
       {% endfor %}
     </div>
 
-    <div class="receipt">
+    <div class="receipt{% if candidate %} has-candidate{% endif %}">
+      {% if candidate %}
+      <h2>Story candidate · source records attached</h2>
+      <p class="muted"><a href="/candidates/{{ candidate.candidate_id }}">Open the candidate</a> · drafted from these records only.</p>
+      {% with groups = candidate_groups, notes = candidate_notes, sources = [] %}{% include "_candidate_detail.html" %}{% endwith %}
+      {% else %}
       <h2>Why this was flagged</h2>
-      {% if lead %}
+      {% endif %}
+      {% if candidate %}{% elif lead %}
       {% set question = lead.public_question or article.public_question %}
       {% set reason = lead.public_interest_reason or article.public_interest_reason %}
       <dl class="public-interest">
@@ -51,7 +57,9 @@
       <article class="source" id="src-{{ source.source_id }}">
         <header>{{ source.source_id }} · {{ source.tier }} · {{ source.domain }}</header>
         <div class="muted proof">sha256 {{ source.raw_sha256 }}</div>
-        {% if source.sentences %}
+        {% if source.large %}
+        <p class="muted">Sealed dataset, {{ "{:,}".format(source.length) }} characters: too large to show here. Quotes are still checked against its full text. Open it in the <a href="/vault?q={{ source.source_id }}">Evidence Vault</a>; the records this story uses are listed under the story candidate.</p>
+        {% elif source.sentences %}
         <div class="source-text">{% for sentence in source.sentences %}<span id="src-{{ source.source_id }}-s{{ sentence.index }}">{{ sentence.text }}</span> {% endfor %}</div>
         {% else %}
         <p class="muted">This source has no text form. Open the sealed blob to read it.</p>
