@@ -219,7 +219,7 @@ code, kbd, samp, .mono, .hash-value { font-family: var(--nc-font-mono); font-siz
   color: var(--nc-on-fill);
   border-radius: var(--nc-radius);
 }
-.series-masthead .eyebrow { margin: 0; font: 600 var(--nc-text-xs) var(--nc-font-ui); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.9; }
+.series-masthead .eyebrow { margin: 0; font: 600 var(--nc-text-xs) var(--nc-font-ui); letter-spacing: 0.12em; text-transform: uppercase; }
 .series-masthead h1 { margin: var(--nc-space-1) 0 var(--nc-space-3); color: var(--nc-on-fill); font-size: var(--nc-text-masthead); }
 .series-masthead p.remit { max-width: var(--nc-measure); margin: 0; font-family: var(--nc-font-read); }
 .series-masthead a { color: var(--nc-on-fill); }
@@ -494,6 +494,7 @@ table.data td.num, table.data th.num { text-align: right; }
   font: inherit;
 }
 .pager { display: flex; flex-wrap: wrap; gap: var(--nc-space-2); align-items: center; margin: var(--nc-space-3) 0; font: var(--nc-text-sm) var(--nc-font-ui); }
+.tracker-controls button,
 .pager button {
   min-height: 2.25rem;
   padding: 0 var(--nc-space-3);
