@@ -1,73 +1,121 @@
-/* Civic Proof design tokens. This is the only stylesheet allowed to name a color. */
+/* Notitia Civica design tokens. This is the only stylesheet allowed to name a color.
+ *
+ * Identity: assets/brand/notitia-civica-banner.png. Deep navy ground, civic orange
+ * accent, cool slate rules, the circled temple mark. Two themes:
+ *   Public    (default)                 light reading surface
+ *   Executive [data-theme="executive"]  dark operator view, banner navy
+ * The desk (newsroom/penfield_desk) serves this same file and always runs Executive.
+ * scripts/check_contrast.py reads this file and fails if a text pair drops below 4.5:1.
+ */
+
+@font-face {
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/oxanium-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/oxanium-latin-700-normal.woff2") format("woff2");
+}
+
 :root {
   color-scheme: light;
 
-  /* Surfaces and ink — SPEC-1 Black-on-White Monochrome (WCAG AAA compliant) */
-  --nc-bg-paper: #2C2C2A;
+  /* Brand constants (theme-independent) */
+  --nc-brand-navy: #0F172A;
+  --nc-brand-navy-deep: #0B2948;
+  --nc-brand-orange: #EA580C;
+  --nc-brand-orange-dark: #C2410C;
+  --nc-brand-slate: #94A3B8;
+  --nc-brand-cream: #F1EDE4;
+  --nc-on-fill: #FFFFFF;
+  --nc-mark-line-on-navy: #CBD5E1;
+
+  /* Surfaces and ink */
+  --nc-bg-paper: #F8F6F1;
   --nc-bg-card: #FFFFFF;
-  --nc-bg-sunken: #EFEFED;
-  --nc-ink-primary: #000000;
-  --nc-ink-on-paper: #F5F5F3;
-  --nc-rule-on-paper: rgba(255, 255, 255, 0.24);
-  --nc-ink-muted: rgba(0, 0, 0, 0.58);
+  --nc-bg-sunken: #EEF1F5;
+  --nc-bg-masthead: #0F172A;
+  --nc-ink-primary: #0F172A;
+  --nc-ink-muted: #475569;
   --nc-ink-inverse: #FFFFFF;
-  --nc-rule: rgba(0, 0, 0, 0.22);
-  --nc-rule-strong: #000000;
+  --nc-ink-masthead: #F1EDE4;
+  --nc-ink-masthead-muted: #94A3B8;
+  --nc-rule: #CBD5E1;
+  --nc-rule-strong: #0F172A;
 
-  /* Primary & Secondary Monochrome Accents */
-  --nc-accent-civic: #000000;
-  --nc-accent-blue-bright: #000000;
-  --nc-accent-blue-tint: rgba(0, 0, 0, 0.06);
-  --nc-accent-orange: #000000;
-  --nc-accent-orange-bright: #000000;
-  --nc-accent-orange-tint: rgba(0, 0, 0, 0.06);
-  --nc-focus: #000000;
+  /* Accents: civic = links and structure, orange = emphasis */
+  --nc-accent-civic: #0B2948;
+  --nc-accent-orange: #C2410C;
+  --nc-accent-orange-tint: #FFF1E8;
+  --nc-focus: #C2410C;
+  --nc-mark-line: #0F172A;
+  --nc-mark-accent: #EA580C;
 
-  /* Flat Terminal Surfaces (zero 3D gradients or drop shadows) */
-  --nc-masthead-bg: none;
-  --nc-masthead-accent: none;
-  --nc-card-sheen: none;
-  --nc-card-specular: none;
-  --nc-card-shadow: none;
-  --nc-card-shadow-hover: none;
+  /* Controls */
+  --nc-pill-bg: #EEF1F5;
+  --nc-pill-ink: #0F172A;
+  --nc-pill-active-bg: #0F172A;
+  --nc-pill-active-ink: #FFFFFF;
 
-  /* Evidence tiers (monochrome contrast scale) */
+  --nc-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --nc-card-shadow-hover: 0 4px 14px rgba(15, 23, 42, 0.10);
+
+  /* Evidence tiers */
   --nc-tier-1: #FFFFFF;
-  --nc-tier-1-bg: #000000;
-  --nc-tier-2: #000000;
-  --nc-tier-2-bg: #E5E5E2;
-  --nc-tier-3: #000000;
-  --nc-tier-3-bg: #F2F2F0;
-  --nc-tier-4: #000000;
-  --nc-tier-4-bg: #FFFFFF;
+  --nc-tier-1-bg: #0B2948;
+  --nc-tier-2: #0F172A;
+  --nc-tier-2-bg: #DBE4F0;
+  --nc-tier-3: #0F172A;
+  --nc-tier-3-bg: #EEF1F5;
+  --nc-tier-4: #7C2D12;
+  --nc-tier-4-bg: #FFF1E8;
 
-  /* Epistemic states (monochrome) */
-  --nc-verified: #000000;
-  --nc-verified-bg: #F2F2F0;
-  --nc-uncertain: #000000;
-  --nc-uncertain-bg: #F7F7F5;
-  --nc-diff-del: #000000;
-  --nc-diff-del-bg: #E5E5E2;
-  --nc-diff-ins: #FFFFFF;
-  --nc-diff-ins-bg: #000000;
-  --nc-sample-bg: #000000;
-  --nc-retracted: #000000;
-  --nc-retracted-bg: #F2F2F0;
+  /* Epistemic states */
+  --nc-verified: #14532D;
+  --nc-verified-bg: #ECF7EF;
+  --nc-uncertain: #7C2D12;
+  --nc-uncertain-bg: #FFF7ED;
+  --nc-diff-del: #7F1D1D;
+  --nc-diff-del-bg: #FDECEC;
+  --nc-diff-ins: #14532D;
+  --nc-diff-ins-bg: #ECF7EF;
+  --nc-sample-bg: #7C2D12;
+  --nc-retracted: #7F1D1D;
+  --nc-retracted-bg: #FDECEC;
 
-  /* Domains 5 and 6: sociology quarantine (monochrome hatch) */
-  --nc-domain-5: #000000;
-  --nc-domain-5-bg: #F7F7F5;
-  --nc-domain-5-stripe: #E5E5E2;
-  --nc-domain-6: #000000;
-  --nc-domain-6-bg: #F2F2F0;
-  --nc-domain-6-stripe: #DCDCD8;
+  /* Domains 5 and 6: sociology quarantine hatch */
+  --nc-domain-5: #3B2F0B;
+  --nc-domain-5-bg: #FBF6E9;
+  --nc-domain-5-stripe: #F1E6C8;
+  --nc-domain-6: #2E1A47;
+  --nc-domain-6-bg: #F6F1FB;
+  --nc-domain-6-stripe: #E7DCF3;
 
-  /* Editorial series accents (monochrome) */
-  --nc-series-wsb: #000000;
-  --nc-series-narr-ops: #000000;
-  --nc-series-cib: #000000;
-  --nc-series-cong-int: #000000;
-  --nc-series-fin: #000000;
+  /* Series accents. -fill carries white text (same in both themes);
+     -ink is the accent as text on the page surface. */
+  --nc-series-wsb: #A3361C;
+  --nc-series-narr-ops: #8A5A12;
+  --nc-series-cib: #1F625E;
+  --nc-series-cong-int: #1E3A6B;
+  --nc-series-fin: #4A5E28;
+  --nc-series-int: #C2410C;
+  --nc-series-wsb-ink: #A3361C;
+  --nc-series-narr-ops-ink: #8A5A12;
+  --nc-series-cib-ink: #1F625E;
+  --nc-series-cong-int-ink: #1E3A6B;
+  --nc-series-fin-ink: #4A5E28;
+  --nc-series-int-ink: #C2410C;
+
+  /* Record feed (machine-signed data, not editor-signed reporting) */
+  --nc-record-bg: #EEF1F5;
+  --nc-record-rule: #94A3B8;
 
   /* Print */
   --nc-print-paper: #FFFFFF;
@@ -77,19 +125,20 @@
   /* Fluid type scale */
   --nc-text-xs: clamp(0.75rem, 0.73rem + 0.1vw, 0.82rem);
   --nc-text-sm: clamp(0.84rem, 0.82rem + 0.12vw, 0.92rem);
-  --nc-text-base: clamp(0.98rem, 0.95rem + 0.18vw, 1.08rem);
+  --nc-text-base: clamp(1rem, 0.96rem + 0.2vw, 1.12rem);
   --nc-text-lg: clamp(1.15rem, 1.08rem + 0.35vw, 1.38rem);
   --nc-text-xl: clamp(1.42rem, 1.28rem + 0.8vw, 1.95rem);
   --nc-text-2xl: clamp(1.8rem, 1.5rem + 1.5vw, 2.75rem);
-  --nc-text-masthead: clamp(2.1rem, 1.5rem + 3vw, 4rem);
+  --nc-text-masthead: clamp(1.9rem, 1.4rem + 2.4vw, 3.2rem);
 
-  /* Families — SPEC-1 Monospace + Editorial Serif */
+  /* Type roles. Mono is ONLY for hashes, run IDs, provenance and data values. */
+  --nc-font-display: "Oxanium", "Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif;
   --nc-font-read: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-  --nc-font-ui: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --nc-font-mono: "IBM Plex Mono", "Courier Prime", ui-monospace, Menlo, Consolas, monospace;
+  --nc-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --nc-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --nc-numeric: tabular-nums;
 
-  /* Spacing and form — Sharp 0px corners */
+  /* Spacing and form */
   --nc-space-1: 0.25rem;
   --nc-space-2: 0.5rem;
   --nc-space-3: 0.75rem;
@@ -98,65 +147,75 @@
   --nc-space-6: 2.5rem;
   --nc-measure: 68ch;
   --nc-page: 76rem;
-  --nc-radius: 0px;
+  --nc-radius: 2px;
   --nc-target-min: 1.5rem;
 }
 
-/* [SPEC-1] Obsidian Executive Mode (White-on-Black) */
+/* [SPEC-1] Executive: dark operator view on the banner navy. */
 [data-theme="executive"] {
   color-scheme: dark;
 
-  --nc-bg-paper: #0B0B0B;
-  --nc-bg-card: #000000;
-  --nc-bg-sunken: #141414;
-  --nc-ink-primary: #FFFFFF;
-  --nc-ink-on-paper: #FFFFFF;
-  --nc-rule-on-paper: rgba(255, 255, 255, 0.22);
-  --nc-ink-muted: rgba(255, 255, 255, 0.55);
-  --nc-ink-inverse: #000000;
-  --nc-rule: rgba(255, 255, 255, 0.22);
-  --nc-rule-strong: #FFFFFF;
+  --nc-bg-paper: #0F172A;
+  --nc-bg-card: #16213A;
+  --nc-bg-sunken: #0B1220;
+  --nc-bg-masthead: #0B1220;
+  --nc-ink-primary: #E2E8F0;
+  --nc-ink-muted: #A3B1C6;
+  --nc-ink-inverse: #0F172A;
+  --nc-rule: #2A3A55;
+  --nc-rule-strong: #94A3B8;
 
-  --nc-accent-civic: #FFFFFF;
-  --nc-accent-blue-bright: #FFFFFF;
-  --nc-accent-blue-tint: rgba(255, 255, 255, 0.08);
-  --nc-accent-orange: #FFFFFF;
-  --nc-accent-orange-bright: #FFFFFF;
-  --nc-accent-orange-tint: rgba(255, 255, 255, 0.12);
-  --nc-focus: #FFFFFF;
+  --nc-accent-civic: #CBD5E1;
+  --nc-accent-orange: #FB8A4C;
+  --nc-accent-orange-tint: #2A1D18;
+  --nc-focus: #FB8A4C;
+  --nc-mark-line: #CBD5E1;
 
-  --nc-masthead-bg: none;
-  --nc-masthead-accent: none;
-  --nc-card-sheen: none;
-  --nc-card-specular: none;
+  --nc-pill-bg: #1A2740;
+  --nc-pill-ink: #E2E8F0;
+  --nc-pill-active-bg: #E2E8F0;
+  --nc-pill-active-ink: #0F172A;
+
   --nc-card-shadow: none;
-  --nc-card-shadow-hover: none;
+  --nc-card-shadow-hover: 0 0 0 1px #94A3B8;
 
-  --nc-tier-1: #000000;
-  --nc-tier-1-bg: #FFFFFF;
-  --nc-tier-2: #FFFFFF;
-  --nc-tier-2-bg: #1A1A1A;
-  --nc-tier-3: #FFFFFF;
-  --nc-tier-3-bg: #121212;
-  --nc-tier-4: #FFFFFF;
-  --nc-tier-4-bg: #000000;
+  --nc-tier-1: #0F172A;
+  --nc-tier-1-bg: #CBD5E1;
+  --nc-tier-2: #E2E8F0;
+  --nc-tier-2-bg: #23334F;
+  --nc-tier-3: #E2E8F0;
+  --nc-tier-3-bg: #1A2740;
+  --nc-tier-4: #FDBA8C;
+  --nc-tier-4-bg: #2A1D18;
 
-  --nc-verified: #FFFFFF;
-  --nc-verified-bg: #121212;
-  --nc-uncertain: #FFFFFF;
-  --nc-uncertain-bg: #0B0B0B;
-  --nc-diff-del: #FFFFFF;
-  --nc-diff-del-bg: #262626;
-  --nc-diff-ins: #000000;
-  --nc-diff-ins-bg: #FFFFFF;
-  --nc-sample-bg: #FFFFFF;
-  --nc-retracted: #FFFFFF;
-  --nc-retracted-bg: #141414;
+  --nc-verified: #86EFAC;
+  --nc-verified-bg: #10261C;
+  --nc-uncertain: #FDBA8C;
+  --nc-uncertain-bg: #2A1D18;
+  --nc-diff-del: #FCA5A5;
+  --nc-diff-del-bg: #2B1416;
+  --nc-diff-ins: #86EFAC;
+  --nc-diff-ins-bg: #10261C;
+  --nc-sample-bg: #9A3412;
+  --nc-retracted: #FCA5A5;
+  --nc-retracted-bg: #2B1416;
 
-  --nc-domain-5: #FFFFFF;
-  --nc-domain-5-bg: #0B0B0B;
-  --nc-domain-5-stripe: #1C1C1C;
-  --nc-domain-6: #FFFFFF;
-  --nc-domain-6-bg: #0B0B0B;
-  --nc-domain-6-stripe: #222222;
+  --nc-domain-5: #FDE68A;
+  --nc-domain-5-bg: #1F1A0B;
+  --nc-domain-5-stripe: #2A230F;
+  --nc-domain-6: #DDD6FE;
+  --nc-domain-6-bg: #1A1430;
+  --nc-domain-6-stripe: #231B3D;
+
+  /* Fills stay the same so a badge looks identical in both themes;
+     only the text-on-surface variants lighten. */
+  --nc-series-wsb-ink: #F0997E;
+  --nc-series-narr-ops-ink: #E8B04F;
+  --nc-series-cib-ink: #5CC8BE;
+  --nc-series-cong-int-ink: #93B4F0;
+  --nc-series-fin-ink: #AFC77A;
+  --nc-series-int-ink: #FB8A4C;
+
+  --nc-record-bg: #111A2E;
+  --nc-record-rule: #4B5B75;
 }

@@ -1,0 +1,39 @@
+---
+// The circled temple mark from assets/brand/notitia-civica-banner.png, redrawn as
+// inline SVG so it follows the theme: lines use --nc-mark-line, the disc and the
+// document lines use --nc-mark-accent.
+interface Props {
+  size?: number;
+  label?: string;
+}
+const { size = 40, label } = Astro.props;
+---
+
+<svg
+  class="brand-mark"
+  width={size}
+  height={size}
+  viewBox="0 0 100 100"
+  role={label ? "img" : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : "true"}
+  focusable="false"
+>
+  <g fill="none" stroke="var(--nc-mark-line)" stroke-linecap="round">
+    <circle cx="50" cy="50" r="46" stroke-width="2.2" />
+    <path d="M50 2v5M50 93v5M2 50h5M93 50h5M17.5 17.5l3 3M79.5 17.5l-3 3M17.5 82.5l3-3M79.5 82.5l-3-3" stroke-width="2" />
+    <path d="M22 35 50 19 78 35" stroke-width="2.6" stroke-linejoin="round" />
+    <path d="M21 38h58" stroke-width="2.6" />
+    <path d="M30 42v31M39 42v31M61 42v31M70 42v31" stroke-width="4.2" />
+    <path d="M26 77h48M22 82h56M19 86h62" stroke-width="2" />
+  </g>
+  <g fill="var(--nc-mark-line)">
+    <circle cx="50" cy="19" r="2.6" />
+    <circle cx="22" cy="35" r="2.2" />
+    <circle cx="78" cy="35" r="2.2" />
+  </g>
+  <circle cx="50" cy="29" r="5.6" fill="var(--nc-mark-accent)" />
+  <g stroke="var(--nc-mark-accent)" stroke-width="2.4" stroke-linecap="round">
+    <path d="M44 48h12M43 54h14M45 60h10M44 66h12" />
+  </g>
+</svg>

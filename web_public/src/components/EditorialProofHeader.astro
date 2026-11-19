@@ -42,8 +42,7 @@ const label =
       max="100"
       value={evidence_bar}
       aria-label="Share of sources that are Tier 1 primary"></meter>
-    {evidence_bar}% of {source_count}
-    {source_count === 1 ? "source is" : "sources are"} Tier 1 primary
+    {`${evidence_bar}% of ${source_count} ${source_count === 1 ? "source is" : "sources are"} Tier 1 primary`}
   </p>
   <div class="proof-field proof-hash">
     <span class="proof-label">SHA-256 proof</span>

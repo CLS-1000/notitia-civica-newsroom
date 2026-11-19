@@ -447,7 +447,7 @@ def test_seal_sends_required_user_agent(tmp_path: Path) -> None:
         transport=transport_returning(b"x", seen=seen),
     )
     assert seen[0].headers["user-agent"] == (
-        "NotitiaCivica-SPEC1/1.0 (+https://notitiacivica.com; contact@evastararcana.com)"
+        "NotitiaCivica-SPEC1/1.0 (+https://ominous-22.github.io/notitia-civica-ux/trust/ownership/)"
     )
     assert USER_AGENT == seen[0].headers["user-agent"]
 
