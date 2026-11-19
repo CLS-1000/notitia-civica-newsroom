@@ -329,6 +329,11 @@ def create_app(
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
     templates = Jinja2Templates(directory=_HERE / "templates")
     active_deployer = deployer or Deployer(DeployConfig(dsn=database))
+    # One token set for the site and the desk: serve the public tokens.css and
+    # the fonts it references (its url("../fonts/…") resolves to /fonts/…).
+    shared_web = REPO_ROOT / "web_public" / "src"
+    app.mount("/shared", StaticFiles(directory=shared_web / "styles"), name="shared")
+    app.mount("/fonts", StaticFiles(directory=shared_web / "fonts"), name="fonts")
     presentation_path = (
         active_deployer.config.web_public / "src" / "data" / "presentation.json"
     )
@@ -661,6 +666,17 @@ def create_app(
             raise HTTPException(409, f"article is {article['status']}")
 
         state = evaluate(conn, article, form)
+        if article["status"] == "compliance_hold":
+            context = {
+                **state,
+                "refused": True,
+                "sign_issues": [
+                    "This article is on compliance hold. Release it first."
+                ],
+            }
+            return templates.TemplateResponse(
+                request, "_live.html", context, status_code=422
+            )
         if not state["can_sign"]:
             context = {**state, "refused": True}
             return templates.TemplateResponse(

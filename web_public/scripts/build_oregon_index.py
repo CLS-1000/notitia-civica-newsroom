@@ -24,7 +24,15 @@ from typing import Any, Final
 HERE: Final = Path(__file__).resolve().parent
 DEFAULT_SOURCE: Final = Path.home() / "notitia-civica" / "oregon"
 DEFAULT_OUT: Final = HERE.parent / "src" / "data" / "oregon"
-COLUMNS: Final = ("id", "measure", "chamber", "outcome", "outcome_label", "title", "last_action")
+COLUMNS: Final = (
+    "id",
+    "measure",
+    "chamber",
+    "outcome",
+    "outcome_label",
+    "title",
+    "last_action",
+)
 
 
 class IndexError_(RuntimeError):
@@ -52,13 +60,17 @@ def build(session_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         card = json.loads(path.read_text(encoding="utf8"))
         measure_id = card["measure_id"]
         if path.stem != measure_id:
-            problems.append(f"{path.name}: file name does not match measure_id {measure_id}")
+            problems.append(
+                f"{path.name}: file name does not match measure_id {measure_id}"
+            )
         if card.get("verified") is not True:
             problems.append(f"{measure_id}: card is not verified")
         if not (card.get("record") or {}).get("finding_hash"):
             problems.append(f"{measure_id}: card has no chain record")
         if card["session"] != summary["session"]:
-            problems.append(f"{measure_id}: session {card['session']} != {summary['session']}")
+            problems.append(
+                f"{measure_id}: session {card['session']} != {summary['session']}"
+            )
         outcomes[card["outcome"]] += 1
         if card["outcome"] == "vetoed":
             vetoed.append(card["measure"])
@@ -75,13 +87,21 @@ def build(session_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         )
 
     if len(rows) != summary["measures_published"]:
-        problems.append(f"{len(rows)} cards but summary says {summary['measures_published']} published")
+        problems.append(
+            f"{len(rows)} cards but summary says {summary['measures_published']} published"
+        )
     if dict(outcomes) != summary["outcomes"]:
-        problems.append(f"outcome counts {dict(outcomes)} != summary {summary['outcomes']}")
+        problems.append(
+            f"outcome counts {dict(outcomes)} != summary {summary['outcomes']}"
+        )
     if sorted(vetoed) != sorted(summary["vetoed"]):
-        problems.append(f"vetoed cards {sorted(vetoed)} != summary {sorted(summary['vetoed'])}")
+        problems.append(
+            f"vetoed cards {sorted(vetoed)} != summary {sorted(summary['vetoed'])}"
+        )
     if summary.get("measures_withheld", 0) != 0 or summary.get("withheld"):
-        problems.append("summary lists withheld measures; the tracker does not show withheld rows")
+        problems.append(
+            "summary lists withheld measures; the tracker does not show withheld rows"
+        )
     if summary.get("demo_key"):
         problems.append("summary is signed with a demo key")
     if problems:

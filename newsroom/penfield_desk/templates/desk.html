@@ -132,7 +132,7 @@
 
   <section class="pane pane-scroll" aria-label="Gates and sign-off">
     {% include "_live.html" %}
-    <div class="signoff">
+    <div class="signoff" id="signoff">
       <h2>Human Sign-Off</h2>
       {% for name, label in required_checks.items() %}
       <label><input type="checkbox" form="draft-form" name="check__{{ name }}"> {{ label }}</label>

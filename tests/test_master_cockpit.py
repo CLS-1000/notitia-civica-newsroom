@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import uuid
 from collections.abc import Callable, Iterator, Sequence
@@ -263,11 +264,66 @@ def test_status_badge_reports_a_down_database() -> None:
     assert status["db_error"]
 
 
-def test_palette_tokens_match_the_design_system(cockpit: TestClient) -> None:
-    tokens = cockpit.get("/static/tokens.css").text.lower()
-    for color in ("#0e1116", "#161b22", "#1d4e56"):
-        assert color in tokens
+def test_desk_runs_on_the_shared_executive_tokens(cockpit: TestClient) -> None:
+    page = cockpit.get("/publish").text
+    assert 'data-theme="executive"' in page
+    assert page.index("/shared/tokens.css") < page.index("/static/tokens.css")
+    shared = cockpit.get("/shared/tokens.css")
+    assert shared.status_code == 200
+    assert '[data-theme="executive"]' in shared.text
+    assert "--nc-brand-orange: #EA580C" in shared.text
+    desk = cockpit.get("/static/tokens.css").text
+    assert "--pf-bg-base: var(--nc-" in desk
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b", desk), "desk tokens must alias --nc-*"
+    assert cockpit.get("/fonts/oxanium-latin-700-normal.woff2").status_code == 200
     assert cockpit.get("/static/cockpit.css").status_code == 200
+
+
+def test_desk_items_show_tier_signature_and_hard_stop(
+    cockpit: TestClient, db: Conn
+) -> None:
+    seed(db)
+    board = cockpit.get("/publish").text
+    assert "Desk items (1)" in board
+    assert "<code>rule_based</code>" in board
+    assert "Unsigned" in board
+    assert "Hard stop" in board
+    assert "Sign off to publish" in board
+    sign(db)
+    board = cockpit.get("/publish").text
+    assert "<code>llm_verified</code>" in board
+    assert "Signed</span>" in board
+    assert "Hard stop" not in board
+
+
+def article_status(db: Conn) -> str:
+    row = db.execute("SELECT status FROM articles").fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def test_hold_blocks_sign_off_until_released(cockpit: TestClient, db: Conn) -> None:
+    seed(db)
+    slug = SLUG
+    held = cockpit.post(f"/articles/{slug}/hold").text
+    assert f"Held {slug}." in held
+    assert "Release hold" in held
+    assert article_status(db) == "compliance_hold"
+    refused = cockpit.post(f"/articles/{slug}/sign", data={"editor_name": "E"})
+    assert refused.status_code == 422
+    assert "compliance hold" in refused.text
+    released = cockpit.post(f"/articles/{slug}/release").text
+    assert f"Released {slug} to drafting." in released
+    assert article_status(db) == "drafting"
+
+
+def test_published_articles_cannot_be_held(cockpit: TestClient, db: Conn) -> None:
+    seed(db)
+    sign(db)
+    slug = SLUG
+    reply = cockpit.post(f"/articles/{slug}/hold").text
+    assert "cannot be held" in reply
+    assert article_status(db) == "published"
     assert "showModal" in cockpit.get("/static/cockpit.js").text
 
 

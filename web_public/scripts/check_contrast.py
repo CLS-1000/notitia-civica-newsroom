@@ -46,13 +46,15 @@ PAIRS: Final = [
     *[(f"series-{code}-ink", "bg-card") for code in SERIES],
 ]
 
-_BLOCK = re.compile(r"(:root|\[data-theme=\"executive\"\])\s*\{(.*?)\n\}", re.S)
+_BLOCK = re.compile(r"(:root|\[data-theme=\"executive\"\])\s*\{(.*?)\n\}", re.DOTALL)
 _DECL = re.compile(r"--nc-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})\s*;")
 
 
 def luminance(hex_color: str) -> float:
     channels = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    linear = [
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    ]
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
@@ -64,7 +66,10 @@ def ratio(a: str, b: str) -> float:
 def themes(css: str) -> dict[str, dict[str, str]]:
     blocks = {name: dict(_DECL.findall(body)) for name, body in _BLOCK.findall(css)}
     public = blocks[":root"]
-    return {"public": public, "executive": {**public, **blocks['[data-theme="executive"]']}}
+    return {
+        "public": public,
+        "executive": {**public, **blocks['[data-theme="executive"]']},
+    }
 
 
 def main() -> int:
