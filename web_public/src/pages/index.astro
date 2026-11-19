@@ -1,17 +1,15 @@
 ---
 import Base from "../layouts/Base.astro";
-import { firstParagraph } from "../lib/article";
+import StreamCard from "../components/StreamCard.astro";
 import {
   SERIES_MAP,
   STAGE_LABELS,
-  articleUrl,
-  formatDate,
   liveArticles,
   presentationFor,
-  primaryCount,
   withBase,
 } from "../lib/data";
 import type { SeriesCode, StageCode } from "../lib/data";
+import oregon from "../data/oregon/2025R1/summary.json";
 
 const threadCounts = new Map<string, number>();
 for (const article of liveArticles) {
@@ -30,67 +28,77 @@ for (const article of liveArticles) {
   for (const topic of meta.topics ?? []) activeTopics.add(topic);
 }
 
-const latest = liveArticles[0];
 const homeHref = withBase("/");
 ---
 
 <Base
   title="Notitia Civica"
   description="Public-interest reporting in which every claim links to a sealed primary source."
+  section="latest"
 >
-  <div class="masthead">
-    <p class="masthead-title">Notitia Civica</p>
-    <p class="masthead-line">
-      {latest ? `Latest edition: ${formatDate(latest.published_at)}` : "No edition published yet"}
-    </p>
+  <div class="section-head">
+    <h1>Latest</h1>
+    <p>Signed reporting only, newest first. Every item was checked against sealed primary sources and signed off by a named editor.</p>
   </div>
-
-  <h1>Verified Stream</h1>
 
   <nav class="stream-filters" aria-label="Filter stream">
     <p class="filter-row">
-      <strong>Series:</strong>{" "}
-      <a href={homeHref}>All</a>
+      <strong>Series:</strong>
+      <a class="filter-pill" data-filter-key="series" data-filter-val="" href={homeHref}>All</a>
       {(Object.keys(SERIES_MAP) as SeriesCode[]).map((code) => (
-        <>
-          {" · "}
-          <a href={`${homeHref}?series=${code}`}>{SERIES_MAP[code].label}</a>
-        </>
+        <a
+          class="filter-pill"
+          data-filter-key="series"
+          data-filter-val={code}
+          href={`${homeHref}?series=${code}`}
+        >
+          {SERIES_MAP[code].label}
+        </a>
       ))}
     </p>
     <p class="filter-row">
-      <strong>Stage:</strong>{" "}
-      <a href={homeHref}>All</a>
+      <strong>Stage:</strong>
+      <a class="filter-pill" data-filter-key="stage" data-filter-val="" href={homeHref}>All</a>
       {(Object.keys(STAGE_LABELS) as StageCode[]).map((code) => (
-        <>
-          {" · "}
-          <a href={`${homeHref}?stage=${code}`}>{STAGE_LABELS[code]}</a>
-        </>
+        <a
+          class="filter-pill"
+          data-filter-key="stage"
+          data-filter-val={code}
+          href={`${homeHref}?stage=${code}`}
+        >
+          {STAGE_LABELS[code]}
+        </a>
       ))}
     </p>
     {activeJurisdictions.size > 0 && (
       <p class="filter-row">
-        <strong>Place:</strong>{" "}
-        <a href={homeHref}>All</a>
+        <strong>Place:</strong>
+        <a class="filter-pill" data-filter-key="jurisdiction" data-filter-val="" href={homeHref}>All</a>
         {[...activeJurisdictions].sort().map((place) => (
-          <>
-            {" · "}
-            <a href={`${homeHref}?jurisdiction=${encodeURIComponent(place)}`}>
-              {place.toUpperCase()}
-            </a>
-          </>
+          <a
+            class="filter-pill"
+            data-filter-key="jurisdiction"
+            data-filter-val={place}
+            href={`${homeHref}?jurisdiction=${encodeURIComponent(place)}`}
+          >
+            {place.toUpperCase()}
+          </a>
         ))}
       </p>
     )}
     {activeTopics.size > 0 && (
       <p class="filter-row">
-        <strong>Topic:</strong>{" "}
-        <a href={homeHref}>All</a>
+        <strong>Topic:</strong>
+        <a class="filter-pill" data-filter-key="topic" data-filter-val="" href={homeHref}>All</a>
         {[...activeTopics].sort().map((topic) => (
-          <>
-            {" · "}
-            <a href={`${homeHref}?topic=${encodeURIComponent(topic)}`}>{topic}</a>
-          </>
+          <a
+            class="filter-pill"
+            data-filter-key="topic"
+            data-filter-val={topic}
+            href={`${homeHref}?topic=${encodeURIComponent(topic)}`}
+          >
+            {topic}
+          </a>
         ))}
       </p>
     )}
@@ -111,79 +119,45 @@ const homeHref = withBase("/");
       <div class="stream-list">
         {liveArticles.map((article) => {
           const meta = presentationFor(article.slug);
-          const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
-          const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
           const threadCount = meta.thread ? (threadCounts.get(meta.thread) ?? 0) : 0;
-          const tier1 = primaryCount(article);
-
-          return (
-            <article
-              class="brief-card"
-              data-series={meta.series ?? ""}
-              data-stage={meta.stage ?? ""}
-              data-jurisdiction={meta.jurisdiction ?? ""}
-              data-topics={(meta.topics ?? []).join(",")}
-            >
-              {(seriesInfo || stageLabel) && (
-                <p class="card-kicker">
-                  {seriesInfo && (
-                    <>
-                      <span
-                        class:list={["series-code", `series-${seriesInfo.code}`]}
-                      >
-                        {seriesInfo.code.toUpperCase()}
-                      </span>{" "}
-                      <span class="series-name">{seriesInfo.label}</span>
-                    </>
-                  )}
-                  {seriesInfo && stageLabel && " · "}
-                  {stageLabel && <span class="stage-name">{stageLabel}</span>}
-                </p>
-              )}
-
-              <h2>
-                <a href={articleUrl(article.slug)}>{article.headline}</a>
-              </h2>
-
-              <p>{firstParagraph(article)}</p>
-
-              <p class="card-meta">
-                {meta.jurisdiction && (
-                  <>
-                    <span>{meta.jurisdiction.toUpperCase()}</span>
-                    {" · "}
-                  </>
-                )}
-                <time datetime={article.published_at}>
-                  {formatDate(article.published_at)}
-                </time>
-              </p>
-
-              <p class="card-evidence">
-                {article.sources.length} {article.sources.length === 1 ? "source" : "sources"} ({tier1} Tier 1) · {article.evidence_bar}% evidence bar
-              </p>
-
-              {meta.thread && threadCount > 1 && (
-                <p class="card-thread">
-                  Part of{" "}
-                  <a href={withBase(`/stories/${meta.thread}/`)}>{meta.thread}</a>
-                </p>
-              )}
-            </article>
-          );
+          return <StreamCard article={article} threadCount={threadCount} />;
         })}
       </div>
     )
   }
 
+  <section class="record-feed" aria-labelledby="record-feed-h">
+    <span class="record-label">Public record · machine-signed data, not editor-signed reporting</span>
+    <h2 id="record-feed-h">Oregon Legislature, 2025 regular session</h2>
+    <p>
+      {`${oregon.measures_published.toLocaleString("en-US")} measures, one signed card each: ${oregon.outcomes.law} became law, ${oregon.outcomes.vetoed} were vetoed, ${oregon.outcomes.adopted} were adopted, ${oregon.outcomes.failed} was voted down and ${oregon.outcomes.stopped.toLocaleString("en-US")} did not pass.`}
+    </p>
+    <p>
+      <a href={withBase("/oregon-civic-tracker/")}>Open the Oregon Civic Tracker</a>{" · "}
+      <a href={withBase("/oregon/2025R1/")}>Browse every card</a>{" · "}
+      <a href={withBase("/oregon-civic-tracker/#verify")}>Verify the chain</a>
+    </p>
+  </section>
+
   <script>
     const params = new URLSearchParams(window.location.search);
-    const filters: [string, string][] = [];
+    const activeMap = new Map<string, string>();
     for (const key of ["series", "stage", "jurisdiction", "topic"] as const) {
       const val = params.get(key);
-      if (val) filters.push([key, val]);
+      if (val) activeMap.set(key, val);
     }
-    if (filters.length > 0) {
+
+    for (const pill of document.querySelectorAll<HTMLAnchorElement>(".filter-pill")) {
+      const key = pill.dataset.filterKey ?? "";
+      const val = pill.dataset.filterVal ?? "";
+      const activeVal = activeMap.get(key) ?? "";
+      if (activeVal === val) {
+        pill.setAttribute("aria-current", "true");
+      }
+    }
+
+    if (activeMap.size > 0) {
+      const filters = [...activeMap.entries()];
       const cards = document.querySelectorAll<HTMLElement>(".stream-list .brief-card");
       let shown = 0;
       for (const card of cards) {

@@ -1,0 +1,311 @@
+---
+// Built from the 3,466 signed 2025R1 cards (scripts/build_oregon_index.py), which
+// refuses to write if the cards disagree with summary.json. This is a public
+// record surface: machine-signed data, kept apart from editor-signed reporting.
+import Base from "../../layouts/Base.astro";
+import { articleUrl, formatDate, formatDateTime, liveArticles, trackedMeasures, withBase } from "../../lib/data";
+import summary from "../../data/oregon/2025R1/summary.json";
+import index from "../../data/oregon/2025R1/measures.json";
+
+type Row = [string, string, string, string, string, string, string];
+
+const PAGE_SIZE = 50;
+const OUTCOMES: { key: keyof typeof summary.outcomes; label: string }[] = [
+  { key: "law", label: "Became law" },
+  { key: "vetoed", label: "Vetoed" },
+  { key: "adopted", label: "Adopted" },
+  { key: "failed", label: "Voted down" },
+  { key: "stopped", label: "Did not pass" },
+];
+
+const naturalKey = (id: string): string => {
+  const match = id.match(/^([A-Z]+)(\d+)$/);
+  return match ? `${match[1]}${match[2].padStart(5, "0")}` : id;
+};
+const rows = (index.rows as Row[]).toSorted((a, b) => naturalKey(a[0]).localeCompare(naturalKey(b[0])));
+const firstPage = rows.slice(0, PAGE_SIZE);
+const vetoed = rows.filter((row) => row[3] === "vetoed");
+const covered = trackedMeasures(liveArticles);
+
+const card = (id: string) => withBase(`/oregon/2025R1/#${id}`);
+const olis = (id: string) => `https://olis.oregonlegislature.gov/liz/2025R1/Measures/Overview/${id}`;
+const verify = (file: string) => withBase(`/oregon/2025R1/verify/${file}`);
+const fmt = (n: number) => n.toLocaleString("en-US");
+---
+
+<Base
+  title="Oregon Civic Tracker | Notitia Civica"
+  description={`Every measure of Oregon's 2025 regular session: ${fmt(summary.measures_published)} signed cards, ${summary.outcomes.law} became law, ${summary.outcomes.vetoed} vetoed.`}
+  section="tracker"
+>
+  <div class="section-head">
+    <span class="record-label">Public record · machine-signed data, not editor-signed reporting</span>
+    <h1 id="tracker-heading">Oregon Civic Tracker</h1>
+    <p>
+      {`Oregon Legislature, 2025 regular session (${summary.session}). Session closed. ${fmt(summary.measures_published)} measures published, ${summary.measures_withheld} withheld. Built ${formatDateTime(summary.built_at)} UTC from the Legislature's own action records.`}
+    </p>
+  </div>
+
+  <ul class="stat-row" aria-label="Outcomes">
+    <li class="stat">
+      <a href={withBase("/oregon/2025R1/")}>
+        <span class="value">{fmt(summary.measures_published)}</span>
+        <span class="label">Measures, one signed card each</span>
+      </a>
+    </li>
+    {OUTCOMES.map(({ key, label }) => (
+      <li class:list={["stat", `outcome-${key}`]}>
+        <a href={`?outcome=${key}#measures`} data-outcome-link={key}>
+          <span class="value">{fmt(summary.outcomes[key])}</span>
+          <span class="label">{label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+
+  <section class="panel" aria-labelledby="vetoed-h">
+    <h2 id="vetoed-h">Vetoed by the Governor ({vetoed.length})</h2>
+    <div class="table-region" role="region" aria-labelledby="vetoed-h" tabindex="0">
+      <table class="data">
+        <thead>
+          <tr><th scope="col">Measure</th><th scope="col">Chamber</th><th scope="col">Title</th><th scope="col">Last action</th><th scope="col">Record</th></tr>
+        </thead>
+        <tbody>
+          {vetoed.map((row) => (
+            <tr>
+              <th scope="row"><a href={card(row[0])}>{row[1]}</a></th>
+              <td>{row[2]}</td>
+              <td>{row[5]}</td>
+              <td><time datetime={row[6]}>{row[6] ? formatDate(row[6]) : "—"}</time></td>
+              <td><a href={olis(row[0])} aria-label={`OLIS docket for ${row[1]}`}>OLIS docket</a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="meta">
+      On 27 September 2026 the <code>Vetoed</code> field in Oregon's legislative data service
+      read false for all seven of these measures. It read true for all of them by 29 September,
+      the day after we sent the discrepancy to the Legislature's help desk; the Legislature
+      confirmed the update in writing and did not say what prompted it.
+      Read <a href={withBase("/published/civic-intelligence-brief_OR-001_2026-10-06.html")}>Civic Intelligence Brief OR-001</a>{" "}
+      and check the <a href={withBase("/evidence/or_veto_pack_2026-10-01/README.txt")}>signed evidence pack</a>.
+    </p>
+  </section>
+
+  <section id="measures" aria-labelledby="measures-h">
+    <h2 id="measures-h">Every measure</h2>
+    <form class="tracker-controls" id="tracker-controls" role="search" aria-label="Filter measures">
+      <label>Search
+        <input type="search" name="q" placeholder="HB 2001 or a word in the title" autocomplete="off" />
+      </label>
+      <label>Chamber
+        <select name="chamber">
+          <option value="">Both</option>
+          <option>House</option>
+          <option>Senate</option>
+        </select>
+      </label>
+      <label>Outcome
+        <select name="outcome">
+          <option value="">All</option>
+          {OUTCOMES.map(({ key, label }) => <option value={key}>{label}</option>)}
+        </select>
+      </label>
+    </form>
+    <p class="meta" id="tracker-status" aria-live="polite">
+      Showing measures 1–{firstPage.length} of {fmt(rows.length)}.
+      <noscript>Sorting, filtering and paging need JavaScript; every card is also browsable at <a href={withBase("/oregon/2025R1/")}>the full record</a>, and the full index is <a href={withBase("/oregon-civic-tracker/2025R1.json")}>downloadable as JSON</a>.</noscript>
+    </p>
+    <div class="table-region" role="region" aria-labelledby="measures-h" tabindex="0">
+      <table class="data" id="tracker-table">
+        <thead>
+          <tr>
+            <th scope="col" aria-sort="ascending"><button type="button" data-sort="0">Measure</button></th>
+            <th scope="col"><button type="button" data-sort="2">Chamber</button></th>
+            <th scope="col"><button type="button" data-sort="3">Outcome</button></th>
+            <th scope="col">Title</th>
+            <th scope="col"><button type="button" data-sort="6">Last action</button></th>
+            <th scope="col">Record</th>
+          </tr>
+        </thead>
+        <tbody id="tracker-body">
+          {firstPage.map((row) => (
+            <tr>
+              <th scope="row"><a href={card(row[0])}>{row[1]}</a></th>
+              <td>{row[2]}</td>
+              <td>{row[4]}</td>
+              <td>{row[5]}</td>
+              <td>{row[6]}</td>
+              <td><a href={olis(row[0])}>OLIS docket</a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager" id="tracker-pager" hidden>
+      <button type="button" data-page="prev">Previous</button>
+      <span id="tracker-page"></span>
+      <button type="button" data-page="next">Next</button>
+    </div>
+  </section>
+
+  <section class="panel" id="verify" aria-labelledby="verify-h">
+    <h2 id="verify-h">Verify this</h2>
+    <p>
+      Every card is a sealed record in a hash chain signed with the publisher's Ed25519 key.
+      You can check the whole chain on your own machine with Python 3 and nothing else installed.
+    </p>
+    <ul>
+      <li><a href={verify("PUBLIC_KEY.txt")}>PUBLIC_KEY.txt</a>: key ID <span class="mono">{summary.key_id}</span>, also published in <a href={withBase("/evidence/OPERATOR_KEY.md")}>OPERATOR_KEY.md</a></li>
+      <li><a href={verify("anchor.json")}>anchor.json</a>: chain <span class="mono">{summary.anchor.chain_id}</span>, seq <span class="mono">{summary.anchor.seq}</span></li>
+      <li><a href={verify("chain.zip")}>chain.zip</a>: every sealed record</li>
+      <li><a href={verify("verify.py")}>verify.py</a>: the standard-library verifier</li>
+      <li><a href={verify("civica_publish_card_policy.py")}>civica_publish_card_policy.py</a>: the rules each card was checked against</li>
+      <li><a href={withBase("/oregon/2025R1/summary.json")}>summary.json</a>: <span class="mono">{summary.summary_sha256}</span></li>
+    </ul>
+    <p>Put the five files in one folder, then run:</p>
+    <pre class="mono verify-cmd"><code>{`unzip chain.zip
+python3 verify.py chain --pubkey ${summary.public_key_hex} \
+  --anchor anchor.json \
+  --policy civica.publish_card=civica_publish_card_policy.py`}</code></pre>
+    <p class="meta">
+      Expected result: <span class="mono">{`OK: ${fmt(summary.anchor.seq + 1)} records, 1 seals, head ${summary.anchor.seq}`}</span>
+      (checked on 19 November 2026).
+    </p>
+    <p class="meta">
+      Pin the key from <a href={withBase("/evidence/OPERATOR_KEY.md")}>the operator's published location</a>,
+      not from a copy that ships with the data.
+    </p>
+  </section>
+
+  {
+    covered.length > 0 && (
+      <section aria-labelledby="covered-h">
+        <h2 id="covered-h">In our reporting</h2>
+        <ul>
+          {covered.map((item) => (
+            <li><a href={articleUrl(item.slug)}>{item.headline}</a> ({item.measure}, {item.session})</li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <script define:vars={{ dataUrl: withBase("/oregon-civic-tracker/2025R1.json"), cardBase: withBase("/oregon/2025R1/#"), pageSize: PAGE_SIZE }}>
+    const body = document.getElementById("tracker-body");
+    const status = document.getElementById("tracker-status");
+    const pager = document.getElementById("tracker-pager");
+    const pageLabel = document.getElementById("tracker-page");
+    const form = document.getElementById("tracker-controls");
+    const headers = document.querySelectorAll("#tracker-table thead th");
+    const LABELS = { law: "Became law", vetoed: "Vetoed", adopted: "Adopted", failed: "Voted down", stopped: "Did not pass" };
+    let rows = [];
+    let view = [];
+    let page = 0;
+    let sortCol = 0;
+    let sortDir = 1;
+
+    const natural = (id) => {
+      const m = /^([A-Z]+)(\d+)$/.exec(id);
+      return m ? m[1] + m[2].padStart(5, "0") : id;
+    };
+    const cell = (tag, text, href) => {
+      const el = document.createElement(tag);
+      if (tag === "th") el.scope = "row";
+      if (href) {
+        const a = document.createElement("a");
+        a.href = href;
+        a.textContent = text;
+        el.append(a);
+      } else {
+        el.textContent = text;
+      }
+      return el;
+    };
+
+    function apply() {
+      const data = new FormData(form);
+      const q = String(data.get("q") || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const qCompact = q.replace(/\s/g, "");
+      const chamber = String(data.get("chamber") || "");
+      const outcome = String(data.get("outcome") || "");
+      view = rows.filter((r) =>
+        (!chamber || r[2] === chamber) &&
+        (!outcome || r[3] === outcome) &&
+        (!q || r[0].toLowerCase() === qCompact || r[1].toLowerCase().includes(q) || r[5].toLowerCase().includes(q)),
+      );
+      const key = (r) => (sortCol === 0 ? natural(r[0]) : r[sortCol] + natural(r[0]));
+      view.sort((a, b) => key(a).localeCompare(key(b)) * sortDir);
+      page = 0;
+      render();
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (chamber) params.set("chamber", chamber);
+      if (outcome) params.set("outcome", outcome);
+      const qs = params.toString();
+      history.replaceState(null, "", qs ? `?${qs}#measures` : location.pathname);
+    }
+
+    function render() {
+      const pages = Math.max(1, Math.ceil(view.length / pageSize));
+      const start = page * pageSize;
+      const slice = view.slice(start, start + pageSize);
+      const frag = document.createDocumentFragment();
+      for (const r of slice) {
+        const tr = document.createElement("tr");
+        tr.append(
+          cell("th", r[1], cardBase + r[0]),
+          cell("td", r[2]),
+          cell("td", LABELS[r[3]] || r[4]),
+          cell("td", r[5]),
+          cell("td", r[6]),
+          cell("td", "OLIS docket", `https://olis.oregonlegislature.gov/liz/2025R1/Measures/Overview/${r[0]}`),
+        );
+        frag.append(tr);
+      }
+      body.replaceChildren(frag);
+      status.textContent = view.length === 0
+        ? "No measures match these filters."
+        : `Showing measures ${start + 1}–${start + slice.length} of ${view.length.toLocaleString("en-US")}.`;
+      pager.hidden = view.length <= pageSize;
+      pageLabel.textContent = `Page ${page + 1} of ${pages}`;
+      pager.querySelector('[data-page="prev"]').disabled = page === 0;
+      pager.querySelector('[data-page="next"]').disabled = page >= pages - 1;
+    }
+
+    fetch(dataUrl)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((index) => {
+        rows = index.rows;
+        const params = new URLSearchParams(location.search);
+        for (const name of ["q", "chamber", "outcome"]) {
+          if (params.get(name)) form.elements.namedItem(name).value = params.get(name);
+        }
+        apply();
+      })
+      .catch(() => {
+        status.textContent = "The full index could not be loaded; the first 50 measures are shown.";
+      });
+
+    form.addEventListener("input", apply);
+    form.addEventListener("submit", (event) => event.preventDefault());
+    pager.addEventListener("click", (event) => {
+      const dir = event.target.closest("button")?.dataset.page;
+      if (!dir) return;
+      page += dir === "next" ? 1 : -1;
+      render();
+      document.getElementById("measures").scrollIntoView();
+    });
+    for (const button of document.querySelectorAll("#tracker-table [data-sort]")) {
+      button.addEventListener("click", () => {
+        const col = Number(button.dataset.sort);
+        sortDir = col === sortCol ? -sortDir : 1;
+        sortCol = col;
+        for (const th of headers) th.removeAttribute("aria-sort");
+        button.closest("th").setAttribute("aria-sort", sortDir === 1 ? "ascending" : "descending");
+        apply();
+      });
+    }
+  </script>
+</Base>

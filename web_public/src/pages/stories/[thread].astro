@@ -1,12 +1,10 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { firstParagraph } from "../../lib/article";
 import {
   SERIES_MAP,
   STAGE_LABELS,
   articleUrl,
   formatDate,
-  liveArticles,
   presentationFor,
   primaryCount,
   storyThreads,
@@ -15,145 +13,67 @@ import {
 import type { StoryThread } from "../../lib/data";
 
 export function getStaticPaths() {
-  return storyThreads(liveArticles).map((story) => ({
-    params: { thread: story.thread },
-    props: { story },
+  return storyThreads().map((item) => ({
+    params: { thread: item.thread },
+    props: { item },
   }));
 }
 
 interface Props {
-  story: StoryThread;
+  item: StoryThread;
 }
 
-const { story } = Astro.props;
-const latest = story.articles[0];
-const oldest = story.articles[story.articles.length - 1];
+const { item } = Astro.props;
 ---
 
 <Base
-  title={`${story.title} — Living Reference | Notitia Civica`}
-  description={`Verified reporting thread for ${story.title}, with every entry linked to sealed primary sources.`}
+  title={`${item.title} — Standing Thread | Notitia Civica`}
+  description={`Verified dispatches filed under the ${item.title} standing thread.`}
+  section="threads"
 >
   <article>
     <header>
       <p class="card-kicker">
-        <span class="stage-name">Living Reference Thread</span>
-        {" · "}
-        <span class="mono">{story.thread}</span>
+        <a href={withBase("/stories/")}>Standing Threads</a> · {item.articles.length}{" "}
+        {item.articles.length === 1 ? "dispatch" : "dispatches"}
       </p>
-      <h1 id="thread-heading">{story.title}</h1>
+      <h1>{item.title}</h1>
       <p class="lede">
-        {story.articles.length}{" "}
-        {story.articles.length === 1 ? "verified brief" : "verified briefs"} in this
-        thread
-        {oldest && latest && oldest.slug !== latest.slug
-          ? `, spanning ${formatDate(oldest.published_at)} to ${formatDate(latest.published_at)}.`
-          : latest
-            ? `, published ${formatDate(latest.published_at)}.`
-            : "."}
-      </p>
-      <p class="meta">
-        <a href={withBase("/")}>Back to Verified Stream</a>
+        Chronological record of verified dispatches linked to <code class="mono">{item.thread}</code>.
       </p>
     </header>
 
-    <section aria-labelledby="thread-index-heading">
-      <h2 id="thread-index-heading">Chronological record</h2>
-      <div
-        class="table-region"
-        role="region"
-        aria-labelledby="thread-index-heading"
-        tabindex="0"
-      >
-        <table class="data">
-          <caption>
-            {story.articles.length}{" "}
-            {story.articles.length === 1 ? "entry" : "entries"}, newest first
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Published</th>
-              <th scope="col">Series &amp; stage</th>
-              <th scope="col">Headline</th>
-              <th scope="col">Sources</th>
-              <th scope="col">Evidence bar</th>
-            </tr>
-          </thead>
-          <tbody>
-            {story.articles.map((article) => {
-              const meta = presentationFor(article.slug);
-              const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
-              const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
-              const tier1 = primaryCount(article);
-              return (
-                <tr>
-                  <td>
-                    <time datetime={article.published_at}>
-                      {formatDate(article.published_at)}
-                    </time>
-                  </td>
-                  <td>
-                    {seriesInfo ? (
-                      <span class:list={["series-code", `series-${seriesInfo.code}`]}>
-                        {seriesInfo.code.toUpperCase()}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                    {stageLabel ? ` · ${stageLabel}` : ""}
-                  </td>
-                  <th scope="row">
-                    <a href={articleUrl(article.slug)}>{article.headline}</a>
-                  </th>
-                  <td>
-                    {article.sources.length} ({tier1} Tier 1)
-                  </td>
-                  <td>{article.evidence_bar}%</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section aria-labelledby="thread-briefs-heading">
-      <h2 id="thread-briefs-heading">Brief summaries</h2>
-      <div class="brief-grid">
-        {story.articles.map((article) => {
-          const meta = presentationFor(article.slug);
-          const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
-          const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
-          return (
-            <section class="brief-card">
-              {(seriesInfo || stageLabel) && (
-                <p class="card-kicker">
-                  {seriesInfo && (
-                    <>
-                      <span class:list={["series-code", `series-${seriesInfo.code}`]}>
-                        {seriesInfo.code.toUpperCase()}
-                      </span>{" "}
-                      <span>{seriesInfo.label}</span>
-                    </>
-                  )}
-                  {seriesInfo && stageLabel && " · "}
-                  {stageLabel && <span>{stageLabel}</span>}
-                </p>
+    <ul class="stream-list">
+      {item.articles.map((article) => {
+        const meta = presentationFor(article.slug);
+        const series = meta.series ? SERIES_MAP[meta.series] : undefined;
+        const stage = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
+        const primaries = primaryCount(article);
+        return (
+          <li class="stream-card">
+            <p class="card-kicker">
+              {series && (
+                <>
+                  <a class:list={["series-code", `series-${series.code}`]} href={withBase(`/series/${series.slug}/`)}>
+                    {series.label}
+                  </a>
+                </>
               )}
-              <h3>
-                <a href={articleUrl(article.slug)}>{article.headline}</a>
-              </h3>
-              <p>{firstParagraph(article)}</p>
-              <p class="meta">
-                Published{" "}
-                <time datetime={article.published_at}>
-                  {formatDate(article.published_at)}
-                </time>
-              </p>
-            </section>
-          );
-        })}
-      </div>
-    </section>
+              {series && stage && " · "}
+              {stage && <span class="stage-name">{stage}</span>}
+            </p>
+            <h2>
+              <a href={articleUrl(article.slug)}>{article.headline}</a>
+            </h2>
+            {article.deck && <p class="card-deck">{article.deck}</p>}
+            <p class="meta">
+              <time datetime={article.published_at}>{formatDate(article.published_at)}</time>
+              {" · "}
+              {primaries} primary {primaries === 1 ? "source" : "sources"}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
   </article>
 </Base>

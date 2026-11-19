@@ -46,14 +46,16 @@ TIERS: Final = {
 }
 
 
-
 SERIES_OPTIONS: Final[tuple[tuple[str, str], ...]] = (
     ("wsb", "World State Brief"),
     ("narr-ops", "Narrative Operations"),
     ("cib", "Civic Intelligence"),
     ("cong-int", "Congressional Intelligence"),
     ("fin", "Financial"),
+    ("int", "INT"),
 )
+# Statuses an editor may put on hold. Published and retracted articles cannot be.
+HOLDABLE_STATUSES: Final = ("harvested", "triaged", "drafting", "approved")
 SERIES_CODES: Final[frozenset[str]] = frozenset(code for code, _ in SERIES_OPTIONS)
 
 STAGE_OPTIONS: Final[tuple[tuple[str, str], ...]] = (
@@ -108,9 +110,7 @@ def presentation_warnings(
         series = str(meta.get("series") or "").strip()
         stage = str(meta.get("stage") or "").strip()
         if series not in SERIES_CODES or stage not in STAGE_CODES:
-            warnings.append(
-                f"{slug}: incomplete series or stage in presentation.json"
-            )
+            warnings.append(f"{slug}: incomplete series or stage in presentation.json")
         thread = str(meta.get("thread") or "").strip()
         if thread and thread not in known_threads:
             warnings.append(f"{slug}: unknown thread {thread!r}")
@@ -407,6 +407,74 @@ def register(
             {"source": source, "raw": raw_view(blob, source["raw_sha256"])},
         )
 
+    # --- Desk items: series, stage, tier, signature, hold ---------------------
+
+    def desk_items() -> list[dict[str, Any]]:
+        pres_path = deployer.config.web_public / "src" / "data" / "presentation.json"
+        presentation = load_presentation(pres_path)
+        series_labels = dict(SERIES_OPTIONS)
+        stage_labels = dict(STAGE_OPTIONS)
+        with connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
+            rows = cursor.execute(
+                """
+                SELECT slug, headline, status::text AS status,
+                       analysis_tier::text AS analysis_tier, human_approved,
+                       editor_name, editorial_proof_hash, signed_at
+                FROM articles
+                ORDER BY signed_at DESC NULLS FIRST, slug
+                """
+            ).fetchall()
+        for row in rows:
+            meta = presentation.get(row["slug"], {})
+            row["series"] = series_labels.get(meta.get("series", ""), "")
+            row["stage"] = stage_labels.get(meta.get("stage", ""), "")
+            row["held"] = row["status"] == "compliance_hold"
+            row["live"] = row["status"] == "published"
+            row["signed"] = bool(row["editorial_proof_hash"])
+            row["can_hold"] = row["status"] in HOLDABLE_STATUSES
+            # The hard stop: nothing rule_based is published. Sign-off is the only
+            # route that promotes an article to llm_verified, and the ledger
+            # trigger refuses 'published' for any other tier.
+            row["hard_stop"] = (
+                not row["live"] and row["analysis_tier"] != "llm_verified"
+            )
+        return rows
+
+    def items_response(request: Request, notice: str = "") -> HTMLResponse:
+        return templates.TemplateResponse(
+            request, "_desk_items.html", {"items": desk_items(), "notice": notice}
+        )
+
+    @app.post("/articles/{slug}/hold", response_class=HTMLResponse)
+    def hold_article(request: Request, slug: str) -> HTMLResponse:
+        with connect() as conn:
+            held = conn.execute(
+                """
+                UPDATE articles SET status = 'compliance_hold'
+                WHERE slug = %s AND status::text = ANY(%s)
+                RETURNING slug
+                """,
+                (slug, list(HOLDABLE_STATUSES)),
+            ).fetchone()
+        notice = f"Held {slug}." if held else f"{slug} cannot be held in its status."
+        return items_response(request, notice)
+
+    @app.post("/articles/{slug}/release", response_class=HTMLResponse)
+    def release_article(request: Request, slug: str) -> HTMLResponse:
+        with connect() as conn:
+            released = conn.execute(
+                """
+                UPDATE articles SET status = 'drafting'
+                WHERE slug = %s AND status = 'compliance_hold'
+                RETURNING slug
+                """,
+                (slug,),
+            ).fetchone()
+        notice = (
+            f"Released {slug} to drafting." if released else f"{slug} is not on hold."
+        )
+        return items_response(request, notice)
+
     # --- Publish & Deploy -----------------------------------------------------
 
     def signed_articles() -> list[dict[str, Any]]:
@@ -434,6 +502,7 @@ def register(
             "publish.html",
             "publish",
             articles=rows,
+            items=desk_items(),
             presentation=presentation,
             preflight_warnings=presentation_warnings(rows, presentation),
             **deploy_context(),

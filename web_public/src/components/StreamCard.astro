@@ -1,0 +1,117 @@
+---
+// One signed article in the stream: series kicker, display headline, two-line
+// dek, place · date, source count and tier, and the provenance drawer (open by
+// default in the Executive theme).
+import { firstParagraph } from "../lib/article";
+import {
+  SERIES_MAP,
+  STAGE_LABELS,
+  articleUrl,
+  formatDate,
+  formatDateTime,
+  presentationFor,
+  primaryCount,
+  seriesUrl,
+  tierClass,
+  tierLabel,
+  withBase,
+} from "../lib/data";
+import type { Article } from "../lib/data";
+
+interface Props {
+  article: Article;
+  threadCount?: number;
+}
+
+const { article, threadCount = 0 } = Astro.props;
+const meta = presentationFor(article.slug);
+const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
+const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
+const tier1 = primaryCount(article);
+---
+
+<article
+  class:list={["brief-card", seriesInfo && `series-${seriesInfo.code}`]}
+  data-series={meta.series ?? ""}
+  data-stage={meta.stage ?? ""}
+  data-jurisdiction={meta.jurisdiction ?? ""}
+  data-topics={(meta.topics ?? []).join(",")}
+>
+  {(seriesInfo || stageLabel) && (
+    <p class="card-kicker">
+      {seriesInfo && (
+        <>
+          <a class="series-code" href={seriesUrl(seriesInfo.slug)}>{seriesInfo.label}</a>
+        </>
+      )}
+      {seriesInfo && stageLabel && <span aria-hidden="true">·</span>}
+      {stageLabel && <span class="stage-name">{stageLabel}</span>}
+    </p>
+  )}
+
+  <h2>
+    <a href={articleUrl(article.slug)}>{article.headline}</a>
+  </h2>
+
+  <p class="card-deck">{article.deck ?? firstParagraph(article)}</p>
+
+  <p class="card-meta">
+    {meta.jurisdiction && (
+      <>
+        <span>{meta.jurisdiction.toUpperCase()}</span>
+        {" · "}
+      </>
+    )}
+    <time datetime={article.published_at}>
+      {formatDate(article.published_at)}
+    </time>
+  </p>
+
+  <p class="card-evidence">
+    {article.sources.length} {article.sources.length === 1 ? "source" : "sources"} · {tier1} Tier 1 primary · {article.evidence_bar}% evidence bar
+  </p>
+
+  {meta.thread && threadCount > 1 && (
+    <p class="card-thread">
+      Part of{" "}
+      <a href={withBase(`/stories/${meta.thread}/`)}>{meta.thread}</a>
+    </p>
+  )}
+
+  <details class="provenance-drawer">
+    <summary>
+      <span>Provenance &amp; Cryptographic Proof</span>
+      <span class="mono">sha256:{article.editorial_proof_hash.slice(0, 12)}…</span>
+    </summary>
+    <div class="provenance-body">
+      <p>
+        <strong>Signed by:</strong> {article.editor_name} ·{" "}
+        <time datetime={article.signed_at}>{formatDateTime(article.signed_at)}</time>
+      </p>
+      <p>
+        <strong>Editorial Proof SHA-256:</strong>{" "}
+        <code class="mono">{article.editorial_proof_hash}</code>
+      </p>
+      {article.sources.length > 0 && (
+        <>
+          <p><strong>Sealed Sources ({article.sources.length}):</strong></p>
+          <ul class="provenance-sources">
+            {article.sources.map((src) => (
+              <li>
+                <span class:list={["tier-tag", tierClass(src.tier)]}>
+                  {tierLabel(src.tier)}
+                </span>{" "}
+                {src.url ? (
+                  <a href={src.url} rel="noopener noreferrer">{src.domain}</a>
+                ) : (
+                  <span>{src.domain}</span>
+                )}{" "}
+                <span class="mono">({src.raw_sha256.slice(0, 12)}…)</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  </details>
+</article>

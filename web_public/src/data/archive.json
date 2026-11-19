@@ -1,0 +1,56 @@
+[
+  {
+    "id": "cib-or-001",
+    "series": "cib",
+    "stage": "synthesis",
+    "title": "Oregon's Veto Field",
+    "issue": "Civic Intelligence Brief OR-001",
+    "date": "2026-10-06",
+    "place": "or",
+    "path": "/published/civic-intelligence-brief_OR-001_2026-10-06.html",
+    "pdf": "/published/Civic-Intelligence-Brief_OR-001_2026-10-06.pdf",
+    "sha256": "db10669b849e0e3495f0ebdf681c06677c055c06bf8040f587924ff6632ae8d1",
+    "evidence": "/evidence/or_veto_pack_2026-10-01/README.txt",
+    "listed": true,
+    "review_note": "Sourced to the Legislature's OData service and the Help Desk reply of 2026-09-30; backed by signed evidence pack or_veto_pack_2026-10-01."
+  },
+  {
+    "id": "wsb-2026-04-28",
+    "series": "wsb",
+    "stage": "synthesis",
+    "title": "World State Brief, April 28, 2026",
+    "issue": "World State Brief",
+    "date": "2026-04-28",
+    "place": "world",
+    "path": "/published/World-State-Brief_2026-04-28.pdf",
+    "sha256": "70f9e7d1ea4eec04dc4ff872e64692895132a006eb0246b8b30f3dbe0c40b229",
+    "listed": false,
+    "review_note": "HELD: pre-desk issue with factual claims and figures that carry no source citations. List only after editor review."
+  },
+  {
+    "id": "wsb-issue-7",
+    "series": "wsb",
+    "stage": "synthesis",
+    "title": "World State Brief, Issue 7",
+    "issue": "World State Brief Issue 7",
+    "date": "2026-04-29",
+    "place": "world",
+    "path": "/published/World-State-Brief_Issue7_2026-04-29.pdf",
+    "sha256": "965b77bda0f3ebb5279ffecf8cce81c860af336d6906d0ce01a9622c1735a95e",
+    "listed": false,
+    "review_note": "HELD: pre-desk issue, not reviewed; the PDF also reports stream errors when its text is extracted. List only after editor review."
+  },
+  {
+    "id": "narr-ops-psyche-int-001",
+    "series": "narr-ops",
+    "stage": "synthesis",
+    "title": "PSYCHE-INT, Issue 001",
+    "issue": "PSYCHE-INT Issue 001",
+    "date": "2026-04-28",
+    "place": "world",
+    "path": "/published/PSYCHE-INT_Issue-001.pdf",
+    "sha256": "46fef010acccd833c151b75c60384e246461ab666d4ca5503f6f10f29862e423",
+    "listed": false,
+    "review_note": "HELD: pre-desk issue; unnamed actors and unsourced percentages. List only after editor review."
+  }
+]

@@ -1,11 +1,17 @@
 {
   "defaults": {
     "standard": "WCAG2AA",
-    "runners": ["htmlcs", "axe"],
+    "runners": [
+      "htmlcs",
+      "axe"
+    ],
     "timeout": 30000,
     "wait": 250,
     "chromeLaunchConfig": {
-      "args": ["--no-sandbox", "--disable-dev-shm-usage"]
+      "args": [
+        "--no-sandbox",
+        "--disable-dev-shm-usage"
+      ]
     }
   },
   "urls": [
@@ -16,6 +22,10 @@
     "http://127.0.0.1:4321/trust/methodology/",
     "http://127.0.0.1:4321/trust/ownership/",
     "http://127.0.0.1:4321/trust/corrections/",
-    "http://127.0.0.1:4321/trust/audits/2026-10/"
+    "http://127.0.0.1:4321/trust/audits/2026-10/",
+    "http://127.0.0.1:4321/series/",
+    "http://127.0.0.1:4321/series/civic-intelligence/",
+    "http://127.0.0.1:4321/series/int/",
+    "http://127.0.0.1:4321/stories/"
   ]
 }

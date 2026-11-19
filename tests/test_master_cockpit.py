@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import uuid
 from collections.abc import Callable, Iterator, Sequence
@@ -56,10 +57,13 @@ def never_run(_work: Callable[[], None]) -> None:
 class FakeCommands:
     """Stands in for subprocess.run and records each command."""
 
-    def __init__(self, fail: str | None = None, staged: bool = False) -> None:
+    def __init__(
+        self, fail: str | None = None, staged: bool = False, ignored: Sequence[str] = ()
+    ) -> None:
         self.calls: list[tuple[list[str], Path]] = []
         self.fail = fail
         self.staged = staged
+        self.ignored = set(ignored)
 
     def __call__(
         self, argv: Sequence[str], cwd: Path
@@ -77,6 +81,11 @@ class FakeCommands:
             code = 1 if (added or self.staged) else 0
         elif args[:2] == ["git", "rev-parse"]:
             out = "abc1234\n"
+        elif args[:2] == ["git", "check-ignore"]:
+            # check-ignore exits 1 when nothing given is ignored.
+            ignored = [a for a in args[4:] if a in self.ignored]
+            code = 0 if ignored else 1
+            out = "".join(f"{a}\n" for a in ignored)
         return subprocess.CompletedProcess(args, code, out, "")
 
     def ran(self, *prefix: str) -> bool:
@@ -255,11 +264,66 @@ def test_status_badge_reports_a_down_database() -> None:
     assert status["db_error"]
 
 
-def test_palette_tokens_match_the_design_system(cockpit: TestClient) -> None:
-    tokens = cockpit.get("/static/tokens.css").text.lower()
-    for color in ("#0e1116", "#161b22", "#1d4e56"):
-        assert color in tokens
+def test_desk_runs_on_the_shared_executive_tokens(cockpit: TestClient) -> None:
+    page = cockpit.get("/publish").text
+    assert 'data-theme="executive"' in page
+    assert page.index("/shared/tokens.css") < page.index("/static/tokens.css")
+    shared = cockpit.get("/shared/tokens.css")
+    assert shared.status_code == 200
+    assert '[data-theme="executive"]' in shared.text
+    assert "--nc-brand-orange: #EA580C" in shared.text
+    desk = cockpit.get("/static/tokens.css").text
+    assert "--pf-bg-base: var(--nc-" in desk
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b", desk), "desk tokens must alias --nc-*"
+    assert cockpit.get("/fonts/oxanium-latin-700-normal.woff2").status_code == 200
     assert cockpit.get("/static/cockpit.css").status_code == 200
+
+
+def test_desk_items_show_tier_signature_and_hard_stop(
+    cockpit: TestClient, db: Conn
+) -> None:
+    seed(db)
+    board = cockpit.get("/publish").text
+    assert "Desk items (1)" in board
+    assert "<code>rule_based</code>" in board
+    assert "Unsigned" in board
+    assert "Hard stop" in board
+    assert "Sign off to publish" in board
+    sign(db)
+    board = cockpit.get("/publish").text
+    assert "<code>llm_verified</code>" in board
+    assert "Signed</span>" in board
+    assert "Hard stop" not in board
+
+
+def article_status(db: Conn) -> str:
+    row = db.execute("SELECT status FROM articles").fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def test_hold_blocks_sign_off_until_released(cockpit: TestClient, db: Conn) -> None:
+    seed(db)
+    slug = SLUG
+    held = cockpit.post(f"/articles/{slug}/hold").text
+    assert f"Held {slug}." in held
+    assert "Release hold" in held
+    assert article_status(db) == "compliance_hold"
+    refused = cockpit.post(f"/articles/{slug}/sign", data={"editor_name": "E"})
+    assert refused.status_code == 422
+    assert "compliance hold" in refused.text
+    released = cockpit.post(f"/articles/{slug}/release").text
+    assert f"Released {slug} to drafting." in released
+    assert article_status(db) == "drafting"
+
+
+def test_published_articles_cannot_be_held(cockpit: TestClient, db: Conn) -> None:
+    seed(db)
+    sign(db)
+    slug = SLUG
+    reply = cockpit.post(f"/articles/{slug}/hold").text
+    assert "cannot be held" in reply
+    assert article_status(db) == "published"
     assert "showModal" in cockpit.get("/static/cockpit.js").text
 
 
@@ -631,7 +695,7 @@ def test_publish_lists_only_signed_verified_articles(
     sign(db)
     after = cockpit.get("/publish").text
     assert "Department reports shortfall" in after
-    assert "https://cls-1000.github.io/notitia-civica-ux/" in after
+    assert "https://ominous-22.github.io/notitia-civica-ux/" in after
     assert "Build &amp; Sync to Public Site" in after
     assert "hx-confirm=" in after
 
@@ -650,7 +714,7 @@ def test_deploy_exports_builds_copies_and_pushes(
         log = client.post("/publish/deploy").text
         assert log.count("OK</span>") == 4
         assert "Deployed as abc1234" in log
-        assert "https://cls-1000.github.io/notitia-civica-ux/" in log
+        assert "https://ominous-22.github.io/notitia-civica-ux/" in log
         assert client.get("/publish/deploy/log").text.count("OK</span>") == 4
 
     export = commands.calls[1][0]
@@ -660,6 +724,11 @@ def test_deploy_exports_builds_copies_and_pushes(
     assert (["npx", "astro", "build", "--base", "/notitia-civica-ux"], web) in (
         commands.calls
     )
+    link_check = [
+        "node", "scripts/check_links.mjs", "--base", "/notitia-civica-ux",
+        "--pages-dir", str(target),
+    ]  # fmt: skip
+    assert (link_check, web) in commands.calls
     assert (target / "index.html").read_text() == "<html>new</html>"
     assert (target / "_astro" / "a.css").exists()
     assert (target / "owc" / "legacy.html").read_text() == "legacy"
@@ -667,6 +736,92 @@ def test_deploy_exports_builds_copies_and_pushes(
     add = next(call[0] for call in commands.calls if call[0][:2] == ["git", "add"])
     assert sorted(add[3:]) == ["_astro/a.css", "index.html"]
     assert commands.ran("git", "push", "origin", "HEAD")
+
+
+def test_deploy_rebuilds_the_oregon_index_from_the_checkout(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    (target / "oregon" / "2025R1").mkdir(parents=True)
+    commands = FakeCommands()
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target, python="py"),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    index = [
+        "py", str(web / "scripts" / "build_oregon_index.py"),
+        "--source", str(target / "oregon"),
+    ]  # fmt: skip
+    assert (index, web) in commands.calls
+
+
+def test_deploy_stops_when_the_link_check_fails(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    commands = FakeCommands(fail="check_links.mjs")
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None
+    assert [step.state for step in run.steps] == [
+        "ok", "failed", "skipped", "skipped",
+    ]  # fmt: skip
+    assert (target / "index.html").read_text() == "<html>old</html>"
+
+
+def test_deploy_refuses_to_publish_an_ignored_path(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+    (web / "dist" / "owc").mkdir()
+    (web / "dist" / "owc" / "notes.md").write_text("private")
+    commands = FakeCommands(ignored=["owc/notes.md"])
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None and not run.succeeded
+    assert run.steps[3].state == "failed"
+    assert "match .gitignore" in "\n".join(run.steps[3].lines)
+    assert not commands.ran("git", "add")
+    assert not commands.ran("git", "push")
+
+
+def test_deploy_warns_about_tracked_files_that_are_now_ignored(
+    ledger_dsn: str, site: tuple[Path, Path]
+) -> None:
+    web, target = site
+
+    class TrackedIgnored(FakeCommands):
+        def __call__(
+            self, argv: Sequence[str], cwd: Path
+        ) -> subprocess.CompletedProcess[str]:
+            if list(argv)[:2] == ["git", "ls-files"]:
+                self.calls.append((list(argv), cwd))
+                return subprocess.CompletedProcess(list(argv), 0, "owc/a.md\n", "")
+            return super().__call__(argv, cwd)
+
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=TrackedIgnored(),
+        spawn=run_now,
+    )
+    deployer.start()
+    run = deployer.current
+    assert run is not None and run.succeeded
+    lines = "\n".join(run.steps[3].lines)
+    assert "1 tracked files match .gitignore" in lines
+    assert "owc/a.md" in lines
 
 
 def test_deploy_stops_when_export_fails(

@@ -1,0 +1,34 @@
+<section id="desk-items" class="desk-items" aria-labelledby="desk-items-h">
+  <h2 class="section-title" id="desk-items-h">Desk items ({{ items | length }})</h2>
+  <p class="muted">Publishing happens only through sign-off on the Editorial Desk. Rule-based items are a hard stop: the ledger refuses to publish anything that is not <code>llm_verified</code>, and only a named editor's sign-off against sealed sources promotes it.</p>
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  <table class="dense">
+    <thead><tr><th>Item</th><th>Series</th><th>Stage</th><th>analysis_tier</th><th>Signature</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+    <tr>
+      <td><a href="/?article={{ item.slug }}">{{ item.headline }}</a></td>
+      <td>{% if item.series %}{{ item.series }}{% else %}<span class="muted">Not set</span>{% endif %}</td>
+      <td>{% if item.stage %}{{ item.stage }}{% else %}<span class="muted">Not set</span>{% endif %}</td>
+      <td><span class="tier-pill {{ 'ok' if item.analysis_tier == 'llm_verified' else 'stop' }}"><code>{{ item.analysis_tier }}</code></span></td>
+      <td>{% if item.signed %}<span class="sig ok">Signed</span> {{ item.editor_name }} <code class="hash">{{ item.editorial_proof_hash[:12] }}…</code>{% else %}<span class="sig none">Unsigned</span>{% endif %}</td>
+      <td><span class="status-pill s-{{ item.status }}">{{ item.status }}</span></td>
+      <td class="actions">
+        {% if item.live %}
+          <span class="muted">Live</span>
+        {% elif item.held %}
+          <button type="button" class="secondary" hx-post="/articles/{{ item.slug }}/release" hx-target="#desk-items" hx-swap="outerHTML">Release hold</button>
+          <span class="muted">Publishing blocked while held</span>
+        {% else %}
+          <a class="button publish" href="/?article={{ item.slug }}#signoff">Sign off to publish</a>
+          {% if item.can_hold %}<button type="button" class="secondary" hx-post="/articles/{{ item.slug }}/hold" hx-target="#desk-items" hx-swap="outerHTML">Hold</button>{% endif %}
+          {% if item.hard_stop %}<div class="stop-note">Hard stop: <code>{{ item.analysis_tier }}</code> cannot publish until signed off.</div>{% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">No articles on the desk.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>

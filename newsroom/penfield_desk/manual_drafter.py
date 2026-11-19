@@ -69,9 +69,15 @@ class ManualDrafter(ClaudeDrafter):
         prompt_path = (self._root / f"{rid}.prompt.md").resolve()
         reply_path = (self._root / f"{rid}.reply.json").resolve()
 
-        raw = reply_path.read_text(encoding="utf-8").strip() if reply_path.exists() else ""
+        raw = (
+            reply_path.read_text(encoding="utf-8").strip()
+            if reply_path.exists()
+            else ""
+        )
         if not raw:
-            prompt_path.write_text(render_prompt(lead_prompt, sources), encoding="utf-8")
+            prompt_path.write_text(
+                render_prompt(lead_prompt, sources), encoding="utf-8"
+            )
             print(f"[manual draft] prompt ready: {prompt_path}", flush=True)
             raise DraftError(
                 f"Manual mode: give {prompt_path} to Claude, save its JSON reply as "
@@ -81,7 +87,9 @@ class ManualDrafter(ClaudeDrafter):
         try:
             draft = DraftResult.model_validate_json(_FENCE.sub("", raw))
         except ValidationError as error:
-            raise DraftError(f"reply in {reply_path.name} did not match the schema: {error}") from error
+            raise DraftError(
+                f"reply in {reply_path.name} did not match the schema: {error}"
+            ) from error
 
         invented = _invented_ids(draft, {source.source_id for source in sources})
         if invented:

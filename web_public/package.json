@@ -11,7 +11,11 @@
     "check": "astro check",
     "lint:css": "stylelint \"src/styles/**/*.css\"",
     "budget": "node scripts/check_budget.mjs",
-    "a11y": "bash scripts/run_a11y.sh"
+    "a11y": "bash scripts/run_a11y.sh",
+    "build:pages": "astro build --base /notitia-civica-ux",
+    "check:links": "node scripts/check_links.mjs --base /notitia-civica-ux",
+    "check:contrast": "python3 scripts/check_contrast.py",
+    "oregon:index": "python3 scripts/build_oregon_index.py"
   },
   "dependencies": {
     "astro": "^7.4.7"

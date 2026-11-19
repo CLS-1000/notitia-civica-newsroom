@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="executive">
 <head>
   <meta charset="utf-8">
   <title>{% block title %}Penfield Desk{% endblock %}</title>
@@ -7,6 +7,8 @@
   <!-- 422 carries the refusal reasons for sign-off, corrections and the reply log,
        so swap it in like a success. htmx 2 drops every 4xx by default. -->
   <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+  <!-- One token set: the public site's tokens.css in its Executive theme. -->
+  <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="/static/tokens.css">
   <link rel="stylesheet" href="/static/desk.css">
   <link rel="stylesheet" href="/static/cockpit.css">

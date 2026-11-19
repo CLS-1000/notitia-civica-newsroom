@@ -18,6 +18,8 @@ import {
   formatDate,
   formatDateTime,
   presentationFor,
+  threadTitle,
+  threadUrl,
   tierClass,
   tierLabel,
   withBase,
@@ -71,12 +73,12 @@ const proof = {
         <p class="card-kicker">
           {seriesInfo && (
             <>
-              <span
+              <a
                 class:list={["series-code", `series-${seriesInfo.code}`]}
+                href={withBase(`/series/${seriesInfo.slug}/`)}
               >
-                {seriesInfo.code.toUpperCase()}
-              </span>{" "}
-              <span class="series-name">{seriesInfo.label}</span>
+                {seriesInfo.label}
+              </a>
             </>
           )}
           {seriesInfo && stageLabel && " · "}
@@ -93,6 +95,12 @@ const proof = {
           </>
         )}
         Published <time datetime={article.published_at}>{formatDate(article.published_at)}</time>
+        {meta.thread && (
+          <>
+            {" · Thread: "}
+            <a href={threadUrl(meta.thread)}>{threadTitle(meta.thread)}</a>
+          </>
+        )}
       </p>
       {corrections.length > 0 && <ArticleCorrections corrections={corrections} />}
     </header>
@@ -157,7 +165,7 @@ const proof = {
       </aside>
     </div>
 
-    <details id="built-on-drawer" class="reviewer-drawer">
+    <details id="built-on-drawer" class="reviewer-drawer provenance-drawer">
       <summary>
         What this is built on ({article.verified_claims.length} verified claims,{" "}
         {article.sources.length} {article.sources.length === 1 ? "source" : "sources"})
@@ -175,7 +183,7 @@ const proof = {
       </div>
     </details>
 
-    <details id="verify-drawer" class="reviewer-drawer">
+    <details id="verify-drawer" class="reviewer-drawer provenance-drawer">
       <summary>Check this yourself (SHA-256 proof &amp; audit trail)</summary>
       <div class="drawer-body">
         <section aria-labelledby="self-check-heading">
@@ -235,6 +243,11 @@ const proof = {
         if (drawer) drawer.open = true;
       }
     };
+    if (document.documentElement.dataset.theme === "executive") {
+      for (const d of document.querySelectorAll<HTMLDetailsElement>(".reviewer-drawer")) {
+        d.open = true;
+      }
+    }
     openDrawerForHash();
     window.addEventListener("hashchange", openDrawerForHash);
     window.addEventListener("beforeprint", () => {

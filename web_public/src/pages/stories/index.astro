@@ -1,0 +1,57 @@
+---
+import Base from "../../layouts/Base.astro";
+import { formatDate, storyThreads, threadUrl, withBase } from "../../lib/data";
+
+const threads = storyThreads();
+---
+
+<Base
+  title="Standing Threads | Notitia Civica"
+  description="Multi-dispatch investigations and standing civic threads tracked across verified primary records."
+  section="threads"
+>
+  <header>
+    <p class="card-kicker">
+      <span class="series-code series-cib">THREADS</span>{" "}
+      <span class="series-name">Standing Investigations</span>
+    </p>
+    <h1>Standing Threads</h1>
+    <p class="lede">
+      Multi-dispatch civic investigations grouped by underlying docket, agency, or ongoing record stream.
+    </p>
+  </header>
+
+  {threads.length > 0 ? (
+    <ul class="stream-list">
+      {threads.map((item) => {
+        const latest = item.articles[0];
+        return (
+          <li class="stream-card">
+            <p class="card-kicker">
+              <span class="series-name">
+                {item.articles.length} {item.articles.length === 1 ? "dispatch" : "dispatches"}
+              </span>
+              {latest && (
+                <>
+                  {" · Latest "}
+                  <time datetime={latest.published_at}>{formatDate(latest.published_at)}</time>
+                </>
+              )}
+            </p>
+            <h2>
+              <a href={threadUrl(item.thread)}>{item.title}</a>
+            </h2>
+            {latest && <p class="card-deck">{latest.headline}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <section class="empty-state">
+      <p>
+        No standing threads are active in the current export yet. Individual dispatches appear on the{" "}
+        <a href={withBase("/")}>front stream</a> until two or more reports link to a shared thread.
+      </p>
+    </section>
+  )}
+</Base>

@@ -265,34 +265,9 @@ def test_non_wav_output_is_an_error() -> None:
 COMPONENT = (
     REPO_ROOT / "web_public" / "src" / "components" / "SubscriptionCheckout.astro"
 )
-NOTICE = (
-    "Subscriptions to Notitia Civica are commercial transactions supporting "
-    "independent reporting by EVASTARARCANA LLC and are NOT tax-deductible."
-)
 
 
-def test_checkout_shows_the_mandatory_notice_verbatim() -> None:
-    source = COMPONENT.read_text()
-    assert f'"{NOTICE}"' in source
-    markup = source.split("---", 2)[2]
-    notice = markup.index("{TAX_NOTICE}")
-    # Rendered after the open/closed branch, outside it, so it always shows.
-    assert notice > markup.index("Pro subscriptions are not open yet.")
-    assert markup.count("{TAX_NOTICE}") == 1
-
-
-def test_checkout_offers_pro_briefs_and_raw_data() -> None:
-    source = COMPONENT.read_text()
-    assert "Pro Briefs" in source and "Raw data access" in source
-
-
-def test_checkout_never_collects_payment_details() -> None:
-    markup = COMPONENT.read_text().split("---", 2)[2].lower()
-    for tag in ("<form", "<input", "<iframe", "<script"):
-        assert tag not in markup
-
-
-def test_checkout_links_only_to_https() -> None:
-    source = COMPONENT.read_text()
-    assert 'protocol === "https:"' in source
-    assert "PUBLIC_PRO_CHECKOUT_URL" in source
+def test_subscription_checkout_scaffold_removed() -> None:
+    assert not COMPONENT.exists()
+    for astro_file in (REPO_ROOT / "web_public" / "src").rglob("*.astro"):
+        assert "SubscriptionCheckout" not in astro_file.read_text()

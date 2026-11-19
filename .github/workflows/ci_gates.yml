@@ -26,6 +26,12 @@ jobs:
         run: npm run lint:css
       - name: Type-check Astro
         run: npm run check
+      - name: Contrast of every text/background token pair (both themes)
+        run: npm run check:contrast
+      - name: Build at the Pages base and check every internal link stays inside it
+        run: |
+          npm run build:pages
+          npm run check:links
       - name: Build with published data only
         run: npm run build
       - name: Build with sample data for route coverage

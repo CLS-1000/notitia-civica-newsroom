@@ -5,6 +5,7 @@ import Base from "../../layouts/Base.astro";
 <Base
   title="Methodology | Notitia Civica"
   description="How Notitia Civica collects sources, tests drafts, and proves editor sign-off."
+  section="methodology"
 >
   <div class="prose">
     <h1>Methodology</h1>
@@ -73,6 +74,31 @@ import Base from "../../layouts/Base.astro";
       checked every quote, reviewed the piece for fairness, and reviewed privacy
       and defamation risk. The system then records a SHA-256 proof of the text,
       its sources, the editor's name, and the time of signing.
+    </p>
+
+    <h2>Confidence language</h2>
+    <p>
+      Assessments carry one of four public phrases, mapped from the internal score
+      as below. Confidence language clarifies uncertainty; it does not create authority.
+    </p>
+    <div class="table-region">
+      <table class="data">
+        <thead><tr><th scope="col">Public phrase</th><th scope="col" class="num">Internal range</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">High confidence</th><td class="num">0.80–1.00</td></tr>
+          <tr><th scope="row">Moderate confidence</th><td class="num">0.60–0.79</td></tr>
+          <tr><th scope="row">Directional signal</th><td class="num">0.40–0.59</td></tr>
+          <tr><th scope="row">Watch item / unconfirmed signal</th><td class="num">Below 0.40</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Reporting and records</h2>
+    <p>
+      Articles in the stream are signed by a named editor. Record surfaces, such as the
+      Oregon Civic Tracker, publish machine-built cards signed into a hash chain; they are
+      labelled as records and never appear in the stream. Nothing produced by rule-based
+      triage alone is published as reporting.
     </p>
 
     <h2>Checking a proof</h2>

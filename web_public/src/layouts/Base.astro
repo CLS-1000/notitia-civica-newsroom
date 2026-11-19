@@ -4,15 +4,21 @@ import "../styles/base.css";
 import "../styles/proof-stamp.css";
 import "../styles/epistemic-ui.css";
 import "../styles/print.css";
-import { IS_SAMPLE_BUILD, withBase } from "../lib/data";
+import BrandMark from "../components/BrandMark.astro";
+import { IS_SAMPLE_BUILD, SERIES, formatDate, liveArticles, withBase } from "../lib/data";
 
 interface Props {
   title: string;
   description: string;
+  section?: "latest" | "series" | "tracker" | "threads" | "methodology" | "corrections" | "ownership";
 }
 
-const { title, description } = Astro.props;
+const { title, description, section } = Astro.props;
+// Astro.url.pathname already carries the configured base, so the canonical is
+// site + base + path. `site` comes from NC_SITE (astro.config.mjs).
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const edition = liveArticles[0]?.published_at;
+const current = (key: Props["section"]) => (section === key ? "page" : undefined);
 ---
 
 <!doctype html>
@@ -23,8 +29,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href={withBase("/brand/mark.svg")} type="image/svg+xml" />
+    <link rel="alternate" type="application/feed+json" title="Notitia Civica" href={withBase("/feed.json")} />
     {IS_SAMPLE_BUILD && <meta name="robots" content="noindex" />}
+    <script is:inline>try{if(localStorage.getItem("nc-theme")==="executive")document.documentElement.dataset.theme="executive";}catch{}</script>
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -36,13 +44,49 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       )
     }
     <header class="site-header">
-      <nav class="site-nav page" aria-label="Main">
-        <ul>
-          <li class="brand"><a href={withBase("/")}>Notitia Civica</a></li>
-          <li><a href={withBase("/oregon-civic-tracker/")}>Oregon Civic Tracker</a></li>
-          <li><a href={withBase("/trust/methodology/")}>Methodology</a></li>
-          <li><a href={withBase("/trust/ownership/")}>Ownership</a></li>
-          <li><a href={withBase("/trust/corrections/")}>Corrections</a></li>
+      <div class="masthead-band">
+        <div class="page masthead-inner">
+          <a class="wordmark" href={withBase("/")}>
+            <BrandMark size={44} />
+            <span class="wordmark-text">
+              <span class="wordmark-name">Notitia Civica</span>
+              <span class="wordmark-tagline">Civic knowledge, posted in public.</span>
+            </span>
+          </a>
+          <p class="edition">
+            {edition ? (
+              <>Edition of <time datetime={edition}>{formatDate(edition)}</time></>
+            ) : (
+              "First edition in preparation"
+            )}
+          </p>
+        </div>
+      </div>
+      <nav class="site-nav" aria-label="Main">
+        <ul class="page">
+          <li><a href={withBase("/")} aria-current={current("latest")}>Latest</a></li>
+          <li class="nav-menu">
+            <details>
+              <summary aria-current={current("series")}>Series</summary>
+              <ul>
+                {SERIES.map((item) => (
+                  <li>
+                    <a href={withBase(`/series/${item.slug}/`)}>
+                      <span class:list={["series-dot", `series-fill-${item.code}`]} aria-hidden="true"></span>
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+                <li><a href={withBase("/series/")}>All series</a></li>
+              </ul>
+            </details>
+          </li>
+          <li><a href={withBase("/oregon-civic-tracker/")} aria-current={current("tracker")}>Oregon Tracker</a></li>
+          <li><a href={withBase("/stories/")} aria-current={current("threads")}>Threads</a></li>
+          <li><a href={withBase("/trust/methodology/")} aria-current={current("methodology")}>Methodology</a></li>
+          <li><a href={withBase("/trust/corrections/")} aria-current={current("corrections")}>Corrections</a></li>
+          <li><a href={withBase("/trust/ownership/")} aria-current={current("ownership")}>Ownership</a></li>
+          <li class="nav-theme"><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">[SPEC-1] Executive</button></li>
         </ul>
       </nav>
     </header>
@@ -51,9 +95,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     </main>
     <footer class="site-footer">
       <div class="page">
+        <p class="footer-mark"><BrandMark size={28} /> <strong>Notitia Civica</strong> — published by Matthew J. Lakamp.</p>
+        <p>This site uses no trackers, analytics or third-party scripts.</p>
         <p>
-          Notitia Civica is published by EVASTARARCANA LLC. This site uses no
-          trackers.
+          <a href={withBase("/feed.json")}>JSON feed</a>{" · "}
+          <a href={withBase("/rss.xml")}>RSS</a>{" · "}
+          <a href={withBase("/trust/ownership/")}>Ownership</a>{" · "}
+          <a href={withBase("/trust/corrections/")}>Corrections</a>
         </p>
       </div>
     </footer>
@@ -84,6 +132,48 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       sync();
       wide.addEventListener("change", sync);
       print.addEventListener("change", sync);
+    
+      const root = document.documentElement;
+      const toggle = document.getElementById("theme-toggle") as HTMLButtonElement | null;
+      const applyTheme = (mode: string): void => {
+        const isExec = mode === "executive";
+        root.dataset.theme = isExec ? "executive" : "public";
+        if (toggle) {
+          toggle.setAttribute("aria-pressed", String(isExec));
+          toggle.textContent = isExec ? "Public View" : "[SPEC-1] Executive";
+        }
+        for (const d of document.querySelectorAll<HTMLDetailsElement>(".provenance-drawer")) {
+          d.open = isExec;
+        }
+      };
+      let stored: string | null = null;
+      try {
+        stored = localStorage.getItem("nc-theme");
+      } catch {
+        stored = null;
+      }
+      applyTheme(stored ?? "public");
+      toggle?.addEventListener("click", () => {
+        const next = root.dataset.theme === "executive" ? "public" : "executive";
+        try {
+          localStorage.setItem("nc-theme", next);
+        } catch {
+          // Private windows may refuse storage; the toggle still works for this page.
+        }
+        applyTheme(next);
+      });
+
+      // The Series menu closes when focus or a click leaves it.
+      const menu = document.querySelector<HTMLDetailsElement>(".nav-menu details");
+      document.addEventListener("click", (event) => {
+        if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+      });
+      menu?.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          menu.open = false;
+          menu.querySelector("summary")?.focus();
+        }
+      });
     </script>
   </body>
 </html>
