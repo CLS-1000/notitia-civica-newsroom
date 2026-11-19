@@ -25,9 +25,9 @@
       <h2 class="section-title">Deploy to Public Site</h2>
       <ol class="muted steps-help">
         <li>Export verified articles to <code>web_public/src/data</code></li>
-        <li><code>npx astro build --base {{ config.base }}</code></li>
+        <li>Rebuild the Oregon tracker index from the signed cards, <code>npx astro build --base {{ config.base }}</code>, then the link check (fails if a link leaves the base or resolves to nothing)</li>
         <li>Copy <code>dist/</code> into <code>{{ config.target }}</code> (.git untouched, nothing deleted)</li>
-        <li>Commit only the copied files and push to GitHub Pages</li>
+        <li>Refuse any path the checkout's .gitignore excludes; commit only the copied files and push to GitHub Pages</li>
       </ol>
       {% if preflight_warnings %}
       <div class="preflight-warnings" role="status">
