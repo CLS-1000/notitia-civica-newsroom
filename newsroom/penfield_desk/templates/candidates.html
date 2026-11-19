@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Candidates · Penfield Desk{% endblock %}
+{% block main %}
+<main class="tabpage candidates">
+  <div class="tabhead">
+    <div>
+      <h1>Story Candidates</h1>
+      <p class="muted">Groups of records the story builder proposes as stories. Every candidate is <strong>{{ input_label | lower }}</strong>: its numbers are counted from the records it lists, and it says nothing true until it is drafted, checked and signed on the Editorial Desk. Single records stay in the Triage Queue.</p>
+    </div>
+    <form class="filters" hx-get="/candidates" hx-target="#candidate-rows" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true">
+      <label class="check"><input type="checkbox" name="killed"{% if show_killed %} checked{% endif %}> Show killed</label>
+    </form>
+  </div>
+  {% include "_candidate_rows.html" %}
+</main>
+{% endblock %}

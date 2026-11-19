@@ -1,0 +1,36 @@
+<section class="candidate-detail" aria-label="Story candidate">
+  <header>
+    <span class="badge input-badge">{{ input_label }}</span>
+    <span class="badge trig trig-{{ candidate.trigger_kind }}">{{ candidate.trigger_kind }}</span>
+    <span class="muted">{{ series_label(candidate.series) }} · {{ stage_label(candidate.stage) }} · {{ decision_label(candidate.decision) }}</span>
+  </header>
+  <h1>{{ candidate.title }}</h1>
+  <p class="why">{{ candidate.why_news }}</p>
+  {% if sources %}
+  <h2 class="section-title">Sealed sources</h2>
+  <ul class="cand-sources">
+    {% for s in sources %}
+    <li><code>{{ s.source_id }}</code> <span class="tier {{ s.tier }}">{{ tier_label(s.tier) }}</span> {{ s.domain }} <span class="muted">sealed {{ s.retrieved_at.strftime("%Y-%m-%d %H:%M") }}</span><div class="hash"><code>sha256 {{ s.raw_sha256 }}</code></div>{% if s.url %}<div class="muted origin">{{ s.url }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h2 class="section-title">Numbers and the records behind them ({{ "{:,}".format(candidate.record_count) }} records)</h2>
+  {% for g in groups %}
+  <details class="cand-number">
+    <summary><span class="label">{{ g.number.label }}</span> <strong class="value">{{ g.number.value if g.number.value is string else "{:,}".format(g.number.value) }}</strong> <span class="muted">{{ g.number.unit }} · {{ "{:,}".format(g.number.record_ids | length) }} records</span>{% if g.number.method %}<div class="muted method">{{ g.number.method }}</div>{% endif %}</summary>
+    <table class="dense records">
+      <thead><tr><th>Record ID</th><th>Tier</th><th>Source</th><th>Record</th><th>Provenance</th></tr></thead>
+      <tbody>
+      {% for r in g.records %}
+      <tr><td><code>{{ r.record_id }}</code></td><td><span class="tier {{ r.tier }}">{{ r.tier }}</span></td><td><code>{{ r.source_id }}</code></td><td>{{ r.label }}</td><td class="muted"><code>{{ r.provenance.get("row_key", "") }}</code></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if g.hidden %}<p class="muted">+ {{ "{:,}".format(g.hidden) }} more records cited by this number; all are stored with the candidate.</p>{% endif %}
+  </details>
+  {% endfor %}
+  {% if notes %}
+  <h2 class="section-title">Method and caveats</h2>
+  <ul class="cand-notes">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>

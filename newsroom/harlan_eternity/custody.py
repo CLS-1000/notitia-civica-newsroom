@@ -193,3 +193,71 @@ def fetch_and_seal_source(
         verbatim_text=decode_verbatim_text(archive_path.read_bytes(), content_type),
         retrieved_at=retrieved_at.isoformat(),
     )
+
+
+def seal_local_file(
+    path: Path,
+    source_id: str,
+    tier: str,
+    origin_url: str,
+    *,
+    content_type: str = "application/json",
+    archive_dir: Path = DEFAULT_ARCHIVE_DIR,
+    max_bytes: int = DEFAULT_MAX_BYTES,
+    expected_sha256: str | None = None,
+) -> CustodyRecord:
+    """Seal a dataset already on disk, such as a harvester's compiled cache.
+
+    The bytes are copied as they are, hashed as written, and made read-only
+    under archive_dir with the same naming as a fetched source. origin_url
+    names where the bytes came from (the public API the harvester read), and
+    its host becomes the source's domain. expected_sha256, when given, must
+    match, so a cache that changed since it was checked is refused.
+    """
+    validate_source_id(source_id)
+    validate_tier(tier)
+    domain = extract_domain(origin_url)
+    size = path.stat().st_size
+    if size > max_bytes:
+        raise CustodyError(f"{path} exceeds the {max_bytes} byte limit")
+
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    descriptor, temp_name = tempfile.mkstemp(dir=archive_dir, suffix=".partial")
+    os.close(descriptor)
+    temp_path = Path(temp_name)
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as source, temp_path.open("wb") as handle:
+            while chunk := source.read(1 << 20):
+                digest.update(chunk)
+                handle.write(chunk)
+            handle.flush()
+            os.fsync(handle.fileno())
+        raw_sha256 = digest.hexdigest()
+        if expected_sha256 is not None and raw_sha256 != expected_sha256:
+            raise CustodyError(
+                f"{path} hashes to {raw_sha256}, expected {expected_sha256}"
+            )
+        retrieved_at = datetime.now(UTC)
+        stamp = retrieved_at.strftime("%Y%m%dT%H%M%S%fZ")
+        archive_path = archive_dir / f"{source_id}_{stamp}_{raw_sha256[:12]}.blob"
+        temp_path.chmod(0o444)
+        temp_path.replace(archive_path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    return CustodyRecord(
+        source_id=source_id,
+        url=origin_url,
+        final_url=origin_url,
+        domain=domain,
+        tier=tier,
+        raw_sha256=raw_sha256,
+        archive_path=str(archive_path),
+        byte_length=size,
+        http_status=0,
+        content_type=content_type,
+        verbatim_text=decode_verbatim_text(archive_path.read_bytes(), content_type),
+        retrieved_at=retrieved_at.isoformat(),
+    )
