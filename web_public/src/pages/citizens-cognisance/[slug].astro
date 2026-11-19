@@ -73,12 +73,12 @@ const proof = {
         <p class="card-kicker">
           {seriesInfo && (
             <>
-              <span
+              <a
                 class:list={["series-code", `series-${seriesInfo.code}`]}
+                href={withBase(`/series/${seriesInfo.slug}/`)}
               >
-                {seriesInfo.code.toUpperCase()}
-              </span>{" "}
-              <span class="series-name">{seriesInfo.label}</span>
+                {seriesInfo.label}
+              </a>
             </>
           )}
           {seriesInfo && stageLabel && " · "}

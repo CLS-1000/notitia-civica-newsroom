@@ -29,6 +29,7 @@ const { item } = Astro.props;
 <Base
   title={`${item.title} — Standing Thread | Notitia Civica`}
   description={`Verified dispatches filed under the ${item.title} standing thread.`}
+  section="threads"
 >
   <article>
     <header>
@@ -53,10 +54,9 @@ const { item } = Astro.props;
             <p class="card-kicker">
               {series && (
                 <>
-                  <span class:list={["series-code", `series-${series.code}`]}>
-                    {series.code.toUpperCase()}
-                  </span>{" "}
-                  <span class="series-name">{series.label}</span>
+                  <a class:list={["series-code", `series-${series.code}`]} href={withBase(`/series/${series.slug}/`)}>
+                    {series.label}
+                  </a>
                 </>
               )}
               {series && stage && " · "}

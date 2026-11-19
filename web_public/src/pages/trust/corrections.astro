@@ -1,18 +1,34 @@
 ---
 import Base from "../../layouts/Base.astro";
 import CorrectionsDiff from "../../components/CorrectionsDiff.astro";
-import { articleUrl, corrections, formatDate, retractedArticles } from "../../lib/data";
+import { articleUrl, corrections, formatDate, retractedArticles, withBase } from "../../lib/data";
 ---
 
 <Base
   title="Corrections | Notitia Civica"
   description="Every correction and retraction of Notitia Civica reporting."
+  section="corrections"
 >
   <h1>Corrections and retractions</h1>
   <p class="prose">
     When we get something wrong, we show exactly what changed and when.
     Retracted articles stay online, marked as retracted.
   </p>
+
+  <section class="panel" aria-labelledby="source-corrections-h">
+    <h2 id="source-corrections-h">Corrections we prompted in official data</h2>
+    <p>
+      <strong>Oregon Legislature, <code>Vetoed</code> field.</strong> On 27 September 2026 the
+      field disagreed with the bills' own action histories on 26 of the 27 measures recorded as
+      vetoed since 2007. We sent the finding to the Legislature's help desk on 28 September. By
+      29 September the field read true on all 27. On 30 September the Legislative Help Desk
+      confirmed in writing that the data had been updated; it did not say what prompted the update.
+    </p>
+    <ul>
+      <li><a href={withBase("/published/civic-intelligence-brief_OR-001_2026-10-06.html")}>Civic Intelligence Brief OR-001</a> (6 October 2026)</li>
+      <li><a href={withBase("/evidence/or_veto_pack_2026-10-01/README.txt")}>Evidence pack or_veto_pack_2026-10-01</a>, signed with key <span class="mono">f7b1282a4a9ccf50</span> (<a href={withBase("/evidence/OPERATOR_KEY.md")}>key and anchors</a>)</li>
+    </ul>
+  </section>
 
   <h2>Retractions</h2>
   {

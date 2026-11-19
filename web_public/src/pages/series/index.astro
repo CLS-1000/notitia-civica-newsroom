@@ -1,0 +1,33 @@
+---
+import Base from "../../layouts/Base.astro";
+import { withBase } from "../../lib/data";
+import { articlesFor } from "../../lib/feeds";
+import { SERIES, listedArchive } from "../../lib/series";
+---
+
+<Base
+  title="Series | Notitia Civica"
+  description="The editorial series of Notitia Civica."
+  section="series"
+>
+  <div class="section-head">
+    <h1>Series</h1>
+    <p>Six columns, one standard: nonpartisan, evidence-first, every claim sourced.</p>
+  </div>
+  <div class="series-index">
+    {SERIES.map((series) => {
+      const count = articlesFor(series).length;
+      const earlier = listedArchive.filter((item) => item.series === series.code).length;
+      return (
+        <article class:list={["series-tile", `series-fill-${series.code}`]}>
+          <h2><a href={withBase(`/series/${series.slug}/`)}>{series.label}</a></h2>
+          <p>{series.remit}</p>
+          <p class="meta">
+            {count === 0 ? "First issue in preparation" : `${count} signed ${count === 1 ? "item" : "items"}`}
+            {earlier > 0 && ` · ${earlier} earlier ${earlier === 1 ? "issue" : "issues"}`}
+          </p>
+        </article>
+      );
+    })}
+  </div>
+</Base>

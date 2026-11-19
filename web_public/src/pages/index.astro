@@ -1,20 +1,15 @@
 ---
 import Base from "../layouts/Base.astro";
-import { firstParagraph } from "../lib/article";
+import StreamCard from "../components/StreamCard.astro";
 import {
   SERIES_MAP,
   STAGE_LABELS,
-  articleUrl,
-  formatDate,
-  formatDateTime,
   liveArticles,
   presentationFor,
-  primaryCount,
-  tierClass,
-  tierLabel,
   withBase,
 } from "../lib/data";
 import type { SeriesCode, StageCode } from "../lib/data";
+import oregon from "../data/oregon/2025R1/summary.json";
 
 const threadCounts = new Map<string, number>();
 for (const article of liveArticles) {
@@ -33,22 +28,18 @@ for (const article of liveArticles) {
   for (const topic of meta.topics ?? []) activeTopics.add(topic);
 }
 
-const latest = liveArticles[0];
 const homeHref = withBase("/");
 ---
 
 <Base
   title="Notitia Civica"
   description="Public-interest reporting in which every claim links to a sealed primary source."
+  section="latest"
 >
-  <div class="masthead">
-    <p class="masthead-title">Notitia Civica</p>
-    <p class="masthead-line">
-      {latest ? `Latest edition: ${formatDate(latest.published_at)}` : "No edition published yet"}
-    </p>
+  <div class="section-head">
+    <h1>Latest</h1>
+    <p>Signed reporting only, newest first. Every item was checked against sealed primary sources and signed off by a named editor.</p>
   </div>
-
-  <h1>Verified Stream</h1>
 
   <nav class="stream-filters" aria-label="Filter stream">
     <p class="filter-row">
@@ -128,107 +119,25 @@ const homeHref = withBase("/");
       <div class="stream-list">
         {liveArticles.map((article) => {
           const meta = presentationFor(article.slug);
-          const seriesInfo = meta.series ? SERIES_MAP[meta.series] : undefined;
-          const stageLabel = meta.stage ? STAGE_LABELS[meta.stage] : undefined;
           const threadCount = meta.thread ? (threadCounts.get(meta.thread) ?? 0) : 0;
-          const tier1 = primaryCount(article);
-
-          return (
-            <article
-              class="brief-card"
-              data-series={meta.series ?? ""}
-              data-stage={meta.stage ?? ""}
-              data-jurisdiction={meta.jurisdiction ?? ""}
-              data-topics={(meta.topics ?? []).join(",")}
-            >
-              {(seriesInfo || stageLabel) && (
-                <p class="card-kicker">
-                  {seriesInfo && (
-                    <>
-                      <span
-                        class:list={["series-code", `series-${seriesInfo.code}`]}
-                      >
-                        {seriesInfo.code.toUpperCase()}
-                      </span>
-                      <span class="series-name">{seriesInfo.label}</span>
-                    </>
-                  )}
-                  {seriesInfo && stageLabel && <span aria-hidden="true">·</span>}
-                  {stageLabel && <span class="stage-name">{stageLabel}</span>}
-                </p>
-              )}
-
-              <h2>
-                <a href={articleUrl(article.slug)}>{article.headline}</a>
-              </h2>
-
-              <p>{firstParagraph(article)}</p>
-
-              <p class="card-meta">
-                {meta.jurisdiction && (
-                  <>
-                    <span>{meta.jurisdiction.toUpperCase()}</span>
-                    {" · "}
-                  </>
-                )}
-                <time datetime={article.published_at}>
-                  {formatDate(article.published_at)}
-                </time>
-              </p>
-
-              <p class="card-evidence">
-                {article.sources.length} {article.sources.length === 1 ? "source" : "sources"} ({tier1} Tier 1) · {article.evidence_bar}% evidence bar
-              </p>
-
-              {meta.thread && threadCount > 1 && (
-                <p class="card-thread">
-                  Part of{" "}
-                  <a href={withBase(`/stories/${meta.thread}/`)}>{meta.thread}</a>
-                </p>
-              )}
-
-              <details class="provenance-drawer">
-                <summary>
-                  <span>Provenance &amp; Cryptographic Proof</span>
-                  <span class="mono">sha256:{article.editorial_proof_hash.slice(0, 12)}…</span>
-                </summary>
-                <div class="provenance-body">
-                  <p>
-                    <strong>Signed by:</strong> {article.editor_name} ·{" "}
-                    <time datetime={article.signed_at}>{formatDateTime(article.signed_at)}</time>
-                  </p>
-                  <p>
-                    <strong>Editorial Proof SHA-256:</strong>{" "}
-                    <code class="mono">{article.editorial_proof_hash}</code>
-                  </p>
-                  {article.sources.length > 0 && (
-                    <>
-                      <p><strong>Sealed Sources ({article.sources.length}):</strong></p>
-                      <ul class="provenance-sources">
-                        {article.sources.map((src) => (
-                          <li>
-                            <span class:list={["tier-tag", tierClass(src.tier)]}>
-                              {tierLabel(src.tier)}
-                            </span>{" "}
-                            {src.url ? (
-                              <a href={src.url} rel="noopener noreferrer">{src.domain}</a>
-                            ) : (
-                              <span>{src.domain}</span>
-                            )}{" "}
-                            <span class="mono">({src.raw_sha256.slice(0, 12)}…)</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              </details>
-            </article>
-          );
+          return <StreamCard article={article} threadCount={threadCount} />;
         })}
       </div>
     )
   }
+
+  <section class="record-feed" aria-labelledby="record-feed-h">
+    <span class="record-label">Public record · machine-signed data, not editor-signed reporting</span>
+    <h2 id="record-feed-h">Oregon Legislature, 2025 regular session</h2>
+    <p>
+      {`${oregon.measures_published.toLocaleString("en-US")} measures, one signed card each: ${oregon.outcomes.law} became law, ${oregon.outcomes.vetoed} were vetoed, ${oregon.outcomes.adopted} were adopted, ${oregon.outcomes.failed} was voted down and ${oregon.outcomes.stopped.toLocaleString("en-US")} did not pass.`}
+    </p>
+    <p>
+      <a href={withBase("/oregon-civic-tracker/")}>Open the Oregon Civic Tracker</a>{" · "}
+      <a href={withBase("/oregon/2025R1/")}>Browse every card</a>{" · "}
+      <a href={withBase("/oregon-civic-tracker/#verify")}>Verify the chain</a>
+    </p>
+  </section>
 
   <script>
     const params = new URLSearchParams(window.location.search);

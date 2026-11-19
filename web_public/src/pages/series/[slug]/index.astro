@@ -1,0 +1,95 @@
+---
+import Base from "../../../layouts/Base.astro";
+import StreamCard from "../../../components/StreamCard.astro";
+import { formatDate, withBase } from "../../../lib/data";
+import { articlesFor } from "../../../lib/feeds";
+import { SERIES, STAGE_LABELS, STAGE_NOTES, listedArchive } from "../../../lib/series";
+import type { SeriesInfo, StageCode } from "../../../lib/series";
+
+export function getStaticPaths() {
+  return SERIES.map((series) => ({ params: { slug: series.slug }, props: { series } }));
+}
+
+interface Props {
+  series: SeriesInfo;
+}
+
+const { series } = Astro.props;
+const items = articlesFor(series);
+const earlier = listedArchive.filter((item) => item.series === series.code);
+const stages = Object.keys(STAGE_LABELS) as StageCode[];
+---
+
+<Base
+  title={`${series.label} | Notitia Civica`}
+  description={series.remit}
+  section="series"
+>
+  <header class:list={["series-masthead", `series-fill-${series.code}`]}>
+    <p class="eyebrow">Notitia Civica · Series</p>
+    <h1>{series.label}</h1>
+    <p class="remit">{series.remit}</p>
+  </header>
+
+  <section aria-labelledby="stages-h" class:list={[`series-${series.code}`]}>
+    <h2 id="stages-h">How a story moves through {series.label}</h2>
+    <ol class="stage-ladder">
+      {stages.map((stage) => (
+        <li>
+          <strong>{STAGE_LABELS[stage]}</strong>
+          <span>{STAGE_NOTES[stage]}</span>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section aria-labelledby="archive-h">
+    <h2 id="archive-h">Archive</h2>
+    <p class="meta">
+      Signed reporting, newest first{" · "}
+      <a href={withBase(`/series/${series.slug}/rss.xml`)}>RSS</a>{" · "}
+      <a href={withBase(`/series/${series.slug}/feed.json`)}>JSON feed</a>
+    </p>
+    {
+      items.length === 0 ? (
+        <p class="empty-state">
+          <strong>First issue in preparation</strong>
+          Nothing has been signed off for {series.label} yet. Items appear here only
+          after a named editor signs them against their sealed sources.
+        </p>
+      ) : (
+        <div class="stream-list">
+          {items.map((article) => <StreamCard article={article} />)}
+        </div>
+      )
+    }
+  </section>
+
+  {
+    earlier.length > 0 && (
+      <section aria-labelledby="earlier-h">
+        <h2 id="earlier-h">Earlier issues</h2>
+        <p class="meta">
+          Published before the verification desk existed. These are not desk-signed
+          and do not appear in the stream or the feeds.
+        </p>
+        <ul class="archive-list">
+          {earlier.map((item) => (
+            <li>
+              <a class="title" href={withBase(item.path)}>{item.title}</a>
+              <div class="meta">
+                {item.issue} · {item.place.toUpperCase()} ·{" "}
+                <time datetime={item.date}>{formatDate(item.date)}</time>
+                {item.pdf && <> · <a href={withBase(item.pdf)}>PDF</a></>}
+                {item.evidence && <> · <a href={withBase(item.evidence)}>Evidence pack</a></>}
+              </div>
+              <div class="meta">
+                File SHA-256 <span class="mono">{item.sha256}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</Base>
