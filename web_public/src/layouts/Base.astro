@@ -24,7 +24,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
     {IS_SAMPLE_BUILD && <meta name="robots" content="noindex" />}
+    <script is:inline>try{if(localStorage.getItem("nc-theme")==="executive")document.documentElement.dataset.theme="executive";}catch{}</script>
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -38,11 +42,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <header class="site-header">
       <nav class="site-nav page" aria-label="Main">
         <ul>
-          <li class="brand"><a href={withBase("/")}>Notitia Civica</a></li>
+          <li class="brand"><a href={withBase("/")}><span class="brand-badge">S1</span><span>NOTITIA CIVICA</span></a></li>
+          <li><a href={withBase("/stories/")}>Threads</a></li>
           <li><a href={withBase("/oregon-civic-tracker/")}>Oregon Civic Tracker</a></li>
           <li><a href={withBase("/trust/methodology/")}>Methodology</a></li>
           <li><a href={withBase("/trust/ownership/")}>Ownership</a></li>
           <li><a href={withBase("/trust/corrections/")}>Corrections</a></li>
+          <li><button type="button" id="theme-toggle" class="filter-pill" aria-pressed="false">[SPEC-1] Executive</button></li>
         </ul>
       </nav>
     </header>
@@ -84,6 +90,26 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       sync();
       wide.addEventListener("change", sync);
       print.addEventListener("change", sync);
+    
+      const root = document.documentElement;
+      const toggle = document.getElementById("theme-toggle") as HTMLButtonElement | null;
+      const applyTheme = (mode: string): void => {
+        const isExec = mode === "executive";
+        root.dataset.theme = isExec ? "executive" : "public";
+        if (toggle) {
+          toggle.setAttribute("aria-pressed", String(isExec));
+          toggle.textContent = isExec ? "Public View" : "[SPEC-1] Executive";
+        }
+        for (const d of document.querySelectorAll<HTMLDetailsElement>(".provenance-drawer")) {
+          d.open = isExec;
+        }
+      };
+      applyTheme(localStorage.getItem("nc-theme") ?? "public");
+      toggle?.addEventListener("click", () => {
+        const next = root.dataset.theme === "executive" ? "public" : "executive";
+        localStorage.setItem("nc-theme", next);
+        applyTheme(next);
+      });
     </script>
   </body>
 </html>

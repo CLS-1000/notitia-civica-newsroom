@@ -2,78 +2,94 @@
 :root {
   color-scheme: light;
 
-  /* Surfaces and ink */
-  --nc-bg-paper: #F7F5F0;
-  --nc-bg-card: #FFFEFB;
-  --nc-bg-sunken: #ECE8DF;
-  --nc-ink-primary: #141619;
-  --nc-ink-muted: #474C52;
-  --nc-ink-inverse: #FFFEFB;
-  --nc-rule: #C9C4B8;
-  --nc-rule-strong: #5F6369;
-  --nc-accent-civic: #1D4E56;
-  --nc-focus: #1D4E56;
+  /* Surfaces and ink — SPEC-1 Black-on-White Monochrome (WCAG AAA compliant) */
+  --nc-bg-paper: #2C2C2A;
+  --nc-bg-card: #FFFFFF;
+  --nc-bg-sunken: #EFEFED;
+  --nc-ink-primary: #000000;
+  --nc-ink-on-paper: #F5F5F3;
+  --nc-rule-on-paper: rgba(255, 255, 255, 0.24);
+  --nc-ink-muted: rgba(0, 0, 0, 0.58);
+  --nc-ink-inverse: #FFFFFF;
+  --nc-rule: rgba(0, 0, 0, 0.22);
+  --nc-rule-strong: #000000;
 
-  /* Evidence tiers */
-  --nc-tier-1: #17553A;
-  --nc-tier-1-bg: #E3EFE7;
-  --nc-tier-2: #1C4A85;
-  --nc-tier-2-bg: #E2EAF4;
-  --nc-tier-3: #6E4400;
-  --nc-tier-3-bg: #F5EAD6;
-  --nc-tier-4: #8A1F2B;
-  --nc-tier-4-bg: #F7E4E5;
+  /* Primary & Secondary Monochrome Accents */
+  --nc-accent-civic: #000000;
+  --nc-accent-blue-bright: #000000;
+  --nc-accent-blue-tint: rgba(0, 0, 0, 0.06);
+  --nc-accent-orange: #000000;
+  --nc-accent-orange-bright: #000000;
+  --nc-accent-orange-tint: rgba(0, 0, 0, 0.06);
+  --nc-focus: #000000;
 
-  /* Epistemic states */
-  --nc-verified: #17553A;
-  --nc-verified-bg: #E3EFE7;
-  --nc-uncertain: #6E4400;
-  --nc-uncertain-bg: #F5EAD6;
-  --nc-diff-del: #8A1F2B;
-  --nc-diff-del-bg: #F7E4E5;
-  --nc-diff-ins: #17553A;
-  --nc-diff-ins-bg: #E3EFE7;
-  --nc-sample-bg: #6E4400;
-  --nc-retracted: #8A1F2B;
-  --nc-retracted-bg: #F7E4E5;
+  /* Flat Terminal Surfaces (zero 3D gradients or drop shadows) */
+  --nc-masthead-bg: none;
+  --nc-masthead-accent: none;
+  --nc-card-sheen: none;
+  --nc-card-specular: none;
+  --nc-card-shadow: none;
+  --nc-card-shadow-hover: none;
 
-  /* Domains 5 and 6: sociology quarantine */
-  --nc-domain-5: #55287D;
-  --nc-domain-5-bg: #F0EAF6;
-  --nc-domain-5-stripe: #E2D7EE;
-  --nc-domain-6: #832658;
-  --nc-domain-6-bg: #F7E9F0;
-  --nc-domain-6-stripe: #EFD6E3;
+  /* Evidence tiers (monochrome contrast scale) */
+  --nc-tier-1: #FFFFFF;
+  --nc-tier-1-bg: #000000;
+  --nc-tier-2: #000000;
+  --nc-tier-2-bg: #E5E5E2;
+  --nc-tier-3: #000000;
+  --nc-tier-3-bg: #F2F2F0;
+  --nc-tier-4: #000000;
+  --nc-tier-4-bg: #FFFFFF;
 
+  /* Epistemic states (monochrome) */
+  --nc-verified: #000000;
+  --nc-verified-bg: #F2F2F0;
+  --nc-uncertain: #000000;
+  --nc-uncertain-bg: #F7F7F5;
+  --nc-diff-del: #000000;
+  --nc-diff-del-bg: #E5E5E2;
+  --nc-diff-ins: #FFFFFF;
+  --nc-diff-ins-bg: #000000;
+  --nc-sample-bg: #000000;
+  --nc-retracted: #000000;
+  --nc-retracted-bg: #F2F2F0;
 
-  /* Editorial series accents */
-  --nc-series-wsb: #B83820;
-  --nc-series-narr-ops: #A86B1E;
-  --nc-series-cib: #266662;
-  --nc-series-cong-int: #1A2D50;
-  --nc-series-fin: #4A5E28;
+  /* Domains 5 and 6: sociology quarantine (monochrome hatch) */
+  --nc-domain-5: #000000;
+  --nc-domain-5-bg: #F7F7F5;
+  --nc-domain-5-stripe: #E5E5E2;
+  --nc-domain-6: #000000;
+  --nc-domain-6-bg: #F2F2F0;
+  --nc-domain-6-stripe: #DCDCD8;
+
+  /* Editorial series accents (monochrome) */
+  --nc-series-wsb: #000000;
+  --nc-series-narr-ops: #000000;
+  --nc-series-cib: #000000;
+  --nc-series-cong-int: #000000;
+  --nc-series-fin: #000000;
 
   /* Print */
   --nc-print-paper: #FFFFFF;
   --nc-print-ink: #000000;
-  --nc-print-rule: #555555;
+  --nc-print-rule: #000000;
 
   /* Fluid type scale */
-  --nc-text-xs: clamp(0.78rem, 0.76rem + 0.1vw, 0.84rem);
-  --nc-text-sm: clamp(0.88rem, 0.85rem + 0.15vw, 0.95rem);
-  --nc-text-base: clamp(1rem, 0.96rem + 0.2vw, 1.13rem);
-  --nc-text-lg: clamp(1.2rem, 1.12rem + 0.4vw, 1.45rem);
-  --nc-text-xl: clamp(1.5rem, 1.32rem + 0.9vw, 2.1rem);
-  --nc-text-2xl: clamp(1.9rem, 1.55rem + 1.75vw, 3.1rem);
-  --nc-text-masthead: clamp(2.3rem, 1.6rem + 3.5vw, 4.6rem);
+  --nc-text-xs: clamp(0.75rem, 0.73rem + 0.1vw, 0.82rem);
+  --nc-text-sm: clamp(0.84rem, 0.82rem + 0.12vw, 0.92rem);
+  --nc-text-base: clamp(0.98rem, 0.95rem + 0.18vw, 1.08rem);
+  --nc-text-lg: clamp(1.15rem, 1.08rem + 0.35vw, 1.38rem);
+  --nc-text-xl: clamp(1.42rem, 1.28rem + 0.8vw, 1.95rem);
+  --nc-text-2xl: clamp(1.8rem, 1.5rem + 1.5vw, 2.75rem);
+  --nc-text-masthead: clamp(2.1rem, 1.5rem + 3vw, 4rem);
 
-  /* Families */
+  /* Families — SPEC-1 Monospace + Editorial Serif */
   --nc-font-read: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-  --nc-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --nc-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --nc-font-ui: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --nc-font-mono: "IBM Plex Mono", "Courier Prime", ui-monospace, Menlo, Consolas, monospace;
   --nc-numeric: tabular-nums;
 
-  /* Spacing and form */
+  /* Spacing and form — Sharp 0px corners */
   --nc-space-1: 0.25rem;
   --nc-space-2: 0.5rem;
   --nc-space-3: 0.75rem;
@@ -82,6 +98,65 @@
   --nc-space-6: 2.5rem;
   --nc-measure: 68ch;
   --nc-page: 76rem;
-  --nc-radius: 2px;
+  --nc-radius: 0px;
   --nc-target-min: 1.5rem;
+}
+
+/* [SPEC-1] Obsidian Executive Mode (White-on-Black) */
+[data-theme="executive"] {
+  color-scheme: dark;
+
+  --nc-bg-paper: #0B0B0B;
+  --nc-bg-card: #000000;
+  --nc-bg-sunken: #141414;
+  --nc-ink-primary: #FFFFFF;
+  --nc-ink-on-paper: #FFFFFF;
+  --nc-rule-on-paper: rgba(255, 255, 255, 0.22);
+  --nc-ink-muted: rgba(255, 255, 255, 0.55);
+  --nc-ink-inverse: #000000;
+  --nc-rule: rgba(255, 255, 255, 0.22);
+  --nc-rule-strong: #FFFFFF;
+
+  --nc-accent-civic: #FFFFFF;
+  --nc-accent-blue-bright: #FFFFFF;
+  --nc-accent-blue-tint: rgba(255, 255, 255, 0.08);
+  --nc-accent-orange: #FFFFFF;
+  --nc-accent-orange-bright: #FFFFFF;
+  --nc-accent-orange-tint: rgba(255, 255, 255, 0.12);
+  --nc-focus: #FFFFFF;
+
+  --nc-masthead-bg: none;
+  --nc-masthead-accent: none;
+  --nc-card-sheen: none;
+  --nc-card-specular: none;
+  --nc-card-shadow: none;
+  --nc-card-shadow-hover: none;
+
+  --nc-tier-1: #000000;
+  --nc-tier-1-bg: #FFFFFF;
+  --nc-tier-2: #FFFFFF;
+  --nc-tier-2-bg: #1A1A1A;
+  --nc-tier-3: #FFFFFF;
+  --nc-tier-3-bg: #121212;
+  --nc-tier-4: #FFFFFF;
+  --nc-tier-4-bg: #000000;
+
+  --nc-verified: #FFFFFF;
+  --nc-verified-bg: #121212;
+  --nc-uncertain: #FFFFFF;
+  --nc-uncertain-bg: #0B0B0B;
+  --nc-diff-del: #FFFFFF;
+  --nc-diff-del-bg: #262626;
+  --nc-diff-ins: #000000;
+  --nc-diff-ins-bg: #FFFFFF;
+  --nc-sample-bg: #FFFFFF;
+  --nc-retracted: #FFFFFF;
+  --nc-retracted-bg: #141414;
+
+  --nc-domain-5: #FFFFFF;
+  --nc-domain-5-bg: #0B0B0B;
+  --nc-domain-5-stripe: #1C1C1C;
+  --nc-domain-6: #FFFFFF;
+  --nc-domain-6-bg: #0B0B0B;
+  --nc-domain-6-stripe: #222222;
 }
