@@ -113,6 +113,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
           {OUTCOMES.map(({ key, label }) => <option value={key}>{label}</option>)}
         </select>
       </label>
+      <button type="submit">Filter</button>
     </form>
     <p class="meta" id="tracker-status" aria-live="polite">
       Showing measures 1–{firstPage.length} of {fmt(rows.length)}.
@@ -166,7 +167,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
       <li><a href={withBase("/oregon/2025R1/summary.json")}>summary.json</a>: <span class="mono">{summary.summary_sha256}</span></li>
     </ul>
     <p>Put the five files in one folder, then run:</p>
-    <pre class="mono verify-cmd"><code>{`unzip chain.zip
+    <pre class="mono verify-cmd" tabindex="0" role="region" aria-label="Verification commands"><code>{`unzip chain.zip
 python3 verify.py chain --pubkey ${summary.public_key_hex} \
   --anchor anchor.json \
   --policy civica.publish_card=civica_publish_card_policy.py`}</code></pre>
@@ -290,7 +291,10 @@ python3 verify.py chain --pubkey ${summary.public_key_hex} \
       });
 
     form.addEventListener("input", apply);
-    form.addEventListener("submit", (event) => event.preventDefault());
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      apply();
+    });
     pager.addEventListener("click", (event) => {
       const dir = event.target.closest("button")?.dataset.page;
       if (!dir) return;
