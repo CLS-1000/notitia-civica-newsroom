@@ -63,7 +63,10 @@ from spec1_bridge.sociology_telemetry import DOMAIN_FAKE_NEWS, StreamPost
 FACTCHECK_API: Final = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
 FACTCHECK_HOST: Final = "factchecktools.googleapis.com"
 API_KEY_ENV: Final = "GOOGLE_FACTCHECK_API_KEY"
-DEFAULT_CACHE_PATH: Final = Path("data/claimreview_cache.db")
+# Anchored to the repo root so a run from another working folder uses the same file.
+DEFAULT_CACHE_PATH: Final = (
+    Path(__file__).resolve().parents[2] / "data" / "claimreview_cache.db"
+)
 PAGE_SIZE: Final = "50"
 QUERY_MAX_CHARS: Final = 200
 

@@ -40,7 +40,10 @@ from spec1_bridge.contracts import SourceArtifact, Spec1LeadPacket, public_inter
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SPOOL_PATH: Final = Path("data/spool_fallback.db")
+# Anchored to the repo root so a run from another working folder uses the same file.
+DEFAULT_SPOOL_PATH: Final = (
+    Path(__file__).resolve().parents[2] / "data" / "spool_fallback.db"
+)
 MAX_SIGNAL_SCORE: Final = 100.0
 
 _LEAD_NAMESPACE: Final = uuid.UUID("6f0d4c1e-8a57-5b1e-9c3a-2f1b7d5e4a10")
