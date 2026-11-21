@@ -46,6 +46,11 @@ REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 DEFAULT_TARGET: Final = Path.home() / "notitia-civica"
 DEFAULT_BASE: Final = "/notitia-civica-ux"
 PUBLIC_URL: Final = "https://cls-1000.github.io/notitia-civica-ux/"
+#: The one repository and branch GitHub Pages serves the live site from. A deploy
+#: into any other checkout -- the newsroom's own gh-pages, a feature branch of the
+#: site repo -- is refused before anything is copied or pushed.
+LIVE_REPO: Final = "cls-1000/notitia-civica-ux"
+LIVE_BRANCH: Final = "main"
 STEP_NAMES: Final = ("Export", "Build", "Copy", "Publish")
 _GIT_ADD_BATCH: Final = 200
 
@@ -291,7 +296,7 @@ class Deployer:
         run.commit = self._check(
             step, ["git", "rev-parse", "--short", "HEAD"], target
         ).strip()
-        self._check(step, ["git", "push", "origin", "HEAD"], target)
+        self._check(step, ["git", "push", "origin", f"HEAD:{LIVE_BRANCH}"], target)
 
     def _refuse_ignored(self, step: Step, paths: Sequence[str]) -> None:
         """Stop if any path about to be published matches the checkout's .gitignore."""
@@ -340,12 +345,31 @@ class Deployer:
             )
         step.lines.append("Sign-off preflight: every public article is signed.")
 
+    def _require_live_site(self, target: Path) -> None:
+        """Refuse unless `target` is the live site repo checked out on its Pages branch."""
+        remote = self._command(["git", "remote", "get-url", "origin"], target)
+        repo = _github_repo(remote.stdout) if remote.returncode == 0 else None
+        if repo != LIVE_REPO:
+            shown = remote.stdout.strip() or "no origin remote"
+            raise DeployError(
+                f"{target} is not the live site: origin is {shown}, "
+                f"expected github.com/{LIVE_REPO}"
+            )
+        branch = self._command(["git", "branch", "--show-current"], target)
+        current = branch.stdout.strip() if branch.returncode == 0 else ""
+        if current != LIVE_BRANCH:
+            raise DeployError(
+                f"{target} is on branch {current or '(detached)'}; the live site "
+                f"publishes from {LIVE_BRANCH}. Check out {LIVE_BRANCH} first."
+            )
+
     def _preflight(self) -> None:
         target = self.config.target
         if not (target / ".git").exists():
             raise DeployError(f"{target} is not a git checkout")
         if not (self.config.web_public / "package.json").is_file():
             raise DeployError(f"{self.config.web_public} is not the Astro project")
+        self._require_live_site(target)
         if self.config.push:
             staged = self._command(["git", "diff", "--cached", "--quiet"], target)
             if staged.returncode != 0:
@@ -353,6 +377,17 @@ class Deployer:
                     f"{target} already has staged changes; commit or unstage them "
                     "first so the deploy commit holds only the build"
                 )
+
+
+def _github_repo(remote_url: str) -> str | None:
+    """`owner/name` (lowercased) from a github.com https or ssh remote URL, else None."""
+    url = remote_url.strip()
+    for prefix in ("https://github.com/", "git@github.com:", "ssh://git@github.com/"):
+        if url.lower().startswith(prefix):
+            path = url[len(prefix) :].rstrip("/")
+            path = path.removesuffix(".git")
+            return path.lower() if path.count("/") == 1 else None
+    return None
 
 
 def _spawn_thread(work: Callable[[], None]) -> None:

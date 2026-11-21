@@ -58,9 +58,16 @@ class FakeCommands:
     """Stands in for subprocess.run and records each command."""
 
     def __init__(
-        self, fail: str | None = None, staged: bool = False, ignored: Sequence[str] = ()
+        self,
+        fail: str | None = None,
+        staged: bool = False,
+        ignored: Sequence[str] = (),
+        remote: str = "https://github.com/CLS-1000/notitia-civica-ux.git",
+        branch: str = "main",
     ) -> None:
         self.calls: list[tuple[list[str], Path]] = []
+        self.remote = remote
+        self.branch = branch
         self.fail = fail
         self.staged = staged
         self.ignored = set(ignored)
@@ -81,6 +88,10 @@ class FakeCommands:
             code = 1 if (added or self.staged) else 0
         elif args[:2] == ["git", "rev-parse"]:
             out = "abc1234\n"
+        elif args[:4] == ["git", "remote", "get-url", "origin"]:
+            code, out = (0, f"{self.remote}\n") if self.remote else (2, "")
+        elif args[:3] == ["git", "branch", "--show-current"]:
+            out = f"{self.branch}\n"
         elif args[:2] == ["git", "check-ignore"]:
             # check-ignore exits 1 when nothing given is ignored.
             ignored = [a for a in args[4:] if a in self.ignored]
@@ -717,7 +728,10 @@ def test_deploy_exports_builds_copies_and_pushes(
         assert "https://cls-1000.github.io/notitia-civica-ux/" in log
         assert client.get("/publish/deploy/log").text.count("OK</span>") == 4
 
-    export = commands.calls[1][0]
+    # The live-site guard runs before anything else touches the target.
+    assert commands.calls[0] == (["git", "remote", "get-url", "origin"], target)
+    assert commands.calls[1] == (["git", "branch", "--show-current"], target)
+    export = next(call[0] for call in commands.calls if call[0][:1] == ["py"])
     assert export[:2] == ["py", str(web / "scripts" / "export_verified.py")]
     assert export[export.index("--out") + 1] == str(web / "src" / "data")
     assert export[export.index("--dsn") + 1] == ledger_dsn
@@ -735,7 +749,7 @@ def test_deploy_exports_builds_copies_and_pushes(
     assert (target / ".git" / "HEAD").read_text() == "ref: refs/heads/main\n"
     add = next(call[0] for call in commands.calls if call[0][:2] == ["git", "add"])
     assert sorted(add[3:]) == ["_astro/a.css", "index.html"]
-    assert commands.ran("git", "push", "origin", "HEAD")
+    assert commands.ran("git", "push", "origin", "HEAD:main")
 
 
 def test_deploy_rebuilds_the_oregon_index_from_the_checkout(
@@ -976,3 +990,76 @@ def test_family_mapping_covers_every_adapter_domain() -> None:
     assert family_of("supply_chain") == "Economy"
     assert family_of("narrative_integrity") == "Disinfo"
     assert family_of("brand_new_domain") == "Brand New Domain"
+
+
+@pytest.mark.parametrize(
+    ("remote", "branch", "reason"),
+    [
+        # The newsroom's own gh-pages: the private repo's Pages site, now retired.
+        (
+            "https://github.com/CLS-1000/notitia-civica-newsroom.git",
+            "gh-pages",
+            "not the live site",
+        ),
+        (
+            "git@github.com:someone-else/notitia-civica-ux.git",
+            "main",
+            "not the live site",
+        ),
+        (
+            "https://github.com/CLS-1000/notitia-civica-ux-fork",
+            "main",
+            "not the live site",
+        ),
+        ("", "main", "no origin remote"),
+        (
+            "https://github.com/CLS-1000/notitia-civica-ux.git",
+            "claude/remove-owc",
+            "on branch claude/remove-owc",
+        ),
+        ("https://github.com/CLS-1000/notitia-civica-ux.git", "", "(detached)"),
+    ],
+)
+def test_deploy_refuses_anything_but_the_live_site_on_main(
+    ledger_dsn: str, site: tuple[Path, Path], remote: str, branch: str, reason: str
+) -> None:
+    web, target = site
+    before = sorted(p.relative_to(target) for p in target.rglob("*"))
+    commands = FakeCommands(remote=remote, branch=branch)
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    assert deployer.current is not None
+    assert reason in "\n".join(deployer.current.steps[0].lines)
+    # Refused before Export: nothing built, copied, committed or pushed.
+    assert not commands.ran("npm")
+    assert not commands.ran("git", "add")
+    assert not commands.ran("git", "push")
+    assert sorted(p.relative_to(target) for p in target.rglob("*")) == before
+
+
+@pytest.mark.parametrize(
+    "remote",
+    [
+        "https://github.com/CLS-1000/notitia-civica-ux.git",
+        "https://github.com/CLS-1000/notitia-civica-ux",
+        "git@github.com:CLS-1000/notitia-civica-ux.git",
+        "ssh://git@github.com/cls-1000/notitia-civica-ux.git",
+    ],
+)
+def test_deploy_accepts_every_spelling_of_the_live_remote(
+    ledger_dsn: str, site: tuple[Path, Path], remote: str
+) -> None:
+    web, target = site
+    commands = FakeCommands(remote=remote)
+    deployer = Deployer(
+        DeployConfig(dsn=ledger_dsn, web_public=web, target=target, python="py"),
+        command=commands,
+        spawn=run_now,
+    )
+    deployer.start()
+    assert deployer.current is not None
+    assert "not the live site" not in "\n".join(deployer.current.steps[0].lines)

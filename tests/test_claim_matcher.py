@@ -834,8 +834,12 @@ def test_a_key_alone_syncs_into_the_default_cache(
 ) -> None:
     monkeypatch.delenv("CLAIM_CACHE_PATH", raising=False)
     monkeypatch.setenv("GOOGLE_FACTCHECK_API_KEY", "env-key")
+    # The default is the repo's data/ file, anchored so the cwd does not matter.
+    default_cache = (
+        Path(__file__).resolve().parents[1] / "data" / "claimreview_cache.db"
+    )
     assert triage_main(monkeypatch, []) == [
-        ("claim_matcher", ("data/claimreview_cache.db", "env-key"))
+        ("claim_matcher", (str(default_cache), "env-key"))
     ]
 
 
