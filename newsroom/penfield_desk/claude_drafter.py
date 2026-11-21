@@ -11,8 +11,10 @@ faces the same gates and sign-off.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Final
 
 import anthropic
@@ -20,8 +22,12 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from newsroom.dors_venabili.gatekeeper import extract_citations
+from spec1_bridge import model_config
 
-MODEL: Final = "claude-sonnet-5-5"
+logger = logging.getLogger(__name__)
+
+REPO_ROOT: Final = Path(__file__).resolve().parents[2]
+MODEL: Final = model_config.DEFAULT_CLAUDE_WRITER_MODEL
 FALLBACK_BETA: Final = "server-side-fallback-2026-07-01"
 MAX_TOKENS: Final = 16000
 
@@ -148,23 +154,44 @@ class ClaudeDrafter:
         return len(key) >= 20 and not key.endswith("...")
 
     def _draft_via_ollama(self, lead_prompt: str, sources: list[DraftSource]) -> str:
-        url = os.environ.get("OLLAMA_CHAT_URL", "http://localhost:11434/api/chat")
-        model = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
+        cfg = model_config.load(REPO_ROOT)
+        url = f"{cfg.ollama_url}/api/chat"
+        model = cfg.ollama_chat_model
+        if not model_config.is_model_allowed(model):
+            raise DraftError(f"Model {model!r} is excluded by licensing policy.")
+        user_message = build_user_message(lead_prompt, sources)
+        try:
+            num_ctx = model_config.compute_num_ctx(
+                len(SYSTEM_PROMPT) + len(user_message),
+                response_reserve=2048,
+                max_ctx=cfg.max_ctx,
+            )
+        except model_config.PromptTooLong as error:
+            logger.error("Refusing oversized Ollama draft prompt: %s", error)
+            raise DraftError(f"Ollama draft prompt exceeds context limit: {error}") from error
         payload = {
             "model": model,
             "stream": False,
             "format": OUTPUT_SCHEMA,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_ctx": num_ctx},
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_user_message(lead_prompt, sources)},
+                {"role": "user", "content": user_message},
             ],
         }
         try:
-            with httpx.Client(timeout=120.0) as client:
+            with httpx.Client(timeout=cfg.chat_timeout) as client:
                 resp = client.post(url, json=payload)
             resp.raise_for_status()
             data = resp.json()
+            eval_count = data.get("prompt_eval_count")
+            if isinstance(eval_count, int) and eval_count >= num_ctx:
+                msg = (
+                    f"Ollama truncated draft prompt for model={model}: "
+                    f"prompt_eval_count={eval_count} >= num_ctx={num_ctx}"
+                )
+                logger.error(msg)
+                raise DraftError(msg)
             text = (data.get("message") or {}).get("content") or data.get("response")
             if not isinstance(text, str) or not text.strip():
                 raise DraftError("Ollama returned an empty draft response")
@@ -198,8 +225,9 @@ class ClaudeDrafter:
                 self._draft_via_ollama(lead_prompt, sources), sources
             )
         try:
+            writer_model = model_config.load(REPO_ROOT).claude_writer_model
             response = self._messages().create(
-                model=MODEL,
+                model=writer_model,
                 max_tokens=MAX_TOKENS,
                 betas=[FALLBACK_BETA],
                 fallbacks="default",

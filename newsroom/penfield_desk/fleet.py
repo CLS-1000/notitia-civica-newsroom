@@ -78,9 +78,9 @@ def _report(report: Any) -> RunOutcome:
 
 
 def _enricher() -> Any:
-    from spec1_bridge.mycroft_triage import DEFAULT_OLLAMA_MODEL, OllamaEnricher
+    from spec1_bridge.mycroft_triage import OllamaEnricher
 
-    return OllamaEnricher(model=os.environ.get("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL))
+    return OllamaEnricher()
 
 
 def _adapter_runner(build: Callable[[Mapping[str, str]], Any]) -> RunnerFactory:
