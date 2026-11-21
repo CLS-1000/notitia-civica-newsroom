@@ -61,14 +61,16 @@ from spec1_bridge.proc_track_importer import (
     import_proc_track,
 )
 from spec1_bridge.spec1_importer import SUBJECT_DOMAIN as SPEC1_DOMAIN
+from spec1_bridge import model_config
 from spec1_bridge.spec1_importer import import_spec1_records
 
 logger = logging.getLogger(__name__)
 
+REPO_ROOT: Final = Path(__file__).resolve().parent.parent
 DEFAULT_DSN: Final = "dbname=radiant_ledger"
-OLLAMA_URL: Final = "http://localhost:11434/api/generate"
-DEFAULT_OLLAMA_MODEL: Final = "llama3.2:triage"
-OLLAMA_TIMEOUT_SECONDS: Final = 120.0
+OLLAMA_URL: Final = f"{model_config.DEFAULT_OLLAMA_URL}/api/generate"
+DEFAULT_OLLAMA_MODEL: Final = model_config.DEFAULT_OLLAMA_MODEL
+OLLAMA_TIMEOUT_SECONDS: Final = model_config.DEFAULT_CALL_TIMEOUT
 
 # Values match titan.gates in SPEC-1 (was cls_pdx1.gates): one hard record, or two reported sources.
 AUTHORITATIVE_TIERS: Final = frozenset({"tier_1_primary", "tier_2_institutional"})
@@ -113,14 +115,19 @@ class OllamaEnricher:
     def __init__(
         self,
         *,
-        url: str = OLLAMA_URL,
-        model: str = DEFAULT_OLLAMA_MODEL,
-        timeout: float = OLLAMA_TIMEOUT_SECONDS,
+        url: str | None = None,
+        model: str | None = None,
+        timeout: float | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        self._url = url
-        self._model = model
-        self._timeout = timeout
+        cfg = model_config.load(REPO_ROOT)
+        base = model_config.normalize_ollama_url(url) if url else cfg.ollama_url
+        self._url = f"{base}/api/generate"
+        self._model = model or cfg.ollama_model
+        if not model_config.is_model_allowed(self._model):
+            raise ValueError(f"Model {self._model!r} is excluded by licensing policy.")
+        self._timeout = cfg.call_timeout if timeout is None else timeout
+        self._max_ctx = cfg.max_ctx
         self._transport = transport
 
     @staticmethod
@@ -143,11 +150,20 @@ class OllamaEnricher:
         )
 
     def enrich(self, packet: Spec1LeadPacket) -> Enrichment:
+        prompt = self.build_prompt(packet)
+        try:
+            num_ctx = model_config.compute_num_ctx(
+                len(prompt),
+                max_ctx=self._max_ctx,
+            )
+        except model_config.PromptTooLong as error:
+            logger.error("Refusing oversized Ollama enrichment prompt: %s", error)
+            return Enrichment("unavailable", self._model, error=str(error))
         body = {
             "model": self._model,
-            "prompt": self.build_prompt(packet),
+            "prompt": prompt,
             "stream": False,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_ctx": num_ctx},
         }
         try:
             with httpx.Client(
@@ -155,7 +171,16 @@ class OllamaEnricher:
             ) as client:
                 response = client.post(self._url, json=body)
             response.raise_for_status()
-            text = response.json()["response"]
+            payload = response.json()
+            eval_count = payload.get("prompt_eval_count")
+            if isinstance(eval_count, int) and eval_count >= num_ctx:
+                msg = (
+                    f"Ollama truncated enrichment prompt for model={self._model}: "
+                    f"prompt_eval_count={eval_count} >= num_ctx={num_ctx}"
+                )
+                logger.error(msg)
+                return Enrichment("unavailable", self._model, error=msg)
+            text = payload["response"]
             if not isinstance(text, str):
                 raise TypeError("response field is not a string")
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
@@ -607,7 +632,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--ollama-model",
-        default=os.environ.get("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL),
+        default=model_config.load(REPO_ROOT).ollama_model,
     )
     parser.add_argument(
         "--pdx1-store",
