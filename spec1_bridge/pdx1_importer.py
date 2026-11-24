@@ -221,6 +221,8 @@ class Pdx1Record:
     origin: str | None = None
     evidence_url: str | None = None
     run_id: str | None = None
+    #: The top-level fields the store line carries with a non-empty value.
+    carried_fields: tuple[str, ...] = ()
     public_question: str = ""
     public_interest_reason: str = ""
 
@@ -243,6 +245,13 @@ class Pdx1Import:
     #: priority), and by where their origin came from (store | sidecar).
     would_fetch: Counter[tuple[str, str]] = field(default_factory=Counter)
     would_fetch_from: Counter[str] = field(default_factory=Counter)
+    #: Dry run only: records past the origin and priority screens, by
+    #: (source_type, url_status), url_status being would_fetch, no_url,
+    #: landing_page or known.
+    screened: Counter[tuple[str, str]] = field(default_factory=Counter)
+    #: Dry run only: for records with no URL, (source_type, field) for each
+    #: non-empty field they carry. Reported as found; no URL is built from it.
+    no_url_fields: Counter[tuple[str, str]] = field(default_factory=Counter)
 
 
 @dataclass(frozen=True, slots=True)
@@ -626,6 +635,9 @@ def parse_record(line: str) -> Pdx1Record:
         origin=raw.get("origin") if isinstance(raw.get("origin"), str) else None,
         evidence_url=_optional_text(raw, "evidence_url") or None,
         run_id=_optional_text(raw, "run_id") or None,
+        carried_fields=tuple(
+            sorted(k for k, v in raw.items() if v not in (None, "", [], {}))
+        ),
         public_question=_optional_text(raw, "public_question"),
         public_interest_reason=_optional_text(raw, "public_interest_reason"),
     )
@@ -897,19 +909,28 @@ def import_pdx1_signals(
             source_url = record.source_url
             if source_url is None:
                 result.skipped["no_url"] += 1
+                if dry_run:
+                    result.screened[(record.source_type, "no_url")] += 1
+                    for name in record.carried_fields:
+                        result.no_url_fields[(record.source_type, name)] += 1
                 continue
             if is_landing_page(source_url):
                 result.skipped["hollow_source"] += 1
                 result.errors.append(
                     f"{record.record_id}: {source_url} is a landing page"
                 )
+                if dry_run:
+                    result.screened[(record.source_type, "landing_page")] += 1
                 continue
             lead_id = lead_id_for(record)
             if lead_id in seen or is_known(lead_id):
                 result.skipped["known"] += 1
+                if dry_run:
+                    result.screened[(record.source_type, "known")] += 1
                 continue
             seen.add(lead_id)
             if dry_run:
+                result.screened[(record.source_type, "would_fetch")] += 1
                 result.would_fetch[(record.origin or "", record.priority)] += 1
                 result.would_fetch_from[origin_from] += 1
                 continue

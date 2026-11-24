@@ -536,6 +536,11 @@ def dry_run_pdx1(
 ) -> dict[str, Any]:
     """Count what run_pdx1 would fetch and seal, without fetching or writing.
 
+    by_source splits the records that pass the origin and priority screens by
+    pdx-1i source_type and URL status (would_fetch, no_url, landing_page,
+    known). no_url_fields lists, per source_type, which non-empty fields the
+    records with no URL carry; nothing is built from them.
+
     The ledger is opened in a read-only session, only to leave out leads it
     already holds. If it cannot be reached the count goes ahead without that
     check, and known_check is false: the count is then an upper bound.
@@ -566,9 +571,17 @@ def dry_run_pdx1(
     by_origin: dict[str, dict[str, int]] = {}
     for (origin, priority), count in sorted(imported.would_fetch.items()):
         by_origin.setdefault(origin, {})[priority] = count
+    by_source: dict[str, dict[str, int]] = {}
+    for (source_type, status), count in sorted(imported.screened.items()):
+        by_source.setdefault(source_type, {})[status] = count
+    no_url_fields: dict[str, dict[str, int]] = {}
+    for (source_type, name), count in sorted(imported.no_url_fields.items()):
+        no_url_fields.setdefault(source_type, {})[name] = count
     return {
         "would_fetch": sum(imported.would_fetch.values()),
         "by_origin_and_priority": by_origin,
+        "by_source": by_source,
+        "no_url_fields": no_url_fields,
         "by_origin_from": dict(sorted(imported.would_fetch_from.items())),
         "min_priority": min_priority,
         "known_check": known_check,
