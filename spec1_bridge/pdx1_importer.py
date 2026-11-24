@@ -119,6 +119,8 @@ POINTS_PER_SIGMA: Final = 20.0
 RECORD_TIERS: Final = frozenset({"HARD_RECORD", "REPORTED", "INFERRED"})
 PUBLIC_ORIGINS: Final = frozenset({"live", "cache"})
 EXCERPT_CHARS: Final = 300
+# How many malformed sidecar line numbers one warning lists before "...".
+MALFORMED_LINES_SHOWN: Final = 20
 # A text run this long reads as a sentence of the record, not a label or a menu.
 MIN_EXCERPT_WORDS: Final = 8
 
@@ -218,6 +220,7 @@ class Pdx1Record:
     published_at: datetime
     origin: str | None = None
     evidence_url: str | None = None
+    run_id: str | None = None
     public_question: str = ""
     public_interest_reason: str = ""
 
@@ -236,6 +239,10 @@ class Pdx1Import:
     errors: list[str] = field(default_factory=list)
     #: Records whose origin came from the backfill sidecar, by that origin.
     sidecar_origins: Counter[str] = field(default_factory=Counter)
+    #: Dry run only: records that would be fetched and sealed, by (origin,
+    #: priority), and by where their origin came from (store | sidecar).
+    would_fetch: Counter[tuple[str, str]] = field(default_factory=Counter)
+    would_fetch_from: Counter[str] = field(default_factory=Counter)
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,11 +252,16 @@ class OriginSidecar:
     One JSON line per record, {record_id, run_id, origin, rule, evidence,
     classified_at}, for records written before pdx-1i stamped origin. origins
     maps a record_id to its one origin; conflicts holds record_ids the sidecar
-    gives two different origins, which are never guessed between.
+    gives two different origins, which are never guessed between. run_ids holds
+    every run_id the sidecar states for a record_id, which must be exactly the
+    store record's own run_id for the origin to be used. malformed_lines are the
+    1-based line numbers that were not a usable sidecar line.
     """
 
     origins: dict[str, str] = field(default_factory=dict)
     conflicts: frozenset[str] = frozenset()
+    run_ids: dict[str, frozenset[str]] = field(default_factory=dict)
+    malformed_lines: tuple[int, ...] = ()
 
 
 def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
@@ -262,34 +274,41 @@ def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
         return OriginSidecar()
     file_path = Path(path)
     seen: dict[str, set[str]] = {}
-    malformed = 0
+    runs: dict[str, set[str]] = {}
+    malformed: list[int] = []
     try:
         with file_path.open("r", encoding="utf-8") as handle:
-            for line in handle:
+            for number, line in enumerate(handle, start=1):
                 if not line.strip():
                     continue
                 try:
                     raw = json.loads(line)
                 except ValueError:
-                    malformed += 1
+                    malformed.append(number)
                     continue
-                record_id = raw.get("record_id") if isinstance(raw, dict) else None
-                origin = raw.get("origin") if isinstance(raw, dict) else None
-                if not (isinstance(record_id, str) and record_id):
-                    malformed += 1
+                if not isinstance(raw, dict):
+                    malformed.append(number)
                     continue
-                if not (isinstance(origin, str) and origin):
-                    malformed += 1
+                record_id = _optional_text(raw, "record_id")
+                origin = _optional_text(raw, "origin")
+                run_id = _optional_text(raw, "run_id")
+                if not (record_id and origin and run_id):
+                    malformed.append(number)
                     continue
                 seen.setdefault(record_id, set()).add(origin)
+                runs.setdefault(record_id, set()).add(run_id)
     except OSError as error:
         logger.warning("pdx-1i origin sidecar not read (%s): %s", file_path, error)
         return OriginSidecar()
     if malformed:
+        shown = ", ".join(str(n) for n in malformed[:MALFORMED_LINES_SHOWN])
+        more = "" if len(malformed) <= MALFORMED_LINES_SHOWN else ", ..."
         logger.warning(
-            "pdx-1i origin sidecar: %d malformed line(s) ignored in %s",
-            malformed,
+            "pdx-1i origin sidecar: %d malformed line(s) ignored in %s: line %s%s",
+            len(malformed),
             file_path,
+            shown,
+            more,
         )
     conflicts = frozenset(rid for rid, values in seen.items() if len(values) > 1)
     origins = {rid: next(iter(v)) for rid, v in seen.items() if len(v) == 1}
@@ -299,7 +318,12 @@ def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
         len(conflicts),
         file_path,
     )
-    return OriginSidecar(origins=origins, conflicts=conflicts)
+    return OriginSidecar(
+        origins=origins,
+        conflicts=conflicts,
+        run_ids={rid: frozenset(v) for rid, v in runs.items()},
+        malformed_lines=tuple(malformed),
+    )
 
 
 def _host(url: str) -> str:
@@ -601,6 +625,7 @@ def parse_record(line: str) -> Pdx1Record:
         published_at=published_at,
         origin=raw.get("origin") if isinstance(raw.get("origin"), str) else None,
         evidence_url=_optional_text(raw, "evidence_url") or None,
+        run_id=_optional_text(raw, "run_id") or None,
         public_question=_optional_text(raw, "public_question"),
         public_interest_reason=_optional_text(raw, "public_interest_reason"),
     )
@@ -797,6 +822,7 @@ def import_pdx1_signals(
     archive_dir: Path = DEFAULT_ARCHIVE_DIR,
     transport: httpx.BaseTransport | None = None,
     origin_sidecar: Path | str | None = None,
+    dry_run: bool = False,
 ) -> Pdx1Import:
     """Read pdx1_signals.jsonl and emit leads for records at or above min_priority.
 
@@ -807,7 +833,15 @@ def import_pdx1_signals(
     only for a store line that has none; a store line's own origin always wins.
     A filled record is then handled exactly as if the store had carried that
     origin, so fixture and unknown stay not_live and cache stays cache. A record
-    the sidecar gives two different origins is skipped as origin_conflict.
+    the sidecar gives two different origins is skipped as origin_conflict, and
+    one whose sidecar run_id is not the store line's own run_id is skipped as
+    origin_run_mismatch: record_id is a hash of run_id in pdx-1i, so a mismatch
+    means the sidecar line is not about this record.
+
+    dry_run stops each record just before its source would be fetched: nothing
+    is fetched, sealed or allocated, no packets are emitted, and would_fetch
+    counts what a real run would fetch, by origin and priority. is_known is
+    still consulted, so leads already in the ledger are not counted.
     """
     if min_priority not in PRIORITY_RANK:
         raise ValueError(f"min_priority must be one of {sorted(PRIORITY_RANK)}")
@@ -840,6 +874,16 @@ def import_pdx1_signals(
                     )
                     continue
                 filled = sidecar.origins.get(record.record_id)
+                if filled is not None and sidecar.run_ids.get(
+                    record.record_id
+                ) != frozenset({record.run_id}):
+                    result.skipped["origin_run_mismatch"] += 1
+                    stated = sorted(sidecar.run_ids.get(record.record_id, ()))
+                    result.errors.append(
+                        f"{record.record_id}: sidecar run_id {', '.join(stated)} "
+                        f"is not the record's run_id {record.run_id}; skipped"
+                    )
+                    continue
                 if filled is not None:
                     record = replace(record, origin=filled)
                     result.sidecar_origins[filled] += 1
@@ -865,6 +909,10 @@ def import_pdx1_signals(
                 result.skipped["known"] += 1
                 continue
             seen.add(lead_id)
+            if dry_run:
+                result.would_fetch[(record.origin or "", record.priority)] += 1
+                result.would_fetch_from[origin_from] += 1
+                continue
 
             # Nothing about the content is known yet, so the blob is sealed as
             # unverified; the artifact's tier is decided after the checks.
@@ -951,6 +999,12 @@ def import_pdx1_signals(
             "pdx-1i: origin from sidecar for %d record(s): %s",
             sum(result.sidecar_origins.values()),
             dict(sorted(result.sidecar_origins.items())),
+        )
+    if dry_run:
+        logger.info(
+            "pdx-1i dry run: would fetch and seal %d source(s): %s",
+            sum(result.would_fetch.values()),
+            {f"{o}/{p}": n for (o, p), n in sorted(result.would_fetch.items())},
         )
     logger.info(
         "pdx-1i: %d leads, skipped %s, %d errors",

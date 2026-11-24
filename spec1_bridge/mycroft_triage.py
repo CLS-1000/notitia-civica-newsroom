@@ -13,6 +13,8 @@ Usage:
     python -m spec1_bridge.mycroft_triage --claim-matcher-cache data/claimreview_cache.db
     python -m spec1_bridge.mycroft_triage --proc-track-path ~/proc_track_main \\
         --proc-track-session 2025R1
+    python -m spec1_bridge.mycroft_triage --dry-run --pdx1-store pdx1_signals.jsonl \\
+        --pdx1-origin-sidecar pdx1_origin_backfill.jsonl
 """
 
 from __future__ import annotations
@@ -526,6 +528,55 @@ def run_pdx1(
     )
 
 
+def dry_run_pdx1(
+    store_path: str,
+    min_priority: str,
+    dsn: str,
+    origin_sidecar: str | None = None,
+) -> dict[str, Any]:
+    """Count what run_pdx1 would fetch and seal, without fetching or writing.
+
+    The ledger is opened in a read-only session, only to leave out leads it
+    already holds. If it cannot be reached the count goes ahead without that
+    check, and known_check is false: the count is then an upper bound.
+    """
+    known_check = True
+    try:
+        conn = psycopg.connect(dsn)
+    except psycopg.OperationalError as error:
+        logger.warning("dry run: ledger not reached, known leads counted: %s", error)
+        conn = None
+        known_check = False
+    try:
+        if conn is not None:
+            conn.read_only = True
+        imported = import_pdx1_signals(
+            store_path,
+            lambda: "dry-run",
+            is_known=_known_lead(conn) if conn is not None else lambda _id: False,
+            min_priority=min_priority,
+            origin_sidecar=origin_sidecar,
+            dry_run=True,
+        )
+    finally:
+        if conn is not None:
+            conn.close()
+    for message in imported.errors:
+        logger.warning("pdx-1i: %s", message)
+    by_origin: dict[str, dict[str, int]] = {}
+    for (origin, priority), count in sorted(imported.would_fetch.items()):
+        by_origin.setdefault(origin, {})[priority] = count
+    return {
+        "would_fetch": sum(imported.would_fetch.values()),
+        "by_origin_and_priority": by_origin,
+        "by_origin_from": dict(sorted(imported.would_fetch_from.items())),
+        "min_priority": min_priority,
+        "known_check": known_check,
+        "skipped": dict(sorted(imported.skipped.items())),
+        "sidecar_origins": dict(sorted(imported.sidecar_origins.items())),
+    }
+
+
 def run_spec1(
     store_path: str,
     verdicts_path: str | None,
@@ -707,8 +758,28 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Run only the proc_track import, no network adapters",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help=(
+            "Count the pdx-1i sources that would be fetched and sealed, by origin "
+            "and priority, and stop: no fetch, no other adapter, no ledger write"
+        ),
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
+    if args.dry_run:
+        if not args.pdx1_store:
+            parser.error("--dry-run needs --pdx1-store (or $PDX1_STORE_PATH)")
+        counts = dry_run_pdx1(
+            args.pdx1_store,
+            args.pdx1_min_priority,
+            args.dsn,
+            origin_sidecar=args.pdx1_origin_sidecar,
+        )
+        json.dump({"pdx1_importer_dry_run": counts}, sys.stdout)
+        print()
+        return 0
     proc_track_session = args.proc_track_session or args.session_key
     if args.proc_track_path and not proc_track_session:
         parser.error("--proc-track-path needs --proc-track-session or --session-key")
