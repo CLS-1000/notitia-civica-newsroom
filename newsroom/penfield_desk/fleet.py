@@ -163,7 +163,16 @@ def _pdx1(env: Mapping[str, str]) -> Runner:
         from spec1_bridge.mycroft_triage import run_pdx1
 
         priority = env.get("PDX1_MIN_PRIORITY") or "ELEVATED"
-        return _report(run_pdx1(env["PDX1_STORE_PATH"], priority, conn, _enricher()))
+        sidecar = env.get("PDX1_ORIGIN_SIDECAR_PATH") or None
+        return _report(
+            run_pdx1(
+                env["PDX1_STORE_PATH"],
+                priority,
+                conn,
+                _enricher(),
+                origin_sidecar=sidecar,
+            )
+        )
 
     return run
 

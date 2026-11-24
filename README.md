@@ -66,8 +66,9 @@ Editorial Desk, Evidence Vault, and Publish & Deploy.
 
 - **Fleet Control** runs a harvest for any engine whose inputs are available.
   Engines that need files or keys read them from the desk's environment:
-  `OLIS_SESSION_KEY` (Ubik), `UBIK_SPECTRAL_REPORTS`, `PDX1_STORE_PATH`,
-  `SPEC1_STORE_PATH` (+ `SPEC1_VERDICTS_PATH`), `PROC_TRACK_PATH` +
+  `OLIS_SESSION_KEY` (Ubik), `UBIK_SPECTRAL_REPORTS`, `PDX1_STORE_PATH`
+  (+ optional `PDX1_ORIGIN_SIDECAR_PATH`, pdx-1i's origin backfill, which fills
+  origin only for store records that have none), `SPEC1_STORE_PATH` (+ `SPEC1_VERDICTS_PATH`), `PROC_TRACK_PATH` +
   `PROC_TRACK_SESSION`, `CLAIM_CACHE_PATH` or `GOOGLE_FACTCHECK_API_KEY`.
   Valis, Trantor, Eschaton, Gnosis and Deckard need editor-supplied inputs and
   show why instead of running. Runs are logged to `data/fleet_runs.jsonl`.

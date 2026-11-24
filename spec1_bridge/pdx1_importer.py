@@ -15,6 +15,10 @@ fetch) or fixture (an invented test payload). Only live and cache are public
 records. A record with any other origin, or none (written before pdx-1i stamped
 it), is skipped as not_live before anything is fetched.
 
+A record with no origin can take one from pdx-1i's origin backfill sidecar
+(PDX1_ORIGIN_SIDECAR_PATH; see load_origin_sidecar). The store's own origin
+always wins, and a filled origin is screened exactly like a stored one.
+
 evidence_url, when pdx-1i sets one, is a machine-readable URL that returns
 exactly this record (WA PDC: the receipt's data.wa.gov row). It is what gets
 sealed; url, the human link pdx-1i's brief cites, is kept in the metadata.
@@ -59,7 +63,7 @@ import re
 import uuid
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -230,6 +234,72 @@ class Pdx1Import:
     packets: list[Spec1LeadPacket] = field(default_factory=list)
     skipped: Counter[str] = field(default_factory=Counter)
     errors: list[str] = field(default_factory=list)
+    #: Records whose origin came from the backfill sidecar, by that origin.
+    sidecar_origins: Counter[str] = field(default_factory=Counter)
+
+
+@dataclass(frozen=True, slots=True)
+class OriginSidecar:
+    """pdx-1i's origin backfill (scripts/backfill_origin.py in pdx-1i).
+
+    One JSON line per record, {record_id, run_id, origin, rule, evidence,
+    classified_at}, for records written before pdx-1i stamped origin. origins
+    maps a record_id to its one origin; conflicts holds record_ids the sidecar
+    gives two different origins, which are never guessed between.
+    """
+
+    origins: dict[str, str] = field(default_factory=dict)
+    conflicts: frozenset[str] = frozenset()
+
+
+def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
+    """Read the sidecar, or return an empty one when it is unset or unreadable.
+
+    An empty sidecar leaves the import exactly as it is without one. The file is
+    only ever opened for reading.
+    """
+    if not path:
+        return OriginSidecar()
+    file_path = Path(path)
+    seen: dict[str, set[str]] = {}
+    malformed = 0
+    try:
+        with file_path.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    raw = json.loads(line)
+                except ValueError:
+                    malformed += 1
+                    continue
+                record_id = raw.get("record_id") if isinstance(raw, dict) else None
+                origin = raw.get("origin") if isinstance(raw, dict) else None
+                if not (isinstance(record_id, str) and record_id):
+                    malformed += 1
+                    continue
+                if not (isinstance(origin, str) and origin):
+                    malformed += 1
+                    continue
+                seen.setdefault(record_id, set()).add(origin)
+    except OSError as error:
+        logger.warning("pdx-1i origin sidecar not read (%s): %s", file_path, error)
+        return OriginSidecar()
+    if malformed:
+        logger.warning(
+            "pdx-1i origin sidecar: %d malformed line(s) ignored in %s",
+            malformed,
+            file_path,
+        )
+    conflicts = frozenset(rid for rid, values in seen.items() if len(values) > 1)
+    origins = {rid: next(iter(v)) for rid, v in seen.items() if len(v) == 1}
+    logger.info(
+        "pdx-1i origin sidecar: %d record(s), %d conflicting, from %s",
+        len(origins),
+        len(conflicts),
+        file_path,
+    )
+    return OriginSidecar(origins=origins, conflicts=conflicts)
 
 
 def _host(url: str) -> str:
@@ -726,11 +796,18 @@ def import_pdx1_signals(
     min_priority: str = "STANDARD",
     archive_dir: Path = DEFAULT_ARCHIVE_DIR,
     transport: httpx.BaseTransport | None = None,
+    origin_sidecar: Path | str | None = None,
 ) -> Pdx1Import:
     """Read pdx1_signals.jsonl and emit leads for records at or above min_priority.
 
     Sources are fetched and sealed only for new leads at or above min_priority,
     so a re-run over the same store fetches nothing.
+
+    origin_sidecar, when given, is pdx-1i's origin backfill. It fills origin
+    only for a store line that has none; a store line's own origin always wins.
+    A filled record is then handled exactly as if the store had carried that
+    origin, so fixture and unknown stay not_live and cache stays cache. A record
+    the sidecar gives two different origins is skipped as origin_conflict.
     """
     if min_priority not in PRIORITY_RANK:
         raise ValueError(f"min_priority must be one of {sorted(PRIORITY_RANK)}")
@@ -742,6 +819,7 @@ def import_pdx1_signals(
         result.errors.append(f"store not found: {file_path}")
         return result
 
+    sidecar = load_origin_sidecar(origin_sidecar)
     seen: set[str] = set()
     with file_path.open("r", encoding="utf-8") as handle:
         for number, line in enumerate(handle, start=1):
@@ -753,6 +831,19 @@ def import_pdx1_signals(
                 result.skipped["malformed"] += 1
                 result.errors.append(f"line {number}: {error}")
                 continue
+            origin_from = "store"
+            if record.origin is None:
+                if record.record_id in sidecar.conflicts:
+                    result.skipped["origin_conflict"] += 1
+                    result.errors.append(
+                        f"{record.record_id}: sidecar gives conflicting origins; skipped"
+                    )
+                    continue
+                filled = sidecar.origins.get(record.record_id)
+                if filled is not None:
+                    record = replace(record, origin=filled)
+                    result.sidecar_origins[filled] += 1
+                    origin_from = "sidecar"
             if record.origin not in PUBLIC_ORIGINS:
                 result.skipped["not_live"] += 1
                 continue
@@ -828,6 +919,7 @@ def import_pdx1_signals(
                     "source_type": record.source_type,
                     "pdx1_tier": record.tier,
                     "pdx1_origin": record.origin,
+                    "pdx1_origin_from": origin_from,
                     "pdx1_url": record.url,
                     "entity_ids": record.entity_ids,
                     "pattern_stated": bool(
@@ -854,6 +946,12 @@ def import_pdx1_signals(
             )
 
     _drop_shared_pages(result)
+    if origin_sidecar:
+        logger.info(
+            "pdx-1i: origin from sidecar for %d record(s): %s",
+            sum(result.sidecar_origins.values()),
+            dict(sorted(result.sidecar_origins.items())),
+        )
     logger.info(
         "pdx-1i: %d leads, skipped %s, %d errors",
         len(result.packets),
