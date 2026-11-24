@@ -534,15 +534,23 @@ def _no_origin(**overrides: Any) -> dict[str, Any]:
     return record
 
 
-def _write_sidecar(path: Path, entries: list[tuple[str, str] | str]) -> Path:
-    """Sidecar lines as pdx-1i scripts/backfill_origin.py writes them."""
+RUN_ID = "pdx1_2026_1024_191904"  # _record's run_id
+
+
+def _write_sidecar(
+    path: Path, entries: list[tuple[str, str] | tuple[str, str, str] | str]
+) -> Path:
+    """Sidecar lines as pdx-1i scripts/backfill_origin.py writes them.
+
+    An entry is (record_id, origin), (record_id, origin, run_id) or a raw line.
+    """
     lines = [
         e
         if isinstance(e, str)
         else json.dumps(
             {
                 "record_id": e[0],
-                "run_id": "pdx1_2026_1024_191904",
+                "run_id": e[2] if len(e) > 2 else RUN_ID,
                 "origin": e[1],
                 "rule": 2,
                 "evidence": {"source": "ORESTAR"},
@@ -725,6 +733,178 @@ def test_unknown_sidecar_origin_is_not_imported(tmp_path: Path) -> None:
     assert result.skipped == {"not_live": 1}
     assert result.sidecar_origins == {"unknown": 1}
     assert web.requests == []
+
+
+def test_sidecar_run_id_must_match_the_records_own(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    web = Web()
+    no_run = _no_origin(record_id="rec_no_run", url=SEI_URL)
+    del no_run["run_id"]
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _no_origin(record_id="rec_match"),
+            _no_origin(record_id="rec_other_run", url=SEI_URL),
+            _no_origin(record_id="rec_two_runs", url=SEI_URL),
+            no_run,
+        ],
+    )
+    sidecar = _write_sidecar(
+        tmp_path / "o.jsonl",
+        [
+            ("rec_match", "live"),
+            ("rec_other_run", "live", "pdx1_2026_1023_060000"),
+            # Same origin twice, but one line names another run: not trusted.
+            ("rec_two_runs", "live"),
+            ("rec_two_runs", "live", "pdx1_2026_1023_060000"),
+            ("rec_no_run", "live"),
+        ],
+    )
+    with caplog.at_level("INFO", logger=pdx1_importer.__name__):
+        result = import_pdx1_signals(
+            store,
+            _allocator(),
+            archive_dir=tmp_path / "a",
+            transport=web.transport,
+            origin_sidecar=sidecar,
+        )
+
+    assert set(_by_record(result.packets)) == {"rec_match"}
+    assert result.skipped == {"origin_run_mismatch": 3}
+    for record_id in ("rec_other_run", "rec_two_runs", "rec_no_run"):
+        assert any(e.startswith(record_id) and "run_id" in e for e in result.errors), (
+            record_id
+        )
+    assert result.sidecar_origins == {"live": 1}
+    assert web.requests == [ORESTAR_URL]
+
+
+def test_malformed_sidecar_lines_are_logged_by_number(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    bad = ["not json", json.dumps({"record_id": "rec_x", "origin": "live"})]
+    entries: list[tuple[str, str] | tuple[str, str, str] | str] = [("rec_a", "live")]
+    entries += [bad[i % 2] for i in range(25)]  # sidecar lines 2..26
+    sidecar = _write_sidecar(tmp_path / "o.jsonl", entries)
+    with caplog.at_level("WARNING", logger=pdx1_importer.__name__):
+        loaded = pdx1_importer.load_origin_sidecar(sidecar)
+
+    assert loaded.origins == {"rec_a": "live"}
+    assert loaded.malformed_lines == tuple(range(2, 27))
+    shown = ", ".join(str(n) for n in range(2, 22))
+    assert f"25 malformed line(s) ignored in {sidecar}: line {shown}, ..." in (
+        caplog.text
+    )
+
+    caplog.clear()
+    few = _write_sidecar(tmp_path / "few.jsonl", [("rec_a", "live"), "nope"])
+    with caplog.at_level("WARNING", logger=pdx1_importer.__name__):
+        pdx1_importer.load_origin_sidecar(few)
+    assert "1 malformed line(s) ignored" in caplog.text
+    assert caplog.text.rstrip().endswith("line 2")
+
+
+def test_dry_run_counts_what_would_be_fetched_and_fetches_nothing(
+    tmp_path: Path,
+) -> None:
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _record(record_id="rec_store_live", priority="ELEVATED"),
+            _no_origin(record_id="rec_side_live"),
+            _no_origin(record_id="rec_side_cache", priority="ELEVATED"),
+            _no_origin(record_id="rec_side_fixture"),
+            _no_origin(record_id="rec_monitor", priority="MONITOR"),
+            _no_origin(record_id="rec_known"),
+        ],
+    )
+    sidecar = _write_sidecar(
+        tmp_path / "o.jsonl",
+        [
+            ("rec_side_live", "live"),
+            ("rec_side_cache", "cache"),
+            ("rec_side_fixture", "fixture"),
+            ("rec_monitor", "live"),
+            ("rec_known", "live"),
+        ],
+    )
+    known = pdx1_importer.lead_id_for(
+        parse_record(json.dumps(_record(record_id="rec_known")))
+    )
+
+    def no_ids() -> str:
+        raise AssertionError("a dry run allocates no source ids")
+
+    result = import_pdx1_signals(
+        store,
+        no_ids,
+        is_known=lambda lead_id: lead_id == known,
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        origin_sidecar=sidecar,
+        dry_run=True,
+    )
+
+    assert web.requests == []
+    assert not (tmp_path / "a").exists()
+    assert result.packets == []
+    assert result.would_fetch == {
+        ("live", "ELEVATED"): 1,
+        ("live", "STANDARD"): 1,
+        ("cache", "ELEVATED"): 1,
+    }
+    assert result.would_fetch_from == {"store": 1, "sidecar": 2}
+    assert result.skipped == {"not_live": 1, "below_priority": 1, "known": 1}
+
+
+def test_cli_dry_run_prints_counts_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("a dry run fetches nothing")
+
+    monkeypatch.setattr(pdx1_importer, "fetch_and_seal_source", refuse)
+    monkeypatch.setattr(mycroft_triage, "run_adapter", refuse)
+    monkeypatch.setattr(mycroft_triage, "OllamaEnricher", refuse)
+
+    def unreachable(*_args: Any, **_kwargs: Any) -> Any:
+        raise psycopg.OperationalError("no ledger in this test")
+
+    monkeypatch.setattr(psycopg, "connect", unreachable)
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [_no_origin(priority="ELEVATED"), _record(record_id="rec_b")],
+    )
+    sidecar = _write_sidecar(tmp_path / "o.jsonl", [("rec_a", "live")])
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        code = mycroft_triage.main(
+            [
+                "--dry-run",
+                "--pdx1-store",
+                str(store),
+                "--pdx1-origin-sidecar",
+                str(sidecar),
+                "--pdx1-min-priority",
+                "STANDARD",
+            ]
+        )
+
+    assert code == 0
+    counts = json.loads(buffer.getvalue())["pdx1_importer_dry_run"]
+    assert counts["would_fetch"] == 2
+    assert counts["by_origin_and_priority"] == {"live": {"ELEVATED": 1, "STANDARD": 1}}
+    assert counts["by_origin_from"] == {"sidecar": 1, "store": 1}
+    assert counts["known_check"] is False
+    assert counts["sidecar_origins"] == {"live": 1}
+
+
+def test_cli_dry_run_needs_a_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PDX1_STORE_PATH", raising=False)
+    with pytest.raises(SystemExit):
+        mycroft_triage.main(["--dry-run"])
 
 
 def test_cli_reads_the_sidecar_from_the_environment(
