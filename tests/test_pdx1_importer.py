@@ -818,6 +818,12 @@ def test_dry_run_counts_what_would_be_fetched_and_fetches_nothing(
             _no_origin(record_id="rec_side_fixture"),
             _no_origin(record_id="rec_monitor", priority="MONITOR"),
             _no_origin(record_id="rec_known"),
+            _no_origin(record_id="rec_no_url", url=None, entity_ids=[]),
+            _no_origin(
+                record_id="rec_press",
+                source_type="PORTLAND_PRESS",
+                url=PRESS_URL,
+            ),
         ],
     )
     sidecar = _write_sidecar(
@@ -828,6 +834,8 @@ def test_dry_run_counts_what_would_be_fetched_and_fetches_nothing(
             ("rec_side_fixture", "fixture"),
             ("rec_monitor", "live"),
             ("rec_known", "live"),
+            ("rec_no_url", "live"),
+            ("rec_press", "live"),
         ],
     )
     known = pdx1_importer.lead_id_for(
@@ -852,11 +860,29 @@ def test_dry_run_counts_what_would_be_fetched_and_fetches_nothing(
     assert result.packets == []
     assert result.would_fetch == {
         ("live", "ELEVATED"): 1,
-        ("live", "STANDARD"): 1,
+        ("live", "STANDARD"): 2,
         ("cache", "ELEVATED"): 1,
     }
-    assert result.would_fetch_from == {"store": 1, "sidecar": 2}
-    assert result.skipped == {"not_live": 1, "below_priority": 1, "known": 1}
+    assert result.would_fetch_from == {"store": 1, "sidecar": 3}
+    assert result.skipped == {
+        "not_live": 1,
+        "below_priority": 1,
+        "known": 1,
+        "no_url": 1,
+    }
+    # Only records past the origin and priority screens are broken down.
+    assert result.screened == {
+        ("ORESTAR", "would_fetch"): 3,
+        ("ORESTAR", "known"): 1,
+        ("ORESTAR", "no_url"): 1,
+        ("PORTLAND_PRESS", "would_fetch"): 1,
+    }
+    # The no-URL record's non-empty fields, as found: url and the empty
+    # entity_ids are absent, and no URL is made from what is there.
+    no_url = {name for (st, name) in result.no_url_fields if st == "ORESTAR"}
+    assert "url" not in no_url and "entity_ids" not in no_url
+    assert {"record_id", "run_id", "pattern", "signal_id"} <= no_url
+    assert all(count == 1 for count in result.no_url_fields.values())
 
 
 def test_cli_dry_run_prints_counts_and_writes_nothing(
@@ -897,6 +923,8 @@ def test_cli_dry_run_prints_counts_and_writes_nothing(
     assert counts["would_fetch"] == 2
     assert counts["by_origin_and_priority"] == {"live": {"ELEVATED": 1, "STANDARD": 1}}
     assert counts["by_origin_from"] == {"sidecar": 1, "store": 1}
+    assert counts["by_source"] == {"ORESTAR": {"would_fetch": 2}}
+    assert counts["no_url_fields"] == {}
     assert counts["known_check"] is False
     assert counts["sidecar_origins"] == {"live": 1}
 
