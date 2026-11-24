@@ -39,6 +39,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from newsroom.harlan_eternity.custody import extract_domain
+from spec1_bridge import model_config
 from spec1_bridge.adapters.base_adapter import (
     BaseAdapter,
     excerpt_is_verbatim,
@@ -63,7 +64,6 @@ from spec1_bridge.proc_track_importer import (
     import_proc_track,
 )
 from spec1_bridge.spec1_importer import SUBJECT_DOMAIN as SPEC1_DOMAIN
-from spec1_bridge import model_config
 from spec1_bridge.spec1_importer import import_spec1_records
 
 logger = logging.getLogger(__name__)
