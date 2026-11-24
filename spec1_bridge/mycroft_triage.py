@@ -501,7 +501,11 @@ def packet_subject_domain(packet: Spec1LeadPacket, default: str) -> str:
 
 
 def run_pdx1(
-    store_path: str, min_priority: str, conn: Connection, enricher: OllamaEnricher
+    store_path: str,
+    min_priority: str,
+    conn: Connection,
+    enricher: OllamaEnricher,
+    origin_sidecar: str | None = None,
 ) -> TriageReport:
     """Import pdx-1i's signal store and triage its civic-record leads."""
     imported = import_pdx1_signals(
@@ -509,6 +513,7 @@ def run_pdx1(
         lambda: allocate_source_id(conn),
         is_known=_known_lead(conn),
         min_priority=min_priority,
+        origin_sidecar=origin_sidecar,
     )
     for error in imported.errors:
         logger.warning("pdx-1i: %s", error)
@@ -640,6 +645,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to pdx1_signals.jsonl; PDX-1i signals are skipped without one",
     )
     parser.add_argument(
+        "--pdx1-origin-sidecar",
+        default=os.environ.get("PDX1_ORIGIN_SIDECAR_PATH"),
+        help=(
+            "Path to pdx-1i's pdx1_origin_backfill.jsonl; fills origin only for "
+            "store records that have none. Ignored when unset or missing"
+        ),
+    )
+    parser.add_argument(
         "--pdx1-min-priority",
         default=os.environ.get("PDX1_MIN_PRIORITY", "ELEVATED"),
         choices=("MONITOR", "STANDARD", "ELEVATED"),
@@ -728,7 +741,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         if args.pdx1_store:
             reports["pdx1_importer"] = run_pdx1(
-                args.pdx1_store, args.pdx1_min_priority, conn, enricher
+                args.pdx1_store,
+                args.pdx1_min_priority,
+                conn,
+                enricher,
+                origin_sidecar=args.pdx1_origin_sidecar,
             )
         if args.spec1_jsonl:
             reports["spec1_importer"] = run_spec1(

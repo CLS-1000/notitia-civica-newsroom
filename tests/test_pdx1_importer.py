@@ -527,6 +527,239 @@ def test_only_live_and_cache_records_are_imported(tmp_path: Path) -> None:
     )
 
 
+def _no_origin(**overrides: Any) -> dict[str, Any]:
+    """A store line as production wrote it at ffa5f58: no origin key at all."""
+    record = _record(**overrides)
+    del record["origin"]
+    return record
+
+
+def _write_sidecar(path: Path, entries: list[tuple[str, str] | str]) -> Path:
+    """Sidecar lines as pdx-1i scripts/backfill_origin.py writes them."""
+    lines = [
+        e
+        if isinstance(e, str)
+        else json.dumps(
+            {
+                "record_id": e[0],
+                "run_id": "pdx1_2026_1024_191904",
+                "origin": e[1],
+                "rule": 2,
+                "evidence": {"source": "ORESTAR"},
+                "classified_at": "2026-11-24T12:00:00+00:00",
+            }
+        )
+        for e in entries
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _meta(result: Any, record_id: str) -> dict[str, Any]:
+    meta: dict[str, Any] = (
+        _by_record(result.packets)[record_id].source_artifacts[0].metadata
+    )
+    return meta
+
+
+def test_store_origin_beats_the_sidecar(tmp_path: Path) -> None:
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _record(record_id="rec_live"),
+            _record(record_id="rec_fixture", origin="fixture"),
+        ],
+    )
+    sidecar = _write_sidecar(
+        tmp_path / "o.jsonl", [("rec_live", "fixture"), ("rec_fixture", "live")]
+    )
+    result = import_pdx1_signals(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        origin_sidecar=sidecar,
+    )
+
+    assert set(_by_record(result.packets)) == {"rec_live"}
+    assert _meta(result, "rec_live")["pdx1_origin"] == "live"
+    assert _meta(result, "rec_live")["pdx1_origin_from"] == "store"
+    assert result.skipped == {"not_live": 1}
+    assert result.sidecar_origins == {}
+
+
+def test_sidecar_fills_a_missing_origin_and_keeps_each_origin_distinct(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _no_origin(record_id="rec_live"),
+            _no_origin(
+                record_id="rec_cache",
+                url=SEI_URL,
+                pattern="Statement of Economic Interest",
+            ),
+            _no_origin(record_id="rec_fixture", url=PRESS_URL),
+            _no_origin(record_id="rec_unlisted", url=PRESS_URL),
+        ],
+    )
+    sidecar = _write_sidecar(
+        tmp_path / "o.jsonl",
+        [
+            ("rec_live", "live"),
+            ("rec_cache", "cache"),
+            ("rec_fixture", "fixture"),
+            ("rec_not_in_store", "live"),
+        ],
+    )
+    before = (store.read_bytes(), sidecar.read_bytes())
+    with caplog.at_level("INFO", logger=pdx1_importer.__name__):
+        result = import_pdx1_signals(
+            store,
+            _allocator(),
+            archive_dir=tmp_path / "a",
+            transport=web.transport,
+            origin_sidecar=sidecar,
+        )
+
+    assert set(_by_record(result.packets)) == {"rec_live", "rec_cache"}
+    assert _meta(result, "rec_live")["pdx1_origin"] == "live"
+    assert _meta(result, "rec_cache")["pdx1_origin"] == "cache"
+    assert _meta(result, "rec_cache")["pdx1_origin_from"] == "sidecar"
+    # A filled fixture is refused exactly like a stored one, before any fetch.
+    assert result.skipped == {"not_live": 2}
+    assert sorted(web.requests) == sorted([ORESTAR_URL, SEI_URL])
+    assert result.sidecar_origins == {"live": 1, "cache": 1, "fixture": 1}
+    assert "origin from sidecar for 3 record(s)" in caplog.text
+    # Read-only: neither file changes.
+    assert (store.read_bytes(), sidecar.read_bytes()) == before
+
+
+@pytest.mark.parametrize("sidecar_kind", ["unset", "missing", "unreadable"])
+def test_without_a_usable_sidecar_the_import_is_unchanged(
+    tmp_path: Path, sidecar_kind: str
+) -> None:
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl", [_record(record_id="rec_live"), _no_origin()]
+    )
+    sidecar: Path | None = {
+        "unset": None,
+        "missing": tmp_path / "absent.jsonl",
+        # A directory fails to open with an OSError, as a mode-700 path would.
+        "unreadable": tmp_path,
+    }[sidecar_kind]
+    result = import_pdx1_signals(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        origin_sidecar=sidecar,
+    )
+
+    assert set(_by_record(result.packets)) == {"rec_live"}
+    assert result.skipped == {"not_live": 1}
+    assert result.sidecar_origins == {}
+    assert result.errors == []
+
+
+def test_conflicting_sidecar_origins_are_skipped_not_guessed(tmp_path: Path) -> None:
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _no_origin(record_id="rec_conflict"),
+            _no_origin(
+                record_id="rec_repeat",
+                url=SEI_URL,
+                pattern="Statement of Economic Interest",
+            ),
+            # The store's own origin still wins over a conflict in the sidecar.
+            _record(record_id="rec_stored", url=PRESS_URL, pattern="vote was close"),
+        ],
+    )
+    sidecar = _write_sidecar(
+        tmp_path / "o.jsonl",
+        [
+            ("rec_conflict", "live"),
+            ("rec_conflict", "fixture"),
+            ("rec_repeat", "live"),
+            ("rec_repeat", "live"),
+            ("rec_stored", "live"),
+            ("rec_stored", "cache"),
+            "not json",
+            json.dumps({"record_id": "rec_x"}),
+        ],
+    )
+    result = import_pdx1_signals(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        origin_sidecar=sidecar,
+    )
+
+    assert set(_by_record(result.packets)) == {"rec_repeat", "rec_stored"}
+    assert result.skipped == {"origin_conflict": 1}
+    assert any("rec_conflict" in e and "conflicting" in e for e in result.errors)
+    assert result.sidecar_origins == {"live": 1}
+    assert ORESTAR_URL not in web.requests
+
+
+def test_unknown_sidecar_origin_is_not_imported(tmp_path: Path) -> None:
+    web = Web()
+    store = _write_store(tmp_path / "s.jsonl", [_no_origin(record_id="rec_u")])
+    sidecar = _write_sidecar(tmp_path / "o.jsonl", [("rec_u", "unknown")])
+    result = import_pdx1_signals(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        origin_sidecar=sidecar,
+    )
+
+    assert result.packets == []
+    assert result.skipped == {"not_live": 1}
+    assert result.sidecar_origins == {"unknown": 1}
+    assert web.requests == []
+
+
+def test_cli_reads_the_sidecar_from_the_environment(
+    tmp_path: Path, ledger_dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mycroft_triage, "OllamaEnricher", _OfflineEnricher)
+    monkeypatch.setattr(mycroft_triage, "run_adapter", lambda *_args: TriageReport())
+    web = Web()
+    real_seal = fetch_and_seal_source
+
+    def offline_seal(*args: Any, **kwargs: Any) -> Any:
+        return real_seal(*args, **{**kwargs, "transport": web.transport})
+
+    monkeypatch.setattr(pdx1_importer, "fetch_and_seal_source", offline_seal)
+    store = _write_store(tmp_path / "s.jsonl", [_no_origin(priority="ELEVATED")])
+
+    def run() -> dict[str, Any]:
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            assert (
+                mycroft_triage.main(["--dsn", ledger_dsn, "--pdx1-store", str(store)])
+                == 0
+            )
+        result: dict[str, Any] = json.loads(buffer.getvalue())
+        return result
+
+    monkeypatch.delenv("PDX1_ORIGIN_SIDECAR_PATH", raising=False)
+    assert run()["pdx1_importer"] == {"written": 0, "rejected": 0}
+    sidecar = _write_sidecar(tmp_path / "o.jsonl", [("rec_a", "live")])
+    monkeypatch.setenv("PDX1_ORIGIN_SIDECAR_PATH", str(sidecar))
+    assert run()["pdx1_importer"] == {"written": 1, "rejected": 0}
+    assert web.requests == [ORESTAR_URL]
+
+
 PDC_REPORT = (
     "https://my.pdc.wa.gov/public/registrations/campaign-finance-report/110401493"
 )
