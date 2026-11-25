@@ -845,6 +845,35 @@ def test_a_non_utf8_sidecar_line_is_malformed_not_fatal(
     assert web.requests == [ORESTAR_URL]
 
 
+def test_non_utf8_store_lines_are_malformed_and_the_rest_imports(
+    tmp_path: Path,
+) -> None:
+    web = Web()
+    good = json.dumps(_record(record_id="rec_good")).encode()
+    # Windows-1252 bytes (0x95 is a bullet) inside an otherwise valid line.
+    bad = json.dumps(_record(record_id="rec_bad", pattern="BULLET")).encode()
+    bad = bad.replace(b"BULLET", b"\x95 caf\xe9")
+    lines = [good] + [bad] * 22 + [b"{not json"]
+    store = tmp_path / "s.jsonl"
+    store.write_bytes(b"\n".join(lines) + b"\n")
+    with pytest.raises(UnicodeDecodeError):
+        store.read_text(encoding="utf-8")
+
+    result = import_pdx1_signals(
+        store, _allocator(), archive_dir=tmp_path / "a", transport=web.transport
+    )
+
+    assert set(_by_record(result.packets)) == {"rec_good"}
+    assert result.skipped == {"malformed": 23}
+    shown = ", ".join(str(n) for n in range(2, 22))
+    assert (
+        f"store {store}: 22 line(s) not UTF-8, skipped as malformed: line {shown}, ..."
+    ) in result.errors
+    # A line that decodes but is not JSON is still reported on its own.
+    assert any(e.startswith("line 24: not JSON") for e in result.errors)
+    assert web.requests == [ORESTAR_URL]
+
+
 def test_an_empty_store_origin_is_missing_and_the_sidecar_fills_it(
     tmp_path: Path,
 ) -> None:
