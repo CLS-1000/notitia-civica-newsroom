@@ -596,10 +596,12 @@ def run_spec1(
     conn: Connection,
     enricher: OllamaEnricher,
     since_days: int | None = None,
+    llm_verified_only: bool = False,
 ) -> TriageReport:
-    """Import spec-1's intelligence store and triage its model-verified leads.
+    """Import spec-1's intelligence store and triage its leads.
 
     since_days, when set, imports only records written in that many past days.
+    llm_verified_only leaves out spec-1's rule_based records.
     """
     since = (
         datetime.now(UTC) - timedelta(days=since_days)
@@ -612,6 +614,7 @@ def run_spec1(
         verdicts_path=verdicts_path,
         is_known=_known_lead(conn),
         since=since,
+        llm_verified_only=llm_verified_only,
     )
     for error in imported.errors:
         logger.warning("spec-1: %s", error)
@@ -739,6 +742,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Import only spec-1 records written in the last N days",
     )
     parser.add_argument(
+        "--spec1-llm-verified-only",
+        action="store_true",
+        help="Leave out spec-1's rule_based records (default: import both tiers, tier kept)",
+    )
+    parser.add_argument(
         "--proc-track-path",
         default=os.environ.get("PROC_TRACK_PATH"),
         help="Path to a CLS-1000/proc_track checkout; skipped without one",
@@ -838,6 +846,7 @@ def main(argv: list[str] | None = None) -> int:
                 conn,
                 enricher,
                 since_days=args.spec1_since_days,
+                llm_verified_only=args.spec1_llm_verified_only,
             )
         if args.proc_track_path:
             try:

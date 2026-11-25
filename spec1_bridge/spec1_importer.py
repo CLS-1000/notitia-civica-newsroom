@@ -12,8 +12,11 @@ Fields read from a record:
     (or classification), confidence, analysis_tier, signal_excerpt,
     hypothesis, llm_reasoning, run_id, written_at
 
-Only analysis_tier='llm_verified' records are imported: spec-1 treats
-rule_based output as triage, never analysis. A record whose latest human
+Both llm_verified and rule_based records are imported as leads, with
+spec-1's tier carried on each lead (spec1_analysis_tier): a rule_based record
+is something for the operator to research, never analysis. Records with no
+tier (written before spec-1 stamped tiers) are left out. llm_verified_only=True
+restores the older model-verified-only import. A record whose latest human
 verdict is 'incorrect' is left out; any other verdict travels with the lead.
 
 gatepost's `gatepost brief` Markdown is not imported: its signal lines name a
@@ -60,6 +63,8 @@ ADAPTER_NAME: Final = "spec1_importer"
 SUBJECT_DOMAIN: Final = "spec1_osint"
 ARTIFACT_KIND: Final = "spec1_signal_source"
 LLM_VERIFIED: Final = "llm_verified"
+RULE_BASED: Final = "rule_based"
+KNOWN_TIERS: Final = frozenset({LLM_VERIFIED, RULE_BASED})
 SUPPORTED_SCHEMA_VERSIONS: Final = frozenset({1, 2})
 VALID_VERDICTS: Final = frozenset({"correct", "incorrect", "partial", "unclear"})
 EXCERPT_CHARS: Final = 300
@@ -295,8 +300,9 @@ def import_spec1_records(
     archive_dir: Path = DEFAULT_ARCHIVE_DIR,
     transport: httpx.BaseTransport | None = None,
     since: datetime | None = None,
+    llm_verified_only: bool = False,
 ) -> Spec1Import:
-    """Read spec1_intelligence.jsonl and emit leads for model-verified records.
+    """Read spec1_intelligence.jsonl and emit leads, spec-1's tier kept on each.
 
     Sources are fetched only for new leads that clear every check above, so a
     re-run over the same store fetches nothing. since, when given, leaves out
@@ -324,7 +330,10 @@ def import_spec1_records(
             if since is not None and record.written_at < since:
                 result.skipped["before_window"] += 1
                 continue
-            if record.analysis_tier != LLM_VERIFIED:
+            if record.analysis_tier not in KNOWN_TIERS:
+                result.skipped["no_tier"] += 1
+                continue
+            if llm_verified_only and record.analysis_tier != LLM_VERIFIED:
                 result.skipped["not_llm_verified"] += 1
                 continue
             verdict = verdicts.get(record.record_id)
