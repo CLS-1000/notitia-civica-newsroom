@@ -30,6 +30,55 @@ PG_BIN = Path("/usr/lib/postgresql/18/bin")
 Conn = psycopg.Connection[tuple[Any, ...]]
 
 
+# Model settings a developer's checkout or shell may set (.env, ~/.bashrc).
+# Tests must see the built-in defaults, not whatever model this machine runs.
+MODEL_SETTING_KEYS = frozenset(
+    {
+        "ANTHROPIC_API_KEY",
+        "OLLAMA_CHAT_URL",
+        "OLLAMA_HOST",
+        "OLLAMA_MODEL",
+        "SPEC1_LLM_CLAUDE_MODEL",
+        "SPEC1_LLM_CLAUDE_WRITER_MODEL",
+        "SPEC1_LLM_LOG_PATH",
+        "SPEC1_LOCAL_CHAT_TIMEOUT",
+        "SPEC1_LOCAL_TIMEOUT",
+        "SPEC1_OLLAMA_CHAT_MODEL",
+        "SPEC1_OLLAMA_MAX_CTX",
+        "SPEC1_OLLAMA_TIMEOUT",
+        "SPEC1_OLLAMA_URL",
+    }
+)
+
+
+@pytest.fixture(autouse=True)
+def _ignore_local_model_settings(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep the checkout's .env and the shell's model settings out of tests.
+
+    model_config.load(REPO_ROOT) reads <repo>/.env first, so a developer whose
+    .env sets OLLAMA_MODEL saw tests fail that pass in CI. Calls anchored to the
+    repo root now load from an empty home with model keys removed; tests that
+    pass their own home or environ are unchanged.
+    """
+    from spec1_bridge import model_config
+
+    for key in MODEL_SETTING_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    real_load = model_config.load
+    empty_home = tmp_path_factory.mktemp("no-dotenv")
+
+    def load(
+        home: Path | str, environ: dict[str, str] | None = None
+    ) -> model_config.ModelSettings:
+        if Path(home).expanduser().resolve() == REPO_ROOT:
+            return real_load(empty_home, environ)
+        return real_load(home, environ)
+
+    monkeypatch.setattr(model_config, "load", load)
+
+
 @pytest.fixture(autouse=True)
 def _keep_local_sqlite_out_of_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
