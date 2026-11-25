@@ -273,6 +273,13 @@ class OriginSidecar:
     malformed_lines: tuple[int, ...] = ()
 
 
+def _line_list(numbers: list[int]) -> str:
+    """ "line 3, 7, 9": the first MALFORMED_LINES_SHOWN numbers, then "..."."""
+    shown = ", ".join(str(n) for n in numbers[:MALFORMED_LINES_SHOWN])
+    more = "" if len(numbers) <= MALFORMED_LINES_SHOWN else ", ..."
+    return f"line {shown}{more}"
+
+
 def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
     """Read the sidecar, or return an empty one when it is unset or unreadable.
 
@@ -312,14 +319,11 @@ def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
         logger.warning("pdx-1i origin sidecar not read (%s): %s", file_path, error)
         return OriginSidecar()
     if malformed:
-        shown = ", ".join(str(n) for n in malformed[:MALFORMED_LINES_SHOWN])
-        more = "" if len(malformed) <= MALFORMED_LINES_SHOWN else ", ..."
         logger.warning(
-            "pdx-1i origin sidecar: %d malformed line(s) ignored in %s: line %s%s",
+            "pdx-1i origin sidecar: %d malformed line(s) ignored in %s: %s",
             len(malformed),
             file_path,
-            shown,
-            more,
+            _line_list(malformed),
         )
     conflicts = frozenset(rid for rid, values in seen.items() if len(values) > 1)
     origins = {rid: next(iter(v)) for rid, v in seen.items() if len(v) == 1}
@@ -870,9 +874,18 @@ def import_pdx1_signals(
 
     sidecar = load_origin_sidecar(origin_sidecar)
     seen: set[str] = set()
-    with file_path.open("r", encoding="utf-8") as handle:
-        for number, line in enumerate(handle, start=1):
-            if not line.strip():
+    not_utf8: list[int] = []
+    # Bytes, decoded line by line, as for the sidecar: a line that is not UTF-8
+    # is malformed, and the rest of the store still imports.
+    with file_path.open("rb") as handle:
+        for number, data in enumerate(handle, start=1):
+            if not data.strip():
+                continue
+            try:
+                line = data.decode("utf-8")
+            except UnicodeDecodeError:
+                result.skipped["malformed"] += 1
+                not_utf8.append(number)
                 continue
             try:
                 record = parse_record(line)
@@ -1017,6 +1030,13 @@ def import_pdx1_signals(
                 )
             )
 
+    if not_utf8:
+        message = (
+            f"store {file_path}: {len(not_utf8)} line(s) not UTF-8, skipped as "
+            f"malformed: {_line_list(not_utf8)}"
+        )
+        logger.warning("pdx-1i: %s", message)
+        result.errors.append(message)
     _drop_shared_pages(result)
     if origin_sidecar:
         logger.info(
