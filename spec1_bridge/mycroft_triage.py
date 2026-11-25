@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import uuid
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -109,6 +110,8 @@ class TriageRejection:
 class TriageReport:
     written: list[str] = field(default_factory=list)
     rejected: list[TriageRejection] = field(default_factory=list)
+    # Leads that failed only on their sources and went to research_leads.
+    research: list[str] = field(default_factory=list)
 
 
 class OllamaEnricher:
@@ -433,6 +436,18 @@ def _write_record(
         )
 
 
+def needs_primary_source(failed: GateResult) -> bool:
+    """True when a gate failed only because the lead's sources are secondary.
+
+    Such a lead has a question worth researching, just no primary source yet.
+    """
+    if failed.gate == "authority":
+        return failed.reason == "no tier 1 or tier 2 source"
+    if failed.gate == "corroboration":
+        return failed.reason.startswith("needs one primary or ")
+    return False
+
+
 def triage_packets(
     packets: Sequence[Spec1LeadPacket],
     subject_domain: str,
@@ -440,11 +455,15 @@ def triage_packets(
     enricher: OllamaEnricher,
     now: datetime | None = None,
     domain_for: Callable[[Spec1LeadPacket], str] | None = None,
+    research_lane: bool = False,
 ) -> TriageReport:
     """Gate each packet, then enrich and write the ones that pass.
 
     subject_domain is the batch's domain; domain_for, when given, picks a
     packet's own domain instead (pdx-1i mixes Oregon and Washington leads).
+    research_lane, when set, keeps leads that fail only for want of a primary
+    source in research_leads instead of dropping them. They are never written
+    to triage_records and never enriched.
     """
     moment = now if now is not None else datetime.now(UTC)
     report = TriageReport()
@@ -453,15 +472,75 @@ def triage_packets(
         gates = run_gates(packet, conn, seen, moment)
         seen.add(packet.lead_id)
         failed = next((result for result in gates if not result.passed), None)
+        domain = domain_for(packet) if domain_for is not None else subject_domain
         if failed is not None:
+            if research_lane and needs_primary_source(failed):
+                _write_research_lead(conn, packet, domain, failed)
+                report.research.append(packet.lead_id)
+                continue
             report.rejected.append(
                 TriageRejection(packet.lead_id, failed.gate, failed.reason)
             )
             continue
-        domain = domain_for(packet) if domain_for is not None else subject_domain
         _write_record(conn, packet, domain, gates, enricher.enrich(packet))
         report.written.append(packet.lead_id)
     return report
+
+
+def _write_research_lead(
+    conn: Connection, packet: Spec1LeadPacket, subject_domain: str, failed: GateResult
+) -> None:
+    """Keep a lead that needs a primary source. Re-imports change nothing."""
+    receipt: dict[str, Any] = {
+        "lead_timestamp": packet.timestamp.isoformat(),
+        "verbatim_excerpts": packet.verbatim_excerpts,
+        "artifacts": [
+            {
+                "source_id": item.source_id,
+                "tier": item.tier,
+                "origin_url": item.origin_url,
+                "sha256": item.sha256_hash,
+                "captured_at": item.captured_at.isoformat(),
+                "metadata": json_safe(item.metadata),
+            }
+            for item in packet.source_artifacts
+        ],
+    }
+    conn.execute(
+        """
+        INSERT INTO research_leads
+            (lead_id, adapter_name, subject_domain, anomaly_score, failed_gate,
+             failed_reason, public_question, paste_ready_prompt, receipt)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (lead_id) DO NOTHING
+        """,
+        (
+            uuid.UUID(packet.lead_id),
+            packet.adapter_name,
+            subject_domain,
+            packet.anomaly_score,
+            failed.gate,
+            failed.reason,
+            packet.public_question.strip(),
+            packet.paste_ready_prompt,
+            Jsonb(receipt),
+        ),
+    )
+
+
+def summarize(report: TriageReport) -> dict[str, Any]:
+    """Counts for the run log; research and rejected_by appear only when non-zero."""
+    summary: dict[str, Any] = {
+        "written": len(report.written),
+        "rejected": len(report.rejected),
+    }
+    if report.research:
+        summary["research"] = len(report.research)
+    if report.rejected:
+        summary["rejected_by"] = dict(
+            sorted(Counter(item.gate for item in report.rejected).items())
+        )
+    return summary
 
 
 def run_adapter(
@@ -484,9 +563,18 @@ def run_adapter(
 
 
 def _known_lead(conn: Connection) -> Callable[[str], bool]:
+    """A lead is known once it is in triage_records or research_leads."""
+
     def is_known(lead_id: str) -> bool:
+        key = uuid.UUID(lead_id)
         row = conn.execute(
-            "SELECT 1 FROM triage_records WHERE record_id = %s", (uuid.UUID(lead_id),)
+            """
+            SELECT 1 FROM triage_records WHERE record_id = %s
+            UNION ALL
+            SELECT 1 FROM research_leads WHERE lead_id = %s
+            LIMIT 1
+            """,
+            (key, key),
         ).fetchone()
         return row is not None
 
@@ -618,7 +706,9 @@ def run_spec1(
     )
     for error in imported.errors:
         logger.warning("spec-1: %s", error)
-    return triage_packets(imported.packets, SPEC1_DOMAIN, conn, enricher)
+    return triage_packets(
+        imported.packets, SPEC1_DOMAIN, conn, enricher, research_lane=True
+    )
 
 
 def run_proc_track(
@@ -857,10 +947,7 @@ def main(argv: list[str] | None = None) -> int:
                 logger.error("proc_track import failed: %s", error)
                 return 1
 
-    summary = {
-        name: {"written": len(report.written), "rejected": len(report.rejected)}
-        for name, report in reports.items()
-    }
+    summary = {name: summarize(report) for name, report in reports.items()}
     json.dump(summary, sys.stdout)
     print()
     return 0

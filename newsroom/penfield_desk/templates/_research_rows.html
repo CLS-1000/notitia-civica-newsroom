@@ -1,0 +1,24 @@
+<div id="research-rows">
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+  <p class="muted count">{{ rows | length }} lead{{ '' if rows|length == 1 else 's' }} waiting on a primary source</p>
+  <table class="dense">
+    <thead><tr><th>Score</th><th>Domain</th><th>Engine</th><th>Core question</th><th>Secondary sources</th><th>Why it is here</th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr class="research-row">
+      <td class="score">{{ '%.1f' % row.anomaly_score }}</td>
+      <td><span class="badge fam-{{ family_of(row.subject_domain) | lower }}" title="{{ row.subject_domain }}">{{ family_of(row.subject_domain) }}</span></td>
+      <td><code>{{ row.adapter_name }}</code></td>
+      <td class="question">{{ row.public_question or "—" }}
+        {% if row.public_question %}<details><summary class="muted">lead_hunter</summary><code>uv run run.py --mode investigate --backend brave --topic "{{ row.public_question | replace('"', "'") }}"</code></details>{% endif %}
+      </td>
+      <td>{% for url in row.sources %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ url | truncate(48, True) }}</a>{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+      <td class="muted">{{ row.failed_reason }}</td>
+      <td><button type="button" class="secondary" hx-post="/research/{{ row.lead_id }}/dismiss" hx-target="#research-rows" hx-swap="outerHTML">Dismiss</button></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">No leads are waiting on a primary source.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

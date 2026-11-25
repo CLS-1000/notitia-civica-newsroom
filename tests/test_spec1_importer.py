@@ -572,3 +572,127 @@ def test_second_import_of_the_same_store_adds_nothing(tmp_path: Path) -> None:
     assert len(first.packets) == 2
     assert second.packets == []
     assert second.skipped == {"known": 2}
+
+
+def test_research_lane_keeps_secondary_only_leads_out_of_triage(
+    tmp_path: Path, db: psycopg.Connection[tuple[Any, ...]]
+) -> None:
+    store = _write(
+        tmp_path / "s.jsonl",
+        [
+            _record(record_id="rec-gov"),
+            _record(
+                record_id="rec-news", signal_url=NEWS_URL, analysis_tier="rule_based"
+            ),
+        ],
+    )
+    result = import_spec1_records(
+        store,
+        lambda: allocate_source_id(db),
+        archive_dir=tmp_path / "a",
+        transport=Web().transport,
+    )
+    report = triage_packets(
+        result.packets, "spec1_osint", db, _OfflineEnricher(), research_lane=True
+    )
+
+    assert len(report.written) == 1
+    assert report.rejected == []
+    assert len(report.research) == 1
+    triage_count = db.execute("SELECT count(*) FROM triage_records").fetchone()
+    assert triage_count == (1,)
+    lead = db.execute(
+        """
+        SELECT failed_gate, failed_reason, status, analysis_tier::text,
+               receipt -> 'artifacts' -> 0 ->> 'origin_url',
+               receipt -> 'artifacts' -> 0 -> 'metadata' ->> 'spec1_analysis_tier'
+        FROM research_leads
+        """
+    ).fetchone()
+    assert lead == (
+        "authority",
+        "no tier 1 or tier 2 source",
+        "needs_primary_source",
+        "rule_based",
+        NEWS_URL,
+        "rule_based",
+    )
+
+
+def test_research_lane_is_off_unless_asked(
+    tmp_path: Path, db: psycopg.Connection[tuple[Any, ...]]
+) -> None:
+    store = _write(
+        tmp_path / "s.jsonl", [_record(record_id="rec-news", signal_url=NEWS_URL)]
+    )
+    result = import_spec1_records(
+        store,
+        lambda: allocate_source_id(db),
+        archive_dir=tmp_path / "a",
+        transport=Web().transport,
+    )
+    report = triage_packets(result.packets, "spec1_osint", db, _OfflineEnricher())
+
+    assert len(report.rejected) == 1
+    assert report.research == []
+    assert db.execute("SELECT count(*) FROM research_leads").fetchone() == (0,)
+
+
+def test_research_leads_are_known_and_cannot_be_deleted(
+    tmp_path: Path, db: psycopg.Connection[tuple[Any, ...]]
+) -> None:
+    store = _write(
+        tmp_path / "s.jsonl", [_record(record_id="rec-news", signal_url=NEWS_URL)]
+    )
+    first = import_spec1_records(
+        store,
+        lambda: allocate_source_id(db),
+        archive_dir=tmp_path / "a",
+        transport=Web().transport,
+    )
+    triage_packets(
+        first.packets, "spec1_osint", db, _OfflineEnricher(), research_lane=True
+    )
+    web = Web()
+    second = import_spec1_records(
+        store,
+        lambda: allocate_source_id(db),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        is_known=mycroft_triage._known_lead(db),
+    )
+
+    assert second.packets == []
+    assert second.skipped == {"known": 1}
+    assert web.requests == []
+    with pytest.raises(psycopg.errors.RaiseException):
+        db.execute("DELETE FROM research_leads")
+
+
+def test_cli_reports_research_leads(
+    tmp_path: Path, ledger_dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mycroft_triage, "OllamaEnricher", _OfflineEnricher)
+    monkeypatch.setattr(mycroft_triage, "run_adapter", lambda *_args: TriageReport())
+    web = Web()
+    real_seal = fetch_and_seal_source
+
+    def offline_seal(*args: Any, **kwargs: Any) -> Any:
+        return real_seal(*args, **{**kwargs, "transport": web.transport})
+
+    monkeypatch.setattr(spec1_importer, "fetch_and_seal_source", offline_seal)
+    store = _write(
+        tmp_path / "s.jsonl", [_record(record_id="rec-news", signal_url=NEWS_URL)]
+    )
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        assert (
+            mycroft_triage.main(["--dsn", ledger_dsn, "--spec1-jsonl", str(store)]) == 0
+        )
+
+    assert json.loads(buffer.getvalue())["spec1_importer"] == {
+        "written": 0,
+        "rejected": 0,
+        "research": 1,
+    }

@@ -415,6 +415,7 @@ def test_cli_pdx1_store_writes_then_dedupes(
     assert run("--pdx1-min-priority", "MONITOR")["pdx1_importer"] == {
         "written": 0,
         "rejected": 1,
+        "rejected_by": {"freshness_anomaly": 1},
     }
 
 

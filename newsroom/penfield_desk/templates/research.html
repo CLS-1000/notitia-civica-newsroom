@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Research Queue · Penfield Desk{% endblock %}
+{% block main %}
+<main class="tabpage">
+  <div class="tabhead">
+    <h1>Needs primary source</h1>
+    <a class="chip" href="/triage">Back to Triage Queue</a>
+  </div>
+  <p class="muted">Leads whose only sources are secondary. They are for research, not publication: nothing here can be drafted or published. Find the primary record, then bring it back through triage.</p>
+  {% include "_research_rows.html" %}
+</main>
+{% endblock %}
