@@ -243,9 +243,9 @@ def test_import_end_to_end_offline(tmp_path: Path) -> None:
     )
     leads = _by_record(result.packets)
 
-    assert set(leads) == {"rec-gov", "rec-news"}
+    assert set(leads) == {"rec-gov", "rec-news", "rec-rule"}
     assert result.skipped == {
-        "not_llm_verified": 2,
+        "no_tier": 1,
         "verdict_incorrect": 1,
         "no_url": 1,
         "known": 1,
@@ -509,3 +509,66 @@ def test_spec1_tier_and_provenance_survive_into_the_receipt(
     assert meta["spec1_raw_sha256"] == digest
     assert meta["spec1_harvester_version"] == "0.9.1"
     assert meta["human_verdict"] == "correct"
+
+
+def test_rule_based_records_arrive_with_their_tier(tmp_path: Path) -> None:
+    web = Web()
+    store = _write(
+        tmp_path / "spec1_intelligence.jsonl",
+        [_record(record_id="rec-rule", analysis_tier="rule_based")],
+    )
+    result = import_spec1_records(
+        store, _allocator(), archive_dir=tmp_path / "a", transport=web.transport
+    )
+    lead = _by_record(result.packets)["rec-rule"]
+
+    assert lead.analysis_tier == "rule_based"
+    assert lead.source_artifacts[0].metadata["spec1_analysis_tier"] == "rule_based"
+
+
+def test_llm_verified_only_leaves_out_rule_based(tmp_path: Path) -> None:
+    web = Web()
+    store = _write(
+        tmp_path / "spec1_intelligence.jsonl",
+        [
+            _record(record_id="rec-gov"),
+            _record(record_id="rec-rule", analysis_tier="rule_based"),
+            _record(record_id="rec-old", analysis_tier=None),
+        ],
+    )
+    result = import_spec1_records(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        llm_verified_only=True,
+    )
+
+    assert set(_by_record(result.packets)) == {"rec-gov"}
+    assert result.skipped == {"no_tier": 1, "not_llm_verified": 1}
+
+
+def test_second_import_of_the_same_store_adds_nothing(tmp_path: Path) -> None:
+    web = Web()
+    store = _write(
+        tmp_path / "spec1_intelligence.jsonl",
+        [
+            _record(record_id="rec-gov"),
+            _record(record_id="rec-rule", analysis_tier="rule_based"),
+        ],
+    )
+    first = import_spec1_records(
+        store, _allocator(), archive_dir=tmp_path / "a", transport=web.transport
+    )
+    known = {packet.lead_id for packet in first.packets}
+    second = import_spec1_records(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        is_known=known.__contains__,
+    )
+
+    assert len(first.packets) == 2
+    assert second.packets == []
+    assert second.skipped == {"known": 2}
