@@ -1063,3 +1063,86 @@ def test_deploy_accepts_every_spelling_of_the_live_remote(
     deployer.start()
     assert deployer.current is not None
     assert "not the live site" not in "\n".join(deployer.current.steps[0].lines)
+
+
+def add_research_lead(
+    conn: Conn,
+    *,
+    question: str = "Who holds the federal equity stakes?",
+    url: str = "https://www.justsecurity.org/1/",
+    score: float = 64.0,
+) -> uuid.UUID:
+    lead_id = uuid.uuid4()
+    conn.execute(
+        """
+        INSERT INTO research_leads
+            (lead_id, adapter_name, subject_domain, anomaly_score, failed_gate,
+             failed_reason, public_question, paste_ready_prompt, receipt)
+        VALUES (%s, 'spec1_importer', 'spec1_osint', %s, 'authority',
+                'no tier 1 or tier 2 source', %s, 'Assess this.', %s)
+        """,
+        (
+            lead_id,
+            score,
+            question,
+            json.dumps(
+                {
+                    "artifacts": [
+                        {"origin_url": url, "tier": "tier_3_secondary"},
+                        {
+                            "origin_url": "javascript:alert(1)",
+                            "tier": "tier_3_secondary",
+                        },
+                    ]
+                }
+            ),
+        ),
+    )
+    return lead_id
+
+
+def test_research_queue_is_separate_from_triage(cockpit: TestClient, db: Conn) -> None:
+    add_lead(db)
+    add_research_lead(db)
+
+    triage = cockpit.get("/triage").text
+    assert triage.count('class="lead-row"') == 1
+    assert "Needs primary source (1)" in triage
+    assert "Who holds the federal equity stakes?" not in triage
+
+    research = cockpit.get("/triage/research").text
+    assert research.count('class="research-row"') == 1
+    assert "Who holds the federal equity stakes?" in research
+    assert 'href="https://www.justsecurity.org/1/"' in research
+    assert "javascript:" not in research
+    assert "no tier 1 or tier 2 source" in research
+    assert "--mode investigate" in research
+    assert "/draft" not in research
+    assert "/sign" not in research
+
+
+def test_research_lead_can_be_dismissed_once(cockpit: TestClient, db: Conn) -> None:
+    lead_id = add_research_lead(db)
+
+    first = cockpit.post(f"/research/{lead_id}/dismiss").text
+    assert "Dismissed." in first
+    assert 'class="research-row"' not in first
+    again = cockpit.post(f"/research/{lead_id}/dismiss").text
+    assert "That lead is no longer open." in again
+
+    row = db.execute(
+        "SELECT status, decided_at IS NOT NULL FROM research_leads WHERE lead_id = %s",
+        (lead_id,),
+    ).fetchone()
+    assert row == ("dismissed", True)
+    assert "Needs primary source (0)" in cockpit.get("/triage").text
+
+
+def test_research_leads_never_reach_the_desk_or_export(
+    cockpit: TestClient, db: Conn
+) -> None:
+    add_research_lead(db)
+    assert db.execute("SELECT count(*) FROM triage_records").fetchone() == (0,)
+    assert db.execute("SELECT count(*) FROM articles").fetchone() == (0,)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("UPDATE research_leads SET analysis_tier = 'llm_verified'")

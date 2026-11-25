@@ -309,6 +309,7 @@ def register(
             "family": family,
             "min_score": score,
             "families": FAMILIES,
+            "research_count": research_count(),
         }
         if (
             request.headers.get("HX-Request")
@@ -316,6 +317,67 @@ def register(
         ):
             return templates.TemplateResponse(request, "_triage_rows.html", context)
         return page(request, "triage.html", "triage", **context)
+
+    # --- Research queue: leads that still need a primary source ---------------
+    # Read-only for publishing: these rows live in research_leads, which nothing
+    # on the publish path reads. The only actions here are research and dismiss.
+
+    def research_count() -> int:
+        with connect() as conn:
+            row = conn.execute(
+                "SELECT count(*) FROM research_leads WHERE status = 'needs_primary_source'"
+            ).fetchone()
+        return int(row[0]) if row else 0
+
+    def research_rows() -> list[dict[str, Any]]:
+        with connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
+            rows = cursor.execute(
+                """
+                SELECT lead_id, adapter_name, subject_domain, anomaly_score,
+                       failed_gate, failed_reason, public_question, receipt,
+                       created_at
+                FROM research_leads
+                WHERE status = 'needs_primary_source'
+                ORDER BY anomaly_score DESC, created_at DESC
+                LIMIT 500
+                """
+            ).fetchall()
+        for row in rows:
+            artifacts = (row["receipt"] or {}).get("artifacts") or []
+            row["sources"] = [
+                item["origin_url"]
+                for item in artifacts
+                if isinstance(item, dict)
+                and str(item.get("origin_url") or "").startswith(
+                    ("https://", "http://")
+                )
+            ]
+        return rows
+
+    def research_response(request: Request, notice: str = "") -> HTMLResponse:
+        return templates.TemplateResponse(
+            request,
+            "_research_rows.html",
+            {"rows": research_rows(), "notice": notice},
+        )
+
+    @app.get("/triage/research", response_class=HTMLResponse)
+    def research_page(request: Request) -> HTMLResponse:
+        return page(request, "research.html", "triage", rows=research_rows(), notice="")
+
+    @app.post("/research/{lead_id}/dismiss", response_class=HTMLResponse)
+    def dismiss_research_lead(request: Request, lead_id: uuid.UUID) -> HTMLResponse:
+        with connect() as conn:
+            dismissed = conn.execute(
+                """
+                UPDATE research_leads SET status = 'dismissed', decided_at = now()
+                WHERE lead_id = %s AND status = 'needs_primary_source'
+                RETURNING lead_id
+                """,
+                (lead_id,),
+            ).fetchone()
+        notice = "Dismissed." if dismissed else "That lead is no longer open."
+        return research_response(request, notice)
 
     @app.get("/triage/{record_id}", response_class=HTMLResponse)
     def triage_detail(request: Request, record_id: uuid.UUID) -> HTMLResponse:
