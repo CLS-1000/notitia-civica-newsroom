@@ -286,13 +286,15 @@ def load_origin_sidecar(path: Path | str | None) -> OriginSidecar:
     runs: dict[str, set[str]] = {}
     malformed: list[int] = []
     try:
-        with file_path.open("r", encoding="utf-8") as handle:
-            for number, line in enumerate(handle, start=1):
-                if not line.strip():
+        # Bytes, decoded line by line: a line that is not UTF-8 is malformed,
+        # and does not stop the rest of the sidecar from being read.
+        with file_path.open("rb") as handle:
+            for number, data in enumerate(handle, start=1):
+                if not data.strip():
                     continue
                 try:
-                    raw = json.loads(line)
-                except ValueError:
+                    raw = json.loads(data.decode("utf-8"))
+                except ValueError:  # UnicodeDecodeError and JSONDecodeError
                     malformed.append(number)
                     continue
                 if not isinstance(raw, dict):
@@ -632,7 +634,8 @@ def parse_record(line: str) -> Pdx1Record:
         else [],
         url=url if isinstance(url, str) and url else None,
         published_at=published_at,
-        origin=raw.get("origin") if isinstance(raw.get("origin"), str) else None,
+        # An empty origin is no origin, so the sidecar may fill it.
+        origin=_optional_text(raw, "origin") or None,
         evidence_url=_optional_text(raw, "evidence_url") or None,
         run_id=_optional_text(raw, "run_id") or None,
         carried_fields=tuple(

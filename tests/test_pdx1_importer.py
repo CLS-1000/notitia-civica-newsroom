@@ -805,6 +805,79 @@ def test_malformed_sidecar_lines_are_logged_by_number(
     assert caplog.text.rstrip().endswith("line 2")
 
 
+def test_a_non_utf8_sidecar_line_is_malformed_not_fatal(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _no_origin(record_id="rec_a"),
+            _no_origin(record_id="rec_bad", url=SEI_URL),
+        ],
+    )
+    good = json.dumps({"record_id": "rec_a", "run_id": RUN_ID, "origin": "live"})
+    # A stray byte inside an otherwise valid line, where the text would decode
+    # with a replacement character and still parse as JSON.
+    bad = (
+        b'{"record_id": "rec_bad", "run_id": "' + RUN_ID.encode() + b'", '
+        b'"origin": "live", "evidence": "\x95 caf\xe9"}'
+    )
+    sidecar = tmp_path / "o.jsonl"
+    sidecar.write_bytes(good.encode() + b"\n" + bad + b"\n")
+    with pytest.raises(UnicodeDecodeError):
+        sidecar.read_text(encoding="utf-8")
+
+    with caplog.at_level("WARNING", logger=pdx1_importer.__name__):
+        result = import_pdx1_signals(
+            store,
+            _allocator(),
+            archive_dir=tmp_path / "a",
+            transport=web.transport,
+            origin_sidecar=sidecar,
+        )
+
+    assert set(_by_record(result.packets)) == {"rec_a"}
+    assert result.sidecar_origins == {"live": 1}
+    assert result.skipped == {"not_live": 1}
+    assert "1 malformed line(s) ignored" in caplog.text
+    assert caplog.text.rstrip().endswith("line 2")
+    assert web.requests == [ORESTAR_URL]
+
+
+def test_an_empty_store_origin_is_missing_and_the_sidecar_fills_it(
+    tmp_path: Path,
+) -> None:
+    assert parse_record(json.dumps(_record(origin=""))).origin is None
+    web = Web()
+    store = _write_store(
+        tmp_path / "s.jsonl",
+        [
+            _record(record_id="rec_empty", origin=""),
+            _record(record_id="rec_empty_fixture", origin="", url=SEI_URL),
+            _record(record_id="rec_empty_unlisted", origin="", url=PRESS_URL),
+        ],
+    )
+    sidecar = _write_sidecar(
+        tmp_path / "o.jsonl",
+        [("rec_empty", "live"), ("rec_empty_fixture", "fixture")],
+    )
+    result = import_pdx1_signals(
+        store,
+        _allocator(),
+        archive_dir=tmp_path / "a",
+        transport=web.transport,
+        origin_sidecar=sidecar,
+    )
+
+    assert set(_by_record(result.packets)) == {"rec_empty"}
+    assert _meta(result, "rec_empty")["pdx1_origin"] == "live"
+    assert _meta(result, "rec_empty")["pdx1_origin_from"] == "sidecar"
+    assert result.sidecar_origins == {"live": 1, "fixture": 1}
+    assert result.skipped == {"not_live": 2}
+    assert web.requests == [ORESTAR_URL]
+
+
 def test_dry_run_counts_what_would_be_fetched_and_fetches_nothing(
     tmp_path: Path,
 ) -> None:
