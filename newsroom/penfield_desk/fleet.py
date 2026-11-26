@@ -210,6 +210,15 @@ def _lead_hunter(env: Mapping[str, str]) -> Runner:
     return run
 
 
+def _threat_signals(env: Mapping[str, str]) -> Runner:
+    def run(conn: psycopg.Connection[Any]) -> RunOutcome:
+        from spec1_bridge.mycroft_triage import run_threat_signals
+
+        return _report(run_threat_signals(env["TSC_DATA_DIR"], conn, _enricher()))
+
+    return run
+
+
 def _gatepost(env: Mapping[str, str]) -> Runner:
     def run(conn: psycopg.Connection[Any]) -> RunOutcome:
         from spec1_bridge.mycroft_triage import run_gatepost
@@ -346,6 +355,14 @@ ENGINES: Final[tuple[Engine, ...]] = (
         factory=_lead_hunter,
     ),
     Engine(
+        "threat_signal_importer",
+        "threat-signal-console",
+        "importer",
+        "Cyber",
+        requires=("TSC_DATA_DIR",),
+        factory=_threat_signals,
+    ),
+    Engine(
         "gatepost_importer",
         "gatepost",
         "importer",
@@ -391,6 +408,7 @@ DOMAIN_FAMILIES: Final[Mapping[str, str]] = {
     "border_crossings": "Travel",
     "hydrology": "Nature",
     "investigations": "Investigations",
+    "cyber_threat": "Cyber",
 }
 FAMILIES: Final = (
     "Civic",

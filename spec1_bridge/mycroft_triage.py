@@ -74,6 +74,11 @@ from spec1_bridge.proc_track_importer import (
 )
 from spec1_bridge.spec1_importer import SUBJECT_DOMAIN as SPEC1_DOMAIN
 from spec1_bridge.spec1_importer import import_spec1_records
+from spec1_bridge.threat_signal_importer import SUBJECT_DOMAIN as TSC_DOMAIN
+from spec1_bridge.threat_signal_importer import (
+    ThreatSignalError,
+    import_threat_signals,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -794,6 +799,27 @@ def run_lead_hunter(
     )
 
 
+TSC_RECORDS: Final = Path("exchange/threat-signal-console/threat_signals.jsonl")
+
+
+def run_threat_signals(
+    data_dir: str,
+    conn: Connection,
+    enricher: OllamaEnricher,
+    records_out: Path = TSC_RECORDS,
+) -> TriageReport:
+    """Import threat-signal-console's audit log; secondary-only leads go to research."""
+    imported = import_threat_signals(
+        data_dir,
+        lambda: allocate_source_id(conn),
+        is_known=_known_lead(conn),
+    )
+    write_envelopes(imported.records, records_out)
+    return triage_packets(
+        imported.packets, TSC_DOMAIN, conn, enricher, research_lane=True
+    )
+
+
 def run_claim_matcher(
     cache_path: str | Path,
     conn: Connection,
@@ -918,6 +944,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to lead_hunter's data/ledger.jsonl; skipped without one",
     )
     parser.add_argument(
+        "--tsc-data-dir",
+        default=os.environ.get("TSC_DATA_DIR"),
+        help="threat-signal-console data directory holding audit_log.jsonl; "
+        "skipped without one",
+    )
+    parser.add_argument(
         "--gatepost-pack",
         default=os.environ.get("GATEPOST_PACK_PATH"),
         help="Path to a gatepost gp-canon/1 pack (chain/ and anchor.json); "
@@ -1038,6 +1070,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             except LeadHunterError as error:
                 logger.error("lead_hunter import failed: %s", error)
+                return 1
+        if args.tsc_data_dir and not args.proc_track_only:
+            try:
+                reports["threat_signal_importer"] = run_threat_signals(
+                    args.tsc_data_dir, conn, enricher
+                )
+            except ThreatSignalError as error:
+                logger.error("threat-signal-console import failed: %s", error)
                 return 1
         if args.gatepost_pack and not args.proc_track_only:
             try:

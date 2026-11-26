@@ -153,8 +153,8 @@
       "to": "newsroom",
       "record_type": "threat_signal",
       "carrier": "data/audit_log.jsonl (OBSERVATION, EVALUATION and VERDICT events)",
-      "reader": null,
-      "notes": "Not imported yet. lead_hunter also reads these signals; the newsroom will read them from threat-signal-console directly."
+      "reader": "spec1_bridge/threat_signal_importer.py",
+      "notes": "The newsroom checks the audit log's hash chain itself (a chain, not a signature). Every evaluated signal is kept as an envelope in exchange/threat-signal-console/. ESCALATED and WATCHED signals not called NOISE by an analyst are fetched, sealed and triaged with the research lane. All rule_based. lead_hunter's copies of these signals are skipped by the lead_hunter importer."
     }
   ]
 }
