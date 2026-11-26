@@ -10,10 +10,9 @@ record it is, its ID, and when it was made. The record itself goes in
   (JSON Schema 2020-12, generated from the model)
 - Component map: [`schemas/ecosystem.json`](../schemas/ecosystem.json)
 
-> **Status.** Version 1 is defined, and `spec1_bridge/exchange_reader.py` reads
-> envelope streams, but no component emits envelopes yet. Today each producer
-> still writes its own format, and this repo's importers read those formats
-> directly. `schemas/ecosystem.json` lists both the current
+> **Status.** proc_track emits version 1 envelopes, and the newsroom reads
+> them through `spec1_bridge/exchange_reader.py`. The other producers still
+> write their own formats, and this repo's importers read those directly. `schemas/ecosystem.json` lists both the current
 > format and the envelope's `record_type` for each flow, so components can
 > adopt the envelope one at a time.
 
@@ -39,17 +38,16 @@ Then each repository can change its internals, dependencies and release
 schedule without breaking the others, and a consumer only ever runs code it
 has reviewed.
 
-**Where things stand today.** The requirement does not fully hold yet:
+**Where things stand today.** The requirement holds: no importer runs another
+repository's code.
 
-- No component emits or reads envelopes. Every importer reads its producer's
-  own format, such as `spec1_intelligence.jsonl`, `pdx1_signals.jsonl` or the
-  proc_track session cache.
-- **One exception runs another repo's code.**
-  `spec1_bridge/proc_track_importer.py` loads `replay_harness.py` from a
-  proc_track checkout with `importlib` and calls it in the newsroom's process.
-  This is the exception to remove: proc_track should publish its replay
-  outcomes as `chamber_flow` records, and the newsroom should read those
-  instead. `schemas/ecosystem.json` records it under `code_dependencies`.
+- proc_track emits envelopes. Its `scripts/export_chamber_flow.py` writes one
+  `chamber_flow` envelope per measure to `exports/<session>.chamber_flow.jsonl`,
+  and `spec1_bridge/proc_track_importer.py` reads that file through
+  `spec1_bridge/exchange_reader.py`. It no longer loads `replay_harness.py`.
+- The other importers still read their producer's own format, such as
+  `spec1_intelligence.jsonl` or `pdx1_signals.jsonl`. `schemas/ecosystem.json`
+  lists the current format and the envelope's `record_type` for each flow.
 
 **`web_public/` and `CLS-1000/notitia-civica-ux`.** `web_public/` in this repo is
 the Astro source for the reader pages of signed, verified articles. The
@@ -146,8 +144,7 @@ versions. Changes to a payload are versioned through `record_type`, not
 through the envelope.
 
 Adding a component to the `producer` list is not a field change and stays in
-version 1. `lead_hunter` and `threat-signal-console` were added this way,
-before any component emitted version 1.
+version 1. `lead_hunter` and `threat-signal-console` were added this way.
 
 ## Keeping the schema in sync
 

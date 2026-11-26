@@ -1,17 +1,20 @@
 """Tests for spec1_bridge/proc_track_importer.py and its mycroft_triage wiring.
 
-The proc_track checkout is a fixture: tests/fixtures/proc_track/replay_harness.py
-has the real module's interface with a small rule table, and each test writes a
-session cache. Dates are relative to now so leads clear the freshness gate.
+The proc_track checkout is a fixture. Each test writes a chamber_flow export
+(exports/<session>.chamber_flow.jsonl) in the layout proc_track's
+scripts/export_chamber_flow.py writes, built here from invented FIXTURE rows by
+the small rule table in tests/fixtures/proc_track/replay_harness.py, a test
+stand-in, not proc_track's code. Dates are relative to now so leads clear the
+freshness gate.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import io
 import itertools
 import json
-import shutil
 import stat
 from collections.abc import Callable
 from contextlib import redirect_stdout
@@ -29,9 +32,9 @@ from spec1_bridge.mycroft_triage import Enrichment, OllamaEnricher, triage_packe
 from spec1_bridge.proc_track_importer import (
     ADAPTER_NAME,
     ProcTrackError,
+    export_path,
     history_url,
     import_proc_track,
-    load_replay_harness,
     parse_action_date,
 )
 
@@ -103,14 +106,88 @@ def _session_rows() -> list[dict[str, Any]]:
     ]
 
 
+def _fixture_harness() -> Any:
+    spec = importlib.util.spec_from_file_location("_fixture_harness", FIXTURE_HARNESS)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(
+        rows, key=lambda r: (r.get("ActionDate") or "", r.get("MeasureHistoryId") or 0)
+    )
+
+
+def chamber_flow_lines(rows: list[dict[str, Any]], session: str) -> list[str]:
+    """FIXTURE export lines in the layout of proc_track's export script."""
+    harness = _fixture_harness()
+    by_measure: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        if row.get("SessionKey") == session:
+            key = f"{row['MeasurePrefix']}{row['MeasureNumber']}"
+            by_measure.setdefault(key, []).append(row)
+    lines = []
+    for measure in sorted(by_measure):
+        cached = by_measure[measure]
+        ordered = _order(harness.apply_corrections(cached))
+        item, halt, _gaps = harness.replay(measure, ordered)
+        payload = {
+            "session": session,
+            "measure": measure,
+            "measure_prefix": cached[0]["MeasurePrefix"],
+            "measure_number": cached[0]["MeasureNumber"],
+            "completed": halt is None,
+            "halt": halt,
+            "final_states": dict(item.states),
+            "replay_payload": item.payload,
+            "history": [
+                {
+                    "occurred_at": e[0],
+                    "chamber": e[1],
+                    "from_state": e[2],
+                    "to_state": e[3],
+                    "rule_id": e[4],
+                }
+                for e in item.history
+            ],
+            "rows": ordered,
+            "row_rule_ids": [
+                [e.rule_id for e in harness.parse_row(r.get("ActionText") or "")[0]]
+                for r in ordered
+            ],
+            "cached_rows": cached,
+            "proc_track_commit": "fixture",
+            "harness_sha256": "0" * 64,
+            "cache_sha256": "0" * 64,
+        }
+        lines.append(
+            json.dumps(
+                {
+                    "schema_version": "1",
+                    "producer": "proc_track",
+                    "record_type": "chamber_flow",
+                    "record_id": f"{session}/{measure}",
+                    "created_at": "2026-11-25T12:00:00Z",
+                    "payload": payload,
+                }
+            )
+        )
+    return lines
+
+
+def write_export(root: Path, lines: list[str], session: str = SESSION) -> Path:
+    path = export_path(root, session)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    return path
+
+
 @pytest.fixture
 def proc_track(tmp_path: Path) -> Path:
     root = tmp_path / "proc_track"
-    (root / "cache").mkdir(parents=True)
-    shutil.copy(FIXTURE_HARNESS, root / "replay_harness.py")
-    (root / "cache" / f"{SESSION}.json").write_text(
-        json.dumps(_session_rows()), encoding="utf-8"
-    )
+    write_export(root, chamber_flow_lines(_session_rows(), SESSION))
     return root
 
 
@@ -123,12 +200,38 @@ def _by_measure(packets: list[Any]) -> dict[str, Any]:
     return {p.source_artifacts[0].metadata["measure"]: p for p in packets}
 
 
-def test_missing_checkout_and_cache_raise(tmp_path: Path) -> None:
-    with pytest.raises(ProcTrackError, match="replay_harness.py"):
-        load_replay_harness(tmp_path)
-    shutil.copy(FIXTURE_HARNESS, tmp_path / "replay_harness.py")
-    with pytest.raises(ProcTrackError, match="fetch_session.py 2026R1"):
+def test_missing_export_raises_with_the_fix(tmp_path: Path) -> None:
+    with pytest.raises(ProcTrackError, match="export_chamber_flow.py 2026R1"):
         import_proc_track(tmp_path, SESSION, _allocator(), archive_dir=tmp_path / "a")
+
+
+def test_importer_never_loads_proc_track_code(tmp_path: Path) -> None:
+    root = tmp_path / "proc_track"
+    write_export(root, chamber_flow_lines(_session_rows(), SESSION))
+    (root / "replay_harness.py").write_text("raise SystemExit('must not run')\n")
+    result = import_proc_track(root, SESSION, _allocator(), archive_dir=tmp_path / "a")
+    assert len(result.packets) == 4
+
+
+def test_bad_and_other_session_records_are_refused_and_counted(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    root = tmp_path / "proc_track"
+    good = chamber_flow_lines(_session_rows(), SESSION)
+    other = chamber_flow_lines(_session_rows(), "2025R1")[0]
+    other = other.replace('"record_id": "2025R1/', '"record_id": "mixed/')
+    broken = json.loads(good[0])
+    broken["record_id"] = "broken"
+    del broken["payload"]["row_rule_ids"]
+    write_export(root, [*good, other, json.dumps(broken), "{not json"])
+    with caplog.at_level("WARNING"):
+        result = import_proc_track(
+            root, SESSION, _allocator(), archive_dir=tmp_path / "a"
+        )
+    assert len(result.packets) == 4
+    assert result.refused == 3
+    assert "session '2025R1', expected '2026R1'" in caplog.text
+    assert "row_rule_ids missing" in caplog.text
 
 
 def test_notable_outcomes_become_leads(proc_track: Path, tmp_path: Path) -> None:

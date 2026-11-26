@@ -279,21 +279,13 @@ def test_ecosystem_is_multi_repo_with_every_repository_named() -> None:
     }
 
 
-def test_proc_track_code_dependency_is_recorded_while_it_exists() -> None:
-    """Fails when the exception is removed, so the map gets updated with it."""
-    importer = (REPO_ROOT / "spec1_bridge" / "proc_track_importer.py").read_text(
-        encoding="utf-8"
-    )
-    runs_proc_track_code = "importlib" in importer and "replay_harness" in importer
-    recorded = [
-        item
-        for item in ecosystem()["code_dependencies"]
-        if (item["from"], item["on"]) == ("newsroom", "proc_track")
-    ]
-    assert runs_proc_track_code
-    assert len(recorded) == 1
-    assert recorded[0]["where"] == "spec1_bridge/proc_track_importer.py"
-    assert recorded[0]["status"] == "exception to remove"
+def test_no_importer_runs_another_repos_code() -> None:
+    """Components exchange data, never code; the map records no exceptions."""
+    assert ecosystem()["code_dependencies"] == []
+    for importer in (REPO_ROOT / "spec1_bridge").glob("*_importer.py"):
+        text = importer.read_text(encoding="utf-8")
+        assert "importlib" not in text, importer.name
+        assert "spec_from_file_location" not in text, importer.name
 
 
 def test_ecosystem_map_points_at_real_files() -> None:

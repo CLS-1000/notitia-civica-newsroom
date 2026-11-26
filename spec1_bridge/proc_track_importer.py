@@ -1,9 +1,18 @@
 """Importer for CLS-1000/proc_track: Oregon Legislature procedural outcomes.
 
 proc_track replays each measure's official OLIS action history
-(MeasureHistoryActions) through its rule table and state machine. This importer
-reads a proc_track checkout offline: the session cache (cache/<session>.json)
-and replay_harness.py. Nothing is fetched from the network.
+(MeasureHistoryActions) through its rule table and state machine, and
+scripts/export_chamber_flow.py writes the results as Ecosystem Exchange
+envelopes (producer proc_track, record_type chamber_flow), one per measure, to
+exports/<session>.chamber_flow.jsonl in the proc_track checkout. This importer
+reads that file. It never imports or runs proc_track's code, and nothing is
+fetched from the network.
+
+Each record carries the replay's result (completed or the halt message, final
+chamber states, history), the corrected rows in ActionDate order paired with
+the rule_ids proc_track's parser emitted for each, and the rows exactly as
+cached. It is stamped with the proc_track commit and the sha256 of
+replay_harness.py and of the session cache.
 
 A measure becomes a lead only when its replay completes and records a notable
 procedural outcome: a veto override, a veto, a line-item veto, or a law that
@@ -19,18 +28,15 @@ sealed payload. Every packet is analysis_tier='rule_based'.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import logging
 import os
 import tempfile
 import uuid
-from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from types import ModuleType
 from typing import Any, Final
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -41,6 +47,7 @@ from newsroom.harlan_eternity.custody import (
 )
 from spec1_bridge.adapters.base_adapter import render_prompt
 from spec1_bridge.contracts import SourceArtifact, Spec1LeadPacket, public_interest
+from spec1_bridge.exchange_reader import EnvelopeStreamError, read_envelope_file
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +61,10 @@ ODATA_HISTORY_URL: Final = (
 )
 # OLIS ActionDate values carry no offset; they are Salem local time.
 OLIS_TIMEZONE: Final = ZoneInfo("America/Los_Angeles")
+
+PRODUCER: Final = "proc_track"
+RECORD_TYPE: Final = "chamber_flow"
+EXPORT_SCRIPT: Final = "scripts/export_chamber_flow.py"
 
 PROC_TRACK_NAMESPACE: Final = uuid.UUID("5d2c8e41-9b7a-5f3e-8c16-0a4b7e29d351")
 
@@ -99,85 +110,76 @@ NOTABLE_RULES: Final[dict[str, Outcome]] = {
 
 
 class ProcTrackError(RuntimeError):
-    """The proc_track checkout or its session cache cannot be used."""
+    """The proc_track export for the session cannot be used."""
 
 
 @dataclass(slots=True)
 class ProcTrackImport:
-    """Outcome of one import. halts are measures proc_track could not replay."""
+    """Outcome of one import. halts are measures proc_track could not replay.
+
+    refused counts export lines that were not valid chamber_flow records or
+    belonged to another session; each one is also logged.
+    """
 
     packets: list[Spec1LeadPacket] = field(default_factory=list)
     halts: dict[str, str] = field(default_factory=dict)
     skipped_known: int = 0
     measures_replayed: int = 0
+    refused: int = 0
 
 
-def load_replay_harness(proc_track_path: Path | str) -> ModuleType:
-    """Load replay_harness.py from a proc_track checkout without touching sys.path."""
-    harness_file = Path(proc_track_path) / "replay_harness.py"
-    if not harness_file.is_file():
-        raise ProcTrackError(f"no replay_harness.py in {proc_track_path}")
-    spec = importlib.util.spec_from_file_location(
-        "_proc_track_replay_harness", harness_file
-    )
-    if spec is None or spec.loader is None:
-        raise ProcTrackError(f"cannot load {harness_file}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    for name in ("replay", "parse_row", "apply_corrections"):
-        if not callable(getattr(module, name, None)):
-            raise ProcTrackError(f"{harness_file} has no {name}()")
-    return module
+def export_path(proc_track_path: Path | str, session: str) -> Path:
+    """Where proc_track's export script writes a session's chamber_flow records."""
+    return Path(proc_track_path) / "exports" / f"{session}.chamber_flow.jsonl"
 
 
-def proc_track_commit(proc_track_path: Path | str) -> str | None:
-    """Return the checkout's HEAD commit, read from .git, or None."""
-    git_dir = Path(proc_track_path) / ".git"
-    try:
-        head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
-        if not head.startswith("ref: "):
-            return head or None
-        ref = head.removeprefix("ref: ")
-        ref_file = git_dir / ref
-        if ref_file.is_file():
-            return ref_file.read_text(encoding="utf-8").strip() or None
-        packed = git_dir / "packed-refs"
-        if packed.is_file():
-            for line in packed.read_text(encoding="utf-8").splitlines():
-                sha, _, name = line.partition(" ")
-                if name == ref:
-                    return sha
-    except OSError:
-        return None
-    return None
-
-
-def load_session_rows(
-    proc_track_path: Path | str, session: str
-) -> tuple[dict[str, list[dict[str, Any]]], str]:
-    """Group a session cache by measure, in cache order. Returns (rows, cache sha256)."""
-    cache_file = Path(proc_track_path) / "cache" / f"{session}.json"
-    try:
-        raw = cache_file.read_bytes()
-    except OSError as error:
+def load_chamber_flows(
+    proc_track_path: Path | str, session: str, result: ProcTrackImport
+) -> list[dict[str, Any]]:
+    """Read and validate the session's export. Returns the payloads, by measure."""
+    path = export_path(proc_track_path, session)
+    if not path.is_file():
         raise ProcTrackError(
-            f"no session cache {cache_file}; run scripts/fetch_session.py {session} "
+            f"no chamber_flow export {path}; run python {EXPORT_SCRIPT} {session} "
             "in the proc_track checkout"
-        ) from error
+        )
     try:
-        rows = json.loads(raw)
-    except ValueError as error:
-        raise ProcTrackError(f"{cache_file} is not valid JSON: {error}") from error
-    if not isinstance(rows, list):
-        raise ProcTrackError(f"{cache_file} is not a list of history rows")
-    by_measure: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for row in rows:
-        if not isinstance(row, dict) or row.get("SessionKey") != session:
+        read = read_envelope_file(path, producer=PRODUCER, record_types={RECORD_TYPE})
+    except EnvelopeStreamError as error:
+        raise ProcTrackError(str(error)) from error
+    result.refused += len(read.refused)
+    payloads: list[dict[str, Any]] = []
+    for envelope in read.envelopes:
+        payload = envelope.payload
+        problem = _payload_problem(payload, session)
+        if problem:
+            result.refused += 1
+            logger.warning(
+                "proc_track record %s refused: %s", envelope.record_id, problem
+            )
             continue
-        by_measure[
-            f"{row.get('MeasurePrefix', '')}{row.get('MeasureNumber', '')}"
-        ].append(row)
-    return dict(by_measure), hashlib.sha256(raw).hexdigest()
+        payloads.append(payload)
+    return sorted(payloads, key=lambda p: str(p["measure"]))
+
+
+def _payload_problem(payload: dict[str, Any], session: str) -> str | None:
+    if payload.get("session") != session:
+        return f"session {payload.get('session')!r}, expected {session!r}"
+    for key, kind in (
+        ("measure", str),
+        ("completed", bool),
+        ("history", list),
+        ("rows", list),
+        ("row_rule_ids", list),
+        ("cached_rows", list),
+    ):
+        if not isinstance(payload.get(key), kind):
+            return f"{key} missing or not a {kind.__name__}"
+    if len(payload["rows"]) != len(payload["row_rule_ids"]):
+        return "rows and row_rule_ids differ in length"
+    if not payload["cached_rows"]:
+        return "no cached rows"
+    return None
 
 
 def history_url(session: str, prefix: str, number: Any) -> str:
@@ -197,21 +199,22 @@ def parse_action_date(value: str) -> datetime:
     return moment.astimezone(UTC)
 
 
-def find_outcome(
-    harness: ModuleType, rows: list[dict[str, Any]], history: list[Any]
-) -> tuple[Outcome, dict[str, Any]] | None:
+def find_outcome(payload: dict[str, Any]) -> tuple[Outcome, dict[str, Any]] | None:
     """Return the most notable outcome the replay recorded and the row behind it.
 
     A rule counts only if the completed replay applied it on that row's date, so
     a row the state machine treated as a no-op cannot become a lead.
     """
-    applied = {(entry[0], entry[4]) for entry in history if len(entry) >= 5}
+    applied = {
+        (entry.get("occurred_at"), entry.get("rule_id"))
+        for entry in payload["history"]
+        if isinstance(entry, dict)
+    }
     best: tuple[Outcome, dict[str, Any]] | None = None
-    for row in rows:
-        emits, _gaps = harness.parse_row(row.get("ActionText") or "")
-        for emit in emits:
-            outcome = NOTABLE_RULES.get(emit.rule_id)
-            if outcome is None or (row.get("ActionDate"), emit.rule_id) not in applied:
+    for row, rule_ids in zip(payload["rows"], payload["row_rule_ids"], strict=True):
+        for rule_id in rule_ids:
+            outcome = NOTABLE_RULES.get(rule_id)
+            if outcome is None or (row.get("ActionDate"), rule_id) not in applied:
                 continue
             if best is None or outcome.score > best[0].score:
                 best = (outcome, row)
@@ -308,33 +311,26 @@ def import_proc_track(
     measures: set[str] | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> ProcTrackImport:
-    """Replay a session from a proc_track checkout and emit leads for notable outcomes.
+    """Read a session's chamber_flow export and emit leads for notable outcomes.
 
     allocate_source_id is called only for leads that are new, so re-running over
-    an unchanged cache allocates no IDs and seals nothing.
+    an unchanged export allocates no IDs and seals nothing.
     """
-    harness = load_replay_harness(proc_track_path)
-    by_measure, cache_sha256 = load_session_rows(proc_track_path, session)
-    commit = proc_track_commit(proc_track_path)
     result = ProcTrackImport()
+    payloads = load_chamber_flows(proc_track_path, session, result)
 
-    for measure in sorted(by_measure):
+    for payload in payloads:
+        measure = str(payload["measure"])
         if measures is not None and measure not in measures:
             continue
-        cached = by_measure[measure]
-        # proc_track rule: ActionDate is the only defensible sort key.
-        ordered = sorted(
-            harness.apply_corrections(cached),
-            key=lambda r: (r.get("ActionDate") or "", r.get("MeasureHistoryId") or 0),
-        )
-        item, halt, _gaps = harness.replay(measure, ordered)
         result.measures_replayed += 1
-        if halt:
+        if not payload["completed"]:
+            halt = str(payload.get("halt") or "halted")
             result.halts[measure] = halt
             logger.info("proc_track halted on %s %s: %s", session, measure, halt)
             continue
 
-        found = find_outcome(harness, ordered, list(item.history))
+        found = find_outcome(payload)
         if found is None:
             continue
         outcome, row = found
@@ -343,6 +339,7 @@ def import_proc_track(
             result.skipped_known += 1
             continue
 
+        cached = payload["cached_rows"]
         excerpt = row.get("ActionText") or ""
         captured_at = clock()
         source_id = allocate_source_id()
@@ -353,7 +350,8 @@ def import_proc_track(
         blob_path, digest = seal_rows(
             evidence_rows, source_id, archive_dir=archive_dir, captured_at=captured_at
         )
-        states = dict(item.states)
+        states = dict(payload.get("final_states") or {})
+        replay_payload = payload.get("replay_payload") or {}
         artifact = SourceArtifact(
             source_id=source_id,
             tier=SOURCE_TIER,
@@ -373,12 +371,15 @@ def import_proc_track(
                 "measure": measure,
                 "outcome": outcome.kind,
                 "final_states": states,
-                "proc_track_commit": commit,
-                "cache_sha256": cache_sha256,
-                "data_corrections": item.payload.get("data_corrections", []),
+                "proc_track_commit": payload.get("proc_track_commit"),
+                "harness_sha256": payload.get("harness_sha256"),
+                "cache_sha256": payload.get("cache_sha256"),
+                "data_corrections": replay_payload.get("data_corrections", []),
             },
         )
-        question, reason = public_interest_for(session, measure, outcome, item.payload)
+        question, reason = public_interest_for(
+            session, measure, outcome, replay_payload
+        )
         result.packets.append(
             Spec1LeadPacket(
                 lead_id=lead_id,
@@ -398,11 +399,13 @@ def import_proc_track(
         )
 
     logger.info(
-        "proc_track %s: %d replayed, %d halted, %d leads, %d already known",
+        "proc_track %s: %d replayed, %d halted, %d leads, %d already known, "
+        "%d records refused",
         session,
         result.measures_replayed,
         len(result.halts),
         len(result.packets),
         result.skipped_known,
+        result.refused,
     )
     return result

@@ -3,7 +3,7 @@
   "architecture": "multi-repo",
   "exchange_schema_version": "1",
   "exchange_schema": "schemas/exchange-v1.schema.json",
-  "envelope_adoption": "defined; spec1_bridge/exchange_reader.py reads envelope streams, but no component emits envelopes yet",
+  "envelope_adoption": "proc_track emits chamber_flow envelopes and the newsroom reads them through spec1_bridge/exchange_reader.py; the other components still use their own formats",
   "components": [
     {
       "id": "spec-1",
@@ -78,16 +78,7 @@
       ]
     }
   ],
-  "code_dependencies": [
-    {
-      "from": "newsroom",
-      "on": "proc_track",
-      "kind": "runtime import: loads replay_harness.py from a proc_track checkout with importlib and runs it",
-      "where": "spec1_bridge/proc_track_importer.py",
-      "status": "exception to remove",
-      "remedy": "proc_track publishes chamber_flow records (envelopes), so the newsroom reads data instead of running proc_track's code"
-    }
-  ],
+  "code_dependencies": [],
   "flows": [
     {
       "from": "spec-1",
@@ -109,7 +100,7 @@
       "from": "proc_track",
       "to": "newsroom",
       "record_type": "chamber_flow",
-      "carrier": "a proc_track checkout read offline: cache/<session>.json and replay_harness.py",
+      "carrier": "exports/<session>.chamber_flow.jsonl in a proc_track checkout, written by proc_track scripts/export_chamber_flow.py (one envelope per measure)",
       "reader": "spec1_bridge/proc_track_importer.py",
       "notes": "Only completed replays with a notable outcome (veto, veto override, line-item veto, law without signature) become leads."
     },

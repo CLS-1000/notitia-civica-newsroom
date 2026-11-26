@@ -839,12 +839,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--proc-track-path",
         default=os.environ.get("PROC_TRACK_PATH"),
-        help="Path to a CLS-1000/proc_track checkout; skipped without one",
+        help="Path to a CLS-1000/proc_track checkout holding exports/"
+        "<session>.chamber_flow.jsonl; skipped without one",
     )
     parser.add_argument(
         "--proc-track-session",
         default=os.environ.get("PROC_TRACK_SESSION"),
-        help="Session to replay from proc_track's cache (default: --session-key)",
+        help="Session to read from proc_track's export (default: --session-key)",
     )
     parser.add_argument(
         "--claim-matcher-cache",
