@@ -30,7 +30,8 @@
         "gatepost",
         "proc_track",
         "lead_hunter",
-        "threat-signal-console"
+        "threat-signal-console",
+        "moby-dork"
       ],
       "title": "Producer",
       "type": "string"

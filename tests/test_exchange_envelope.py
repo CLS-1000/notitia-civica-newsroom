@@ -276,6 +276,7 @@ def test_ecosystem_is_multi_repo_with_every_repository_named() -> None:
         "notitia-civica": "CLS-1000/notitia-civica-ux",
         "lead_hunter": "CLS-1000/lead_hunter",
         "threat-signal-console": "CLS-1000/threat-signal-console",
+        "moby-dork": "CLS-1000/moby-dork",
     }
 
 

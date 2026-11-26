@@ -76,6 +76,14 @@
       "emits": [
         "threat_signal"
       ]
+    },
+    {
+      "id": "moby-dork",
+      "repository": "CLS-1000/moby-dork",
+      "role": "AST-based recon and dork query runner writing harvest_manifest.jsonl and sealed blobs.",
+      "emits": [
+        "harvest_source"
+      ]
     }
   ],
   "code_dependencies": [],
@@ -155,6 +163,14 @@
       "carrier": "data/audit_log.jsonl (OBSERVATION, EVALUATION and VERDICT events)",
       "reader": "spec1_bridge/threat_signal_importer.py",
       "notes": "The newsroom checks the audit log's hash chain itself (a chain, not a signature). Every evaluated signal is kept as an envelope in exchange/threat-signal-console/. ESCALATED and WATCHED signals not called NOISE by an analyst are fetched, sealed and triaged with the research lane. All rule_based. lead_hunter's copies of these signals are skipped by the lead_hunter importer."
+    },
+    {
+      "from": "moby-dork",
+      "to": "newsroom",
+      "record_type": "harvest_source",
+      "carrier": "harvest_manifest.jsonl plus sealed blobs on disk",
+      "reader": "spec1_bridge/moby_runner.py",
+      "notes": "Each manifest entry is SHA-256 verified against its blob on disk before registration in source_registry as tier_4_unverified; verified entries can also be emitted as ExchangeEnvelope v1 records via --emit-envelopes."
     }
   ]
 }
