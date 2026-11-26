@@ -70,9 +70,4 @@ jobs:
       - name: Ruff
         run: uv run ruff check .
       - name: Pytest
-        # Deselected: fails identically on develop at 6f0c29b (Spec1LeadPacket
-        # built without timestamp, source_artifacts, verbatim_excerpts). Remove
-        # this line in the PR that fixes it.
-        run: >-
-          uv run pytest -q
-          --deselect tests/test_model_config.py::test_mycroft_enricher_sets_num_ctx_and_rejects_server_truncation
+        run: uv run pytest -q
