@@ -271,8 +271,8 @@ def test_where_bills_died_counts_from_sealed_rows(
          "House Revenue"),
         ("H", "Referred to Transportation then to Ways and Means by order of the Speaker.",
          "House Transportation"),
-        ("S", "Referral to Revenue rescinded by order of President. Referred to Tax "
-              "Expenditures by prior then to Ways and Means by order of the President.",
+        ("S", ("Referral to Revenue rescinded by order of President. Referred to Tax "
+              "Expenditures by prior then to Ways and Means by order of the President."),
          "Senate Tax Expenditures"),
         ("H", "Referred to Ways and Means by prior reference.", "Joint Ways and Means"),
     ],
