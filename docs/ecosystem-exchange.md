@@ -45,6 +45,9 @@ repository's code.
   `chamber_flow` envelope per measure to `exports/<session>.chamber_flow.jsonl`,
   and `spec1_bridge/proc_track_importer.py` reads that file through
   `spec1_bridge/exchange_reader.py`. It no longer loads `replay_harness.py`.
+- gatepost's packs are read as data by `spec1_bridge/gatepost_importer.py`,
+  which checks the gp-canon/1 format and seals itself, and wraps every finding
+  as a `decision_record` envelope with its verification status.
 - The other importers still read their producer's own format, such as
   `spec1_intelligence.jsonl` or `pdx1_signals.jsonl`. `schemas/ecosystem.json`
   lists the current format and the envelope's `record_type` for each flow.
@@ -103,7 +106,8 @@ read-only too.
    by URL instead of embedding them.
 5. **Include the evidence a consumer needs.** The newsroom seals a record's
    source before it can become a lead, so a record with no source URL is never
-   imported. This is why `gatepost brief` Markdown is not imported today.
+   imported. gatepost's evidence files carry their OLIS query URLs, which is
+   what lets its findings become leads.
 6. **Never put secrets in a payload:** no API keys, tokens or credentials.
 7. **Mark what is unverified.** A model's hypothesis or classification goes in
    a field named for what it is (spec-1 uses `hypothesis` and

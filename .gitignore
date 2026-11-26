@@ -8,6 +8,7 @@ __pycache__/
 
 # Sealed evidence is preserved outside version control
 archive/
+exchange/
 
 # Locally unpacked test dependencies (scripts/bootstrap_test_pgvector.sh)
 .pgdev/
