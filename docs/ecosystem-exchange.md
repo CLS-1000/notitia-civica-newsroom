@@ -48,6 +48,9 @@ repository's code.
 - gatepost's packs are read as data by `spec1_bridge/gatepost_importer.py`,
   which checks the gp-canon/1 format and seals itself, and wraps every finding
   as a `decision_record` envelope with its verification status.
+- lead_hunter's ledger (`data/ledger.jsonl`) is read by
+  `spec1_bridge/lead_hunter_importer.py`, which wraps every scored lead as a
+  `lead` envelope.
 - The other importers still read their producer's own format, such as
   `spec1_intelligence.jsonl` or `pdx1_signals.jsonl`. `schemas/ecosystem.json`
   lists the current format and the envelope's `record_type` for each flow.
