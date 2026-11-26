@@ -3,7 +3,7 @@
   "architecture": "multi-repo",
   "exchange_schema_version": "1",
   "exchange_schema": "schemas/exchange-v1.schema.json",
-  "envelope_adoption": "defined; no component emits or consumes envelopes yet",
+  "envelope_adoption": "defined; spec1_bridge/exchange_reader.py reads envelope streams, but no component emits envelopes yet",
   "components": [
     {
       "id": "spec-1",
@@ -33,11 +33,10 @@
     {
       "id": "gatepost",
       "repository": "CLS-1000/gatepost",
-      "role": "Produces 'gatepost brief' Markdown summaries of signals.",
+      "role": "Writes gp-canon/1 decision records: hash-chained JSON Lines findings with Ed25519-signed seals, an anchor, and evidence files that carry their source URLs. Its Oregon veto-field pack backs the Oregon measure counter page.",
       "emits": [
-        "brief"
-      ],
-      "repository_note": "Named by the maintainer. No file or commit in this repo mentions it."
+        "decision_record"
+      ]
     },
     {
       "id": "newsroom",
@@ -54,13 +53,29 @@
     },
     {
       "id": "notitia-civica",
-      "repository": "CLS-1000/notitia-civica",
+      "repository": "CLS-1000/notitia-civica-ux",
       "role": "The public publication and live site. It holds hand-published briefs, explainers, methodology and the source register, and it receives the newsroom's built reader pages.",
       "emits": [],
       "source_in_newsroom": [
         "web_public/"
       ],
-      "source_in_newsroom_note": "web_public/ is the Astro source for the verified-article pages. It is built in the newsroom repo, and moving the build onto the live site is a manual step for the maintainer (NC_DESK_TEAM_PROMPT.md). It is not a copy of CLS-1000/notitia-civica, which has no Astro project."
+      "source_in_newsroom_note": "web_public/ is the Astro source for the verified-article pages. It is built in the newsroom repo, and newsroom/penfield_desk/deploy.py copies the build into CLS-1000/notitia-civica-ux and pushes it."
+    },
+    {
+      "id": "lead_hunter",
+      "repository": "CLS-1000/lead_hunter",
+      "role": "Topic-driven lead collector. An append-only JSONL ledger (data/ledger.jsonl) records each lead's URL, snippet, rule-based score and tier.",
+      "emits": [
+        "lead"
+      ]
+    },
+    {
+      "id": "threat-signal-console",
+      "repository": "CLS-1000/threat-signal-console",
+      "role": "Cyber threat signal triage through four gates (ESCALATED, WATCHED, DROPPED), with analyst verdicts in a hash-chained audit log (data/audit_log.jsonl).",
+      "emits": [
+        "threat_signal"
+      ]
     }
   ],
   "code_dependencies": [
@@ -101,18 +116,10 @@
     {
       "from": "gatepost",
       "to": "newsroom",
-      "record_type": "brief",
-      "carrier": "'gatepost brief' Markdown",
+      "record_type": "decision_record",
+      "carrier": "a gp-canon/1 chain directory (chain/seg-*.jsonl, chain/evidence/, anchor.json)",
       "reader": null,
-      "notes": "Not imported: signal lines name a source but carry no URL, so nothing can be sealed. An envelope payload with source URLs would make this flow possible."
-    },
-    {
-      "from": "spec-1",
-      "to": "notitia-civica",
-      "record_type": "brief",
-      "carrier": "Markdown briefs (briefs/spec1_brief_YYYY-MM-DD.md) and briefs/brief_index.jsonl in CLS-1000/notitia-civica",
-      "reader": null,
-      "notes": "Per the CLS-1000/notitia-civica README. Published as written; this repo is not involved."
+      "notes": "Not imported yet. Each finding names a subject and an evidence digest; the evidence file carries OLIS query URLs that can be sealed."
     },
     {
       "from": "newsroom",
@@ -138,9 +145,25 @@
       "record_type": null,
       "carrier": "the built web_public/ site (astro build output)",
       "reader": null,
-      "writer": "web_public/",
-      "notes": "Manual: the maintainer moves the build onto the live site. Nothing in this repo pushes to CLS-1000/notitia-civica.",
+      "writer": "newsroom/penfield_desk/deploy.py",
+      "notes": "The Penfield Desk deploy builds web_public/, copies only the build into a CLS-1000/notitia-civica-ux checkout and pushes it. It is the only publisher to the site.",
       "envelope_applies": false
+    },
+    {
+      "from": "lead_hunter",
+      "to": "newsroom",
+      "record_type": "lead",
+      "carrier": "data/ledger.jsonl (lead_observed and lead_scored events)",
+      "reader": null,
+      "notes": "Not imported yet."
+    },
+    {
+      "from": "threat-signal-console",
+      "to": "newsroom",
+      "record_type": "threat_signal",
+      "carrier": "data/audit_log.jsonl (OBSERVATION, EVALUATION and VERDICT events)",
+      "reader": null,
+      "notes": "Not imported yet. lead_hunter also reads these signals; the newsroom will read them from threat-signal-console directly."
     }
   ]
 }

@@ -39,7 +39,14 @@ SCHEMA_PATH: Final = (
 JSON_SCHEMA_DIALECT: Final = "https://json-schema.org/draft/2020-12/schema"
 
 Producer = Literal[
-    "spec-1", "pdx-1i", "notitia-civica", "newsroom", "gatepost", "proc_track"
+    "spec-1",
+    "pdx-1i",
+    "notitia-civica",
+    "newsroom",
+    "gatepost",
+    "proc_track",
+    "lead_hunter",
+    "threat-signal-console",
 ]
 PRODUCERS: Final[tuple[str, ...]] = get_args(Producer)
 

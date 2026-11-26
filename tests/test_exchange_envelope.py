@@ -273,7 +273,9 @@ def test_ecosystem_is_multi_repo_with_every_repository_named() -> None:
         "proc_track": "CLS-1000/proc_track",
         "gatepost": "CLS-1000/gatepost",
         "newsroom": "CLS-1000/notitia-civica-newsroom",
-        "notitia-civica": "CLS-1000/notitia-civica",
+        "notitia-civica": "CLS-1000/notitia-civica-ux",
+        "lead_hunter": "CLS-1000/lead_hunter",
+        "threat-signal-console": "CLS-1000/threat-signal-console",
     }
 
 

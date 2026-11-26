@@ -10,9 +10,10 @@ record it is, its ID, and when it was made. The record itself goes in
   (JSON Schema 2020-12, generated from the model)
 - Component map: [`schemas/ecosystem.json`](../schemas/ecosystem.json)
 
-> **Status.** Version 1 is defined, but no component emits or consumes it yet.
-> Today each producer still writes its own format, and this repo's importers
-> read those formats directly. `schemas/ecosystem.json` lists both the current
+> **Status.** Version 1 is defined, and `spec1_bridge/exchange_reader.py` reads
+> envelope streams, but no component emits envelopes yet. Today each producer
+> still writes its own format, and this repo's importers read those formats
+> directly. `schemas/ecosystem.json` lists both the current
 > format and the envelope's `record_type` for each flow, so components can
 > adopt the envelope one at a time.
 
@@ -25,9 +26,11 @@ The ecosystem is several repositories, each owned and released on its own:
 | `spec-1` | `CLS-1000/spec-1` | OSINT intelligence engine |
 | `pdx-1i` | `CLS-1000/pdx-1i` | Oregon and Washington civic records monitor |
 | `proc_track` | `CLS-1000/proc_track` | Oregon Legislature procedural replay |
-| `gatepost` | `CLS-1000/gatepost` | Signal briefs (repository named by the maintainer; nothing in this repo mentions it yet) |
+| `gatepost` | `CLS-1000/gatepost` | gp-canon/1 decision records: hash-chained findings with signed seals |
+| `lead_hunter` | `CLS-1000/lead_hunter` | Topic-driven lead collector with a JSONL ledger |
+| `threat-signal-console` | `CLS-1000/threat-signal-console` | Cyber threat signal triage with a hash-chained audit log |
 | `newsroom` | `CLS-1000/notitia-civica-newsroom` | Custody, triage, editorial desk, sign-off, export |
-| `notitia-civica` | `CLS-1000/notitia-civica` | The public publication and live site |
+| `notitia-civica` | `CLS-1000/notitia-civica-ux` | The public publication and live site |
 
 **The architectural requirement:** components exchange data, never code. A
 component reads another's output as files or streams (in time, as
@@ -48,15 +51,12 @@ has reviewed.
   outcomes as `chamber_flow` records, and the newsroom should read those
   instead. `schemas/ecosystem.json` records it under `code_dependencies`.
 
-**`web_public/` and `CLS-1000/notitia-civica`.** `web_public/` in this repo is
+**`web_public/` and `CLS-1000/notitia-civica-ux`.** `web_public/` in this repo is
 the Astro source for the reader pages of signed, verified articles. The
-newsroom's exporter writes its data, and the site is built here. Moving that
-build onto the live site in `CLS-1000/notitia-civica` is a manual step for the
-maintainer; nothing in this repo pushes there. `web_public/` is not a copy of
-that repository: `CLS-1000/notitia-civica` has no Astro project, and it holds
-the publication's own hand-published briefs, explainers, methodology and
-source register. spec-1's daily briefs land there directly, without passing
-through this repo.
+newsroom's exporter writes its data, and the site is built here. The Penfield
+Desk deploy (`newsroom/penfield_desk/deploy.py`) exports, builds, copies the
+build into a checkout of `CLS-1000/notitia-civica-ux` and pushes it. It is the
+only publisher to the site; spec-1 no longer publishes there.
 
 ## Wire format
 
@@ -70,7 +70,7 @@ JSON Lines: one envelope per line, with no blank lines between them.
 | Field | Type | Rule |
 |---|---|---|
 | `schema_version` | string | Always `"1"`. If it's missing, it's read as `"1"`. Any other value is refused. |
-| `producer` | string | One of `spec-1`, `pdx-1i`, `notitia-civica`, `newsroom`, `gatepost`, `proc_track`. |
+| `producer` | string | One of `spec-1`, `pdx-1i`, `notitia-civica`, `newsroom`, `gatepost`, `proc_track`, `lead_hunter`, `threat-signal-console`. |
 | `record_type` | string | snake_case, 1–64 characters, e.g. `intelligence`, `campaign_finance`, `chamber_flow`, `brief`. |
 | `record_id` | string | 1–256 characters. The producer's own stable ID for the record. |
 | `created_at` | string | RFC 3339 date-time **with an offset**. Times with no offset are refused. Other offsets are converted to UTC. Python writes UTC as `Z`. |
@@ -120,13 +120,34 @@ read-only too.
    whose shape you don't know.
 4. De-duplicate on `(producer, record_id)`.
 
+## Reading a stream
+
+`spec1_bridge/exchange_reader.py` does the consumer's checks for a JSON Lines
+file from one producer:
+
+```python
+from spec1_bridge.exchange_reader import read_envelope_file
+
+result = read_envelope_file(path, producer="proc_track", record_types={"chamber_flow"})
+result.envelopes   # validated, de-duplicated on (producer, record_id)
+result.refused     # {line number: reason}; each refusal is also logged
+```
+
+A bad line never stops the read and is never dropped silently: it is counted
+in `refused` with its reason (`invalid`, `wrong_producer`,
+`unhandled_record_type` or `duplicate`).
+
 ## Versioning
 
-Version 1 is fixed. Any change to the envelope itself, including adding an
+Version 1 is fixed. Any change to the envelope's fields, including adding an
 optional field, becomes version 2: a new model, a new
 `schemas/exchange-v2.schema.json`, and a period when consumers accept both
 versions. Changes to a payload are versioned through `record_type`, not
 through the envelope.
+
+Adding a component to the `producer` list is not a field change and stays in
+version 1. `lead_hunter` and `threat-signal-console` were added this way,
+before any component emitted version 1.
 
 ## Keeping the schema in sync
 

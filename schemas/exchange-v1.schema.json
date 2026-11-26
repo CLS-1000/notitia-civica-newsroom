@@ -28,7 +28,9 @@
         "notitia-civica",
         "newsroom",
         "gatepost",
-        "proc_track"
+        "proc_track",
+        "lead_hunter",
+        "threat-signal-console"
       ],
       "title": "Producer",
       "type": "string"
