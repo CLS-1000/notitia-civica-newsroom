@@ -51,6 +51,9 @@ repository's code.
 - lead_hunter's ledger (`data/ledger.jsonl`) is read by
   `spec1_bridge/lead_hunter_importer.py`, which wraps every scored lead as a
   `lead` envelope.
+- threat-signal-console's `data/audit_log.jsonl` is read by
+  `spec1_bridge/threat_signal_importer.py`, which checks its hash chain and
+  wraps every evaluated signal as a `threat_signal` envelope.
 - The other importers still read their producer's own format, such as
   `spec1_intelligence.jsonl` or `pdx1_signals.jsonl`. `schemas/ecosystem.json`
   lists the current format and the envelope's `record_type` for each flow.
