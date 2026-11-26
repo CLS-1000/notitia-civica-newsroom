@@ -256,6 +256,48 @@ def test_where_bills_died_counts_from_sealed_rows(
         assert record.provenance["sealed_sha256"] == session.source["raw_sha256"]
 
 
+@pytest.mark.parametrize(
+    ("chamber", "text", "committee"),
+    [
+        ("S", "Referred to Natural Resources and Wildfire, then Ways and Means.",
+         "Senate Natural Resources and Wildfire"),
+        ("S", "Referred to Natural Resources and Wildfire, then Judiciary, then Ways and Means.",
+         "Senate Natural Resources and Wildfire"),
+        ("S", "Referred to Veterans, Emergency Management, Federal and World Affairs, then Ways and Means.",
+         "Senate Veterans, Emergency Management, Federal and World Affairs"),
+        ("H", "Referred to Revenue by order of Speaker and then Ways and Means by prior reference.",
+         "House Revenue"),
+        ("H", "Referred to Revenue by prior reference and then Ways and Means .",
+         "House Revenue"),
+        ("H", "Referred to Transportation then to Ways and Means by order of the Speaker.",
+         "House Transportation"),
+        ("S", ("Referral to Revenue rescinded by order of President. Referred to Tax "
+              "Expenditures by prior then to Ways and Means by order of the President."),
+         "Senate Tax Expenditures"),
+        ("H", "Referred to Ways and Means by prior reference.", "Joint Ways and Means"),
+    ],
+)  # fmt: skip
+def test_sequential_referral_counts_under_the_first_committee(
+    chamber: str, text: str, committee: str
+) -> None:
+    row = _row("2025R1", "SB", 1, chamber, "2025-01-13", text)
+    found = oregon_session.committee_of([row])
+    assert found is not None and found[0] == committee
+
+
+def test_a_later_referral_moves_the_measure_on() -> None:
+    rows = [
+        _row("2025R1", "SB", 1, "S", "2025-01-13",
+             "Referred to Education, then Ways and Means."),
+        _row("2025R1", "SB", 1, "S", "2025-04-01",
+             "Recommendation: Do pass and be referred to Ways and Means by prior reference."),
+        _row("2025R1", "SB", 1, "S", "2025-04-01",
+             "Referred to Ways and Means by prior reference."),
+    ]  # fmt: skip
+    found = oregon_session.committee_of(rows)
+    assert found is not None and found[0] == "Joint Ways and Means"
+
+
 def test_top_committees_ranks_and_shares(
     db: Conn, tmp_path: Path, archive: Path
 ) -> None:

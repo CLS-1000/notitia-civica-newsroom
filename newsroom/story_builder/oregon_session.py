@@ -42,10 +42,21 @@ COMPILED_BY: Final = (
 LEFT_IN_COMMITTEE: Final = "In committee upon adjournment."
 TOP_N: Final = 10
 TIME_TO_LAW_THRESHOLD: Final = 0.10
+# Bumped when committee attribution changes, so a rebuild adds a new candidate
+# beside the old one instead of colliding with its key.
+COMMITTEE_KEY_VERSION: Final = "v2"
 _REFERRAL: Final = re.compile(
     r"Referred to (?:the )?(.+?)"
     r"(?: with subsequent referral to .*?| by prior reference"
     r"| by order of (?:the )?(?:President|Speaker))?\.(?:\s|$)"
+)
+# A sequential referral names the first committee, then the next ones:
+# "Natural Resources and Wildfire, then Ways and Means", "Revenue by order of
+# Speaker and then Ways and Means by prior reference". The measure sits in the
+# first one until OLIS records a later "Referred to ... by prior reference".
+_SEQUENTIAL_TAIL: Final = re.compile(
+    r"(?:,\s*then\b|\s+(?:and\s+)?then\b|\s+by\s+(?:order\s+of|prior)\b).*$",
+    re.IGNORECASE,
 )
 _CHAPTER: Final = re.compile(r"Chapter \d+, \(?\d{4} Laws")
 _CHAMBERS: Final = {"H": "House", "S": "Senate"}
@@ -117,7 +128,7 @@ def committee_of(
     found: tuple[str, dict[str, Any]] | None = None
     for row in actions:
         for match in _REFERRAL.finditer(row["ActionText"]):
-            name = match.group(1).strip()
+            name = _SEQUENTIAL_TAIL.sub("", match.group(1)).strip()
             if "desk" in name.lower():
                 continue
             if name.startswith(("Joint", "Ways and Means")):
@@ -180,7 +191,9 @@ def _method_caveats(session: Session) -> list[str]:
             "A measure's committee is the one named in its last 'Referred to …' action. "
             "Ways and Means and committees named 'Joint …' are joint committees, counted "
             "once whichever chamber recorded the referral. Subcommittee assignments count "
-            "under the parent committee."
+            "under the parent committee. A sequential referral ('X, then Ways and Means') "
+            "counts under the first committee named, until a later 'Referred to …' action "
+            "moves the measure on."
         ),
         (
             "Where a measure stopped says nothing about why it stopped; these records do "
@@ -276,7 +289,10 @@ def where_bills_died(session: Session) -> Candidate:
                 records.append(_ref(session, item.measure, row))
     lead = ranked[0]
     return Candidate(
-        key=f"{BUILDER}:{session.key}:{session.source['raw_sha256'][:16]}:where-bills-died",
+        key=(
+            f"{BUILDER}:{COMMITTEE_KEY_VERSION}:{session.key}:"
+            f"{session.source['raw_sha256'][:16]}:where-bills-died"
+        ),
         trigger_kind="comparison",
         stage="synthesis",
         title=f"Oregon {session.key}: where measures stopped, committee by committee",
@@ -368,7 +384,10 @@ def top_committees(session: Session, top: int = TOP_N) -> Candidate:
             attached.add(record_id(i.adjournment))
             records.append(_ref(session, i.measure, i.adjournment))
     return Candidate(
-        key=f"{BUILDER}:{session.key}:{session.source['raw_sha256'][:16]}:top-{top}-committees",
+        key=(
+            f"{BUILDER}:{COMMITTEE_KEY_VERSION}:{session.key}:"
+            f"{session.source['raw_sha256'][:16]}:top-{top}-committees"
+        ),
         trigger_kind="comparison",
         stage="reference",
         title=f"Oregon {session.key}: the {len(ranked)} committees that held the most measures at adjournment",
