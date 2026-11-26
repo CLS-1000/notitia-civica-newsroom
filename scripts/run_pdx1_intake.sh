@@ -33,9 +33,9 @@ fi
   --pdx1-origin-sidecar "$PDX1_ORIGIN_SIDECAR_PATH" \
   >> "$LOG_DIR/pdx1_dry_run.jsonl"
 
-# Live pdx-1i intake + triage (uncomment once ready for live ledger writes):
-# "${RUNNER[@]}" -m spec1_bridge.mycroft_triage \
-#   --pdx1-min-priority ELEVATED \
-#   --pdx1-store "$PDX1_STORE_PATH" \
-#   --pdx1-origin-sidecar "$PDX1_ORIGIN_SIDECAR_PATH" \
-#   >> "$LOG_DIR/pdx1_intake.jsonl"
+# Live pdx-1i intake + triage
+"${RUNNER[@]}" -m spec1_bridge.mycroft_triage \
+  --pdx1-min-priority ELEVATED \
+  --pdx1-store "$PDX1_STORE_PATH" \
+  --pdx1-origin-sidecar "$PDX1_ORIGIN_SIDECAR_PATH" \
+  >> "$LOG_DIR/pdx1_intake.jsonl"
