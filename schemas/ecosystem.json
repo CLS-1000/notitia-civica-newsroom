@@ -145,8 +145,8 @@
       "to": "newsroom",
       "record_type": "lead",
       "carrier": "data/ledger.jsonl (lead_observed and lead_scored events)",
-      "reader": null,
-      "notes": "Not imported yet."
+      "reader": "spec1_bridge/lead_hunter_importer.py",
+      "notes": "Every scored lead is kept as an envelope in exchange/lead_hunter/leads.jsonl. Leads lead_hunter discarded and leads it took from threat-signal-console are not made into newsroom leads; the rest are fetched and sealed, tiered by the newsroom from their host (government hosts primary, else secondary), and triaged with the research lane, so secondary-only leads wait for a primary source. All rule_based."
     },
     {
       "from": "threat-signal-console",

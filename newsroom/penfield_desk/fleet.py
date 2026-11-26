@@ -199,6 +199,17 @@ def _proc_track(env: Mapping[str, str]) -> Runner:
     return run
 
 
+def _lead_hunter(env: Mapping[str, str]) -> Runner:
+    def run(conn: psycopg.Connection[Any]) -> RunOutcome:
+        from spec1_bridge.mycroft_triage import run_lead_hunter
+
+        return _report(
+            run_lead_hunter(env["LEAD_HUNTER_LEDGER_PATH"], conn, _enricher())
+        )
+
+    return run
+
+
 def _gatepost(env: Mapping[str, str]) -> Runner:
     def run(conn: psycopg.Connection[Any]) -> RunOutcome:
         from spec1_bridge.mycroft_triage import run_gatepost
@@ -327,6 +338,14 @@ ENGINES: Final[tuple[Engine, ...]] = (
         factory=_proc_track,
     ),
     Engine(
+        "lead_hunter_importer",
+        "lead_hunter",
+        "importer",
+        "Investigations",
+        requires=("LEAD_HUNTER_LEDGER_PATH",),
+        factory=_lead_hunter,
+    ),
+    Engine(
         "gatepost_importer",
         "gatepost",
         "importer",
@@ -371,6 +390,7 @@ DOMAIN_FAMILIES: Final[Mapping[str, str]] = {
     "narrative_integrity": "Disinfo",
     "border_crossings": "Travel",
     "hydrology": "Nature",
+    "investigations": "Investigations",
 }
 FAMILIES: Final = (
     "Civic",

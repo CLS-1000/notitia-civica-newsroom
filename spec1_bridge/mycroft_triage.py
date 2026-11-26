@@ -63,6 +63,8 @@ from spec1_bridge.gatepost_importer import (
     import_gatepost,
     pinned_keys,
 )
+from spec1_bridge.lead_hunter_importer import SUBJECT_DOMAIN as LEAD_HUNTER_DOMAIN
+from spec1_bridge.lead_hunter_importer import LeadHunterError, import_lead_hunter
 from spec1_bridge.moby_runner import INSERT_SOURCE, Connection, allocate_source_id
 from spec1_bridge.pdx1_importer import SUBJECT_DOMAIN as PDX1_DOMAIN
 from spec1_bridge.pdx1_importer import import_pdx1_signals
@@ -759,14 +761,37 @@ def run_gatepost(
     )
     if imported.records:
         chain_id = imported.records[0].record_id.rsplit("/", 1)[0]
-        records_dir.mkdir(parents=True, exist_ok=True)
-        out = records_dir / f"{chain_id.replace('/', '_')}.decision_records.jsonl"
-        out.write_text(
-            "".join(item.to_json() + "\n" for item in imported.records),
-            encoding="utf-8",
-        )
-        logger.info("gatepost: %d records written to %s", len(imported.records), out)
+        name = f"{chain_id.replace('/', '_')}.decision_records.jsonl"
+        write_envelopes(imported.records, records_dir / name)
     return triage_packets(imported.packets, GATEPOST_DOMAIN, conn, enricher)
+
+
+LEAD_HUNTER_RECORDS: Final = Path("exchange/lead_hunter/leads.jsonl")
+
+
+def write_envelopes(records: Sequence[Any], out: Path) -> None:
+    """Rewrite out with one envelope per line, so it always matches the source."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(item.to_json() + "\n" for item in records), encoding="utf-8")
+    logger.info("%d records written to %s", len(records), out)
+
+
+def run_lead_hunter(
+    ledger_path: str,
+    conn: Connection,
+    enricher: OllamaEnricher,
+    records_out: Path = LEAD_HUNTER_RECORDS,
+) -> TriageReport:
+    """Import lead_hunter's ledger; leads with only secondary sources go to research."""
+    imported = import_lead_hunter(
+        ledger_path,
+        lambda: allocate_source_id(conn),
+        is_known=_known_lead(conn),
+    )
+    write_envelopes(imported.records, records_out)
+    return triage_packets(
+        imported.packets, LEAD_HUNTER_DOMAIN, conn, enricher, research_lane=True
+    )
 
 
 def run_claim_matcher(
@@ -888,6 +913,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Session to read from proc_track's export (default: --session-key)",
     )
     parser.add_argument(
+        "--lead-hunter-ledger",
+        default=os.environ.get("LEAD_HUNTER_LEDGER_PATH"),
+        help="Path to lead_hunter's data/ledger.jsonl; skipped without one",
+    )
+    parser.add_argument(
         "--gatepost-pack",
         default=os.environ.get("GATEPOST_PACK_PATH"),
         help="Path to a gatepost gp-canon/1 pack (chain/ and anchor.json); "
@@ -1000,6 +1030,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             except ProcTrackError as error:
                 logger.error("proc_track import failed: %s", error)
+                return 1
+        if args.lead_hunter_ledger and not args.proc_track_only:
+            try:
+                reports["lead_hunter_importer"] = run_lead_hunter(
+                    args.lead_hunter_ledger, conn, enricher
+                )
+            except LeadHunterError as error:
+                logger.error("lead_hunter import failed: %s", error)
                 return 1
         if args.gatepost_pack and not args.proc_track_only:
             try:
