@@ -47,6 +47,7 @@ Producer = Literal[
     "proc_track",
     "lead_hunter",
     "threat-signal-console",
+    "moby-dork",
 ]
 PRODUCERS: Final[tuple[str, ...]] = get_args(Producer)
 

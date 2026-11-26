@@ -41,6 +41,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     ValidationError,
 )
 
@@ -51,6 +52,7 @@ from newsroom.harlan_eternity.custody import (
     validate_source_id,
     validate_tier,
 )
+from spec1_bridge.exchange import ExchangeEnvelope, Producer
 
 MOBY_SOURCE_TIER = "tier_4_unverified"
 
@@ -183,6 +185,41 @@ class RunReport:
     registered: list[str] = field(default_factory=list)
     already_registered: list[str] = field(default_factory=list)
     rejected: list[Rejection] = field(default_factory=list)
+    envelopes: list[ExchangeEnvelope] = field(default_factory=list)
+
+
+def entry_to_envelope(
+    entry: SourceEntry, source_id: str | None = None
+) -> ExchangeEnvelope:
+    """Wrap a verified manifest entry in an ExchangeEnvelope v1."""
+    resolved_id = source_id or entry.source_id
+    producer: Producer = "moby-dork" if entry.source_id is None else "newsroom"
+    record_id = resolved_id or f"{entry.domain}:{entry.raw_sha256[:16]}"
+    payload: dict[str, JsonValue] = {
+        "source_id": resolved_id,
+        "domain": entry.domain,
+        "url": entry.url,
+        "tier": entry.tier,
+        "raw_sha256": entry.raw_sha256,
+        "archive_path": entry.archive_path,
+        "analysis_tier": "rule_based",
+    }
+    return ExchangeEnvelope(
+        producer=producer,
+        record_type="harvest_source",
+        record_id=record_id,
+        created_at=entry.retrieved_at,
+        payload=payload,
+    )
+
+
+def write_envelopes(envelopes: list[ExchangeEnvelope], output_path: Path) -> int:
+    """Write envelopes as JSON Lines. Returns the number of lines written."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8") as handle:
+        for envelope in envelopes:
+            handle.write(envelope.to_json() + "\n")
+    return len(envelopes)
 
 
 def _resolve_blob(entry: SourceEntry, base_dir: Path) -> Path:
@@ -313,6 +350,7 @@ def run_manifest(
                 report.registered.append(source_id)
             else:
                 report.already_registered.append(source_id)
+            report.envelopes.append(entry_to_envelope(entry, source_id))
 
     return report
 
@@ -331,6 +369,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="directory archive_path is relative to (default: current directory)",
     )
+    parser.add_argument(
+        "--emit-envelopes",
+        type=Path,
+        default=None,
+        help="optional path to write verified ExchangeEnvelope JSONL records",
+    )
     args = parser.parse_args(argv)
 
     if not args.dsn:
@@ -338,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
 
     with psycopg.connect(args.dsn) as conn:
         report = run_manifest(args.manifest, conn, args.base_dir)
+    if args.emit_envelopes is not None:
+        write_envelopes(report.envelopes, args.emit_envelopes)
 
     print(
         f"registered={len(report.registered)} "
