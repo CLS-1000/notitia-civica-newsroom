@@ -57,6 +57,12 @@ from spec1_bridge.adapters.federal_civic import FederalCivicAdapter
 from spec1_bridge.adapters.oregon_civic import OregonCivicAdapter
 from spec1_bridge.adapters.supply_chain import SupplyChainAdapter
 from spec1_bridge.contracts import SourceArtifact, Spec1LeadPacket
+from spec1_bridge.gatepost_importer import SUBJECT_DOMAIN as GATEPOST_DOMAIN
+from spec1_bridge.gatepost_importer import (
+    GatepostError,
+    import_gatepost,
+    pinned_keys,
+)
 from spec1_bridge.moby_runner import INSERT_SOURCE, Connection, allocate_source_id
 from spec1_bridge.pdx1_importer import SUBJECT_DOMAIN as PDX1_DOMAIN
 from spec1_bridge.pdx1_importer import import_pdx1_signals
@@ -729,6 +735,40 @@ def run_proc_track(
     return triage_packets(imported.packets, "oregon_civic", conn, enricher)
 
 
+GATEPOST_RECORDS_DIR: Final = Path("exchange/gatepost")
+
+
+def run_gatepost(
+    pack_dir: str,
+    public_keys: str | None,
+    conn: Connection,
+    enricher: OllamaEnricher,
+    records_dir: Path = GATEPOST_RECORDS_DIR,
+) -> TriageReport:
+    """Check a gatepost pack, keep every finding as a record, triage its leads.
+
+    Every finding, verified or not, is written as an ExchangeEnvelope line to
+    records_dir/<chain_id>.decision_records.jsonl (rewritten each run, so it
+    always matches the pack). Only verified field_changed findings are leads.
+    """
+    imported = import_gatepost(
+        pack_dir,
+        pinned_keys(public_keys),
+        lambda: allocate_source_id(conn),
+        is_known=_known_lead(conn),
+    )
+    if imported.records:
+        chain_id = imported.records[0].record_id.rsplit("/", 1)[0]
+        records_dir.mkdir(parents=True, exist_ok=True)
+        out = records_dir / f"{chain_id.replace('/', '_')}.decision_records.jsonl"
+        out.write_text(
+            "".join(item.to_json() + "\n" for item in imported.records),
+            encoding="utf-8",
+        )
+        logger.info("gatepost: %d records written to %s", len(imported.records), out)
+    return triage_packets(imported.packets, GATEPOST_DOMAIN, conn, enricher)
+
+
 def run_claim_matcher(
     cache_path: str | Path,
     conn: Connection,
@@ -848,6 +888,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Session to read from proc_track's export (default: --session-key)",
     )
     parser.add_argument(
+        "--gatepost-pack",
+        default=os.environ.get("GATEPOST_PACK_PATH"),
+        help="Path to a gatepost gp-canon/1 pack (chain/ and anchor.json); "
+        "skipped without one",
+    )
+    parser.add_argument(
+        "--gatepost-pubkeys",
+        default=os.environ.get("GATEPOST_PUBKEYS"),
+        help="Comma-separated Ed25519 public keys (hex) to verify gatepost seals, "
+        "from the operator's published key, never from the pack "
+        "(default: $GATEPOST_PUBKEYS). Without one, nothing is verified and "
+        "no gatepost lead is made",
+    )
+    parser.add_argument(
         "--claim-matcher-cache",
         default=os.environ.get("CLAIM_CACHE_PATH"),
         help=(
@@ -946,6 +1000,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             except ProcTrackError as error:
                 logger.error("proc_track import failed: %s", error)
+                return 1
+        if args.gatepost_pack and not args.proc_track_only:
+            try:
+                reports["gatepost_importer"] = run_gatepost(
+                    args.gatepost_pack, args.gatepost_pubkeys, conn, enricher
+                )
+            except GatepostError as error:
+                logger.error("gatepost import failed: %s", error)
                 return 1
 
     summary = {name: summarize(report) for name, report in reports.items()}

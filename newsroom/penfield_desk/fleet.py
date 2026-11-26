@@ -199,6 +199,22 @@ def _proc_track(env: Mapping[str, str]) -> Runner:
     return run
 
 
+def _gatepost(env: Mapping[str, str]) -> Runner:
+    def run(conn: psycopg.Connection[Any]) -> RunOutcome:
+        from spec1_bridge.mycroft_triage import run_gatepost
+
+        return _report(
+            run_gatepost(
+                env["GATEPOST_PACK_PATH"],
+                env.get("GATEPOST_PUBKEYS"),
+                conn,
+                _enricher(),
+            )
+        )
+
+    return run
+
+
 ENGINES: Final[tuple[Engine, ...]] = (
     Engine(
         "ubik_oregon",
@@ -309,6 +325,14 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "Civic",
         requires=("PROC_TRACK_PATH", "PROC_TRACK_SESSION"),
         factory=_proc_track,
+    ),
+    Engine(
+        "gatepost_importer",
+        "gatepost",
+        "importer",
+        "Civic",
+        requires=("GATEPOST_PACK_PATH", "GATEPOST_PUBKEYS"),
+        factory=_gatepost,
     ),
     Engine(
         "spec1_importer",

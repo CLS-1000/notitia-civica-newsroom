@@ -86,7 +86,7 @@
       "record_type": "intelligence",
       "carrier": "spec1_intelligence.jsonl, plus an optional cls_verdicts verdicts.jsonl",
       "reader": "spec1_bridge/spec1_importer.py",
-      "notes": "Only analysis_tier='llm_verified' records are imported. A record whose latest human verdict is 'incorrect' is skipped."
+      "notes": "Both analysis tiers are imported by default, each record keeping its tier (--spec1-llm-verified-only leaves out rule_based). A record whose latest human verdict is 'incorrect' is skipped."
     },
     {
       "from": "pdx-1i",
@@ -108,9 +108,9 @@
       "from": "gatepost",
       "to": "newsroom",
       "record_type": "decision_record",
-      "carrier": "a gp-canon/1 chain directory (chain/seg-*.jsonl, chain/evidence/, anchor.json)",
-      "reader": null,
-      "notes": "Not imported yet. Each finding names a subject and an evidence digest; the evidence file carries OLIS query URLs that can be sealed."
+      "carrier": "a gp-canon/1 pack directory (GATEPOST_PACK_PATH): chain/seg-*.jsonl, chain/evidence/, anchor.json",
+      "reader": "spec1_bridge/gatepost_importer.py",
+      "notes": "The newsroom checks the pack itself (canonical form, hashes, seq and prev_hash, Ed25519 seals against the key pinned in GATEPOST_PUBKEYS, anchor, evidence digests). Every finding is kept as an envelope with its verification status in exchange/gatepost/. Only verified field_changed findings become leads, all rule_based."
     },
     {
       "from": "newsroom",
