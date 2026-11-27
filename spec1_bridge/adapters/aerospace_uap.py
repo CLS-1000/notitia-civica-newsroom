@@ -18,10 +18,12 @@ because a guessed time zone would move every object in the sky.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Final
 
 import numpy as np
@@ -442,3 +444,89 @@ def write_residual(conn: Connection[Any], result: UapResult) -> str:
         receipt=result.receipt,
         observed_at=result.report.occurred_at,
     )
+
+
+def load_reports_jsonl(path: Path) -> list[WitnessReport]:
+    """Read editor-supplied NUFORC witness records from JSONL."""
+    reports: list[WitnessReport] = []
+    with path.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise TypeError("witness report must be a JSON object")
+                reports.append(parse_nuforc_record(row))
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"invalid witness report on line {line_number}: {error}"
+                ) from error
+    return reports
+
+
+def load_satellites(path: Path) -> list[EarthSatellite]:
+    """Load orbital elements from a TLE/3LE text file or CelesTrak OMM JSON."""
+    raw = path.read_text(encoding="utf-8")
+    if path.suffix.lower() == ".json":
+        data = json.loads(raw)
+        if not isinstance(data, list):
+            raise TypeError("OMM JSON must be a list of orbital records")
+        return load_omm(data)
+    return load_tle_text(raw)
+
+
+def load_notams_jsonl(path: Path) -> list[Notam]:
+    """Read optional active FAA NOTAM records from JSONL."""
+    notams: list[Notam] = []
+    with path.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise TypeError("NOTAM must be a JSON object")
+                starts = datetime.fromisoformat(str(row["starts_at"]))
+                ends = datetime.fromisoformat(str(row["ends_at"]))
+                if starts.utcoffset() is None or ends.utcoffset() is None:
+                    raise ValueError("NOTAM timestamps must include timezone offsets")
+                notams.append(
+                    Notam(
+                        notam_id=str(row["notam_id"]),
+                        lat=float(row["lat"]),
+                        lon=float(row["lon"]),
+                        radius_nm=float(row["radius_nm"]),
+                        starts_at=starts,
+                        ends_at=ends,
+                        text=str(row.get("text") or ""),
+                    )
+                )
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"invalid NOTAM on line {line_number}: {error}"
+                ) from error
+    return notams
+
+
+def run_uap_telemetry(
+    reports_path: Path,
+    tle_path: Path,
+    conn: Connection[Any],
+    notams_path: Path | None = None,
+) -> tuple[int, int]:
+    """Classify witness reports against orbital elements and quarantine residuals."""
+    reports = load_reports_jsonl(reports_path)
+    satellites = load_satellites(tle_path)
+    notams = load_notams_jsonl(notams_path) if notams_path is not None else ()
+
+    written = 0
+    skipped = 0
+    for report in reports:
+        result = classify_report(report, satellites, notams)
+        if result.tag == UNCATALOGED_RESIDUAL and result.report.occurred_at is not None:
+            write_residual(conn, result)
+            written += 1
+        else:
+            skipped += 1
+    return written, skipped
