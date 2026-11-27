@@ -119,10 +119,40 @@ def _klein(_env: Mapping[str, str]) -> Any:
     return HealthBiomedAdapter()
 
 
-def _finance_markets(_env: Mapping[str, str]) -> Any:
-    from spec1_bridge.adapters.finance_markets import FinanceMarketsAdapter
+def _finance_markets(env: Mapping[str, str]) -> Any:
+    from spec1_bridge.adapters.finance_markets import (
+        FinanceMarketsAdapter,
+        load_watchlist_jsonl,
+    )
 
-    return FinanceMarketsAdapter()
+    watchlist_path = env.get("FINANCE_WATCHLIST_PATH")
+    watchlist = load_watchlist_jsonl(Path(watchlist_path)) if watchlist_path else []
+    raw_markets = env.get("COT_MARKETS")
+    cot_markets = (
+        tuple(m.strip() for m in raw_markets.split(",") if m.strip())
+        if raw_markets is not None and raw_markets.strip()
+        else None
+    )
+    return FinanceMarketsAdapter(
+        sec_user_agent=env.get("SEC_USER_AGENT"),
+        watchlist=watchlist,
+        cot_markets=cot_markets,
+    )
+
+
+def _finance_markets_runner(env: Mapping[str, str]) -> Runner:
+    def run(conn: psycopg.Connection[Any]) -> RunOutcome:
+        from spec1_bridge.mycroft_triage import run_adapter
+
+        adapter = _finance_markets(env)
+        report = run_adapter(adapter, conn, _enricher())
+        return RunOutcome(
+            len(report.written),
+            len(report.rejected),
+            errors=tuple(adapter.skip_notes()),
+        )
+
+    return run
 
 
 def _mazer(env: Mapping[str, str]) -> Any:
@@ -342,7 +372,9 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "engine",
         "Economy",
         number=5,
-        factory=_adapter_runner(_finance_markets),
+        factory=_finance_markets_runner,
+        note="Runs Treasury, FDIC, and CFTC COT; optional SEC_USER_AGENT, "
+        "FINANCE_WATCHLIST_PATH, and COT_MARKETS.",
     ),
     Engine(
         "mazer_defense",

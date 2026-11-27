@@ -354,6 +354,10 @@ class BaseAdapter(ABC):
         """
         return self.auth_headers()
 
+    def seal_headers_for(self, url: str) -> dict[str, str]:
+        """Return extra headers to send when sealing an evidence URL."""
+        return {}
+
     # --- Lead definition ----------------------------------------------------
 
     @abstractmethod
@@ -533,6 +537,7 @@ class BaseAdapter(ABC):
             archive_dir=self._archive_dir,
             timeout=self._timeout,
             transport=self._transport,
+            headers=self.seal_headers_for(target.url) or None,
         )
         self._reject_error_payload(Path(receipt["archive_path"]))
         return SourceArtifact(
