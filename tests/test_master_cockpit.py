@@ -359,10 +359,10 @@ def test_fleet_counts_leads_per_engine(cockpit: TestClient, db: Conn) -> None:
 
 
 def test_engines_needing_inputs_cannot_be_run(cockpit: TestClient) -> None:
-    card = cockpit.get("/fleet/trantor_antiquity").text
-    assert "survey areas" in card
+    card = cockpit.get("/fleet/valis_uap").text
+    assert "NUFORC witness reports" in card
     assert "disabled>Run Harvest Now" in card
-    refused = cockpit.post("/fleet/trantor_antiquity/run")
+    refused = cockpit.post("/fleet/valis_uap/run")
     assert refused.status_code == 409
 
 
