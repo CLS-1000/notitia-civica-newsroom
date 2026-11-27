@@ -119,10 +119,17 @@ def _klein(_env: Mapping[str, str]) -> Any:
     return HealthBiomedAdapter()
 
 
-def _mazer(_env: Mapping[str, str]) -> Any:
-    from spec1_bridge.adapters.defense_contracts import DefenseContractsAdapter
+def _mazer(env: Mapping[str, str]) -> Any:
+    from spec1_bridge.adapters.defense_contracts import (
+        DefenseContractsAdapter,
+        load_dockets_jsonl,
+    )
 
-    return DefenseContractsAdapter()
+    dockets_path = env.get("DEFENSE_DOCKETS_PATH")
+    if not dockets_path:
+        return DefenseContractsAdapter()
+    dockets, _ = load_dockets_jsonl(Path(dockets_path))
+    return DefenseContractsAdapter(dockets=dockets)
 
 
 def _ubik_spectral(env: Mapping[str, str]) -> Any:
@@ -276,7 +283,8 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "Defense",
         number=6,
         factory=_adapter_runner(_mazer),
-        note="Runs USAspending only; GAO dockets are editor-supplied.",
+        note="Runs USAspending; set DEFENSE_DOCKETS_PATH for "
+        "editor-supplied GAO/DoD IG dockets.",
     ),
     Engine(
         "valis_uap",
