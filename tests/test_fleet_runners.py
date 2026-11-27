@@ -94,3 +94,14 @@ def test_esoteric_philosophy_runner_requires_movements(tmp_path: Path) -> None:
     ) is None
     adapter = _esoteric_philosophy({"ESOTERIC_MOVEMENTS_PATH": str(movements_file)})
     assert list(adapter._movements) == ["OR:cascadia-study-circle"]
+
+
+def test_finance_markets_runner_and_domain_family() -> None:
+    from newsroom.penfield_desk.fleet import DOMAIN_FAMILIES, _finance_markets
+
+    engine = ENGINE_BY_KEY["finance_markets"]
+    assert engine.number == 5
+    assert engine.family == "Economy"
+    assert engine.blocker({}) is None
+    assert DOMAIN_FAMILIES["financial_markets"] == "Economy"
+    assert _finance_markets({}).subject_domain == "financial_markets"

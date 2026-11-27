@@ -446,3 +446,7 @@ def test_main_reports_a_bad_baseline(
     assert code == 2
     assert "cannot read baseline" in capsys.readouterr().err
     assert not (tmp_path / "2026-10.json").exists()
+
+
+def test_financial_markets_maps_to_economy_baseline() -> None:
+    assert DOMAIN_MAP["financial_markets"] == "economy_supply_chain"

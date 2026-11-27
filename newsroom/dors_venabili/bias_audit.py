@@ -65,6 +65,7 @@ UNASSIGNED: Final = "unassigned"
 # Lead subject domains and desk sections, onto the baseline's civic domains.
 DOMAIN_MAP: Final[Mapping[str, str]] = {
     "supply_chain": "economy_supply_chain",
+    "financial_markets": "economy_supply_chain",
     "oregon_legislature": "government_law",
     "federal_legislation": "government_law",
     "science_health": "science_health",

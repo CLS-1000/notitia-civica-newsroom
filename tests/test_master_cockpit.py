@@ -34,7 +34,7 @@ from newsroom.penfield_desk.fleet import (
 )
 
 NAMED_ENGINES = (
-    "Oregon Civic", "Federal Civic", "Supply Chain", "Health and Biomed", "Defense Contracts", "UAP Telemetry", "Archaeology LiDAR",
+    "Oregon Civic", "Federal Civic", "Supply Chain", "Health and Biomed", "Finance and Markets", "Defense Contracts", "UAP Telemetry", "Archaeology LiDAR",
     "Living Folklore", "Prophecy Calendar", "Esoteric Philosophy", "CT Mapper",
 )  # fmt: skip
 TABS = (
@@ -348,7 +348,7 @@ def test_fleet_lists_every_engine_importer_and_adapter(cockpit: TestClient) -> N
     for name in ("pdx-1i", "proc_track", "spec-1", "Travel", "Nature"):
         assert f">{name}</span>" in page
     assert page.count('class="card ') == len(ENGINES)
-    assert sum(1 for engine in ENGINES if engine.group == "engine") == 11
+    assert sum(1 for engine in ENGINES if engine.group == "engine") == 12
 
 
 def test_fleet_counts_leads_per_engine(cockpit: TestClient, db: Conn) -> None:
