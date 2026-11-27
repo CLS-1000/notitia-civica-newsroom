@@ -148,6 +148,22 @@ def _ct_mapper(env: Mapping[str, str]) -> Runner:
     return run
 
 
+def _uap_telemetry(env: Mapping[str, str]) -> Runner:
+    def run(conn: psycopg.Connection[Any]) -> RunOutcome:
+        from spec1_bridge.adapters.aerospace_uap import run_uap_telemetry
+
+        notams = env.get("UAP_NOTAMS_PATH") or None
+        written, skipped = run_uap_telemetry(
+            Path(env["UAP_REPORTS_PATH"]),
+            Path(env["UAP_TLE_PATH"]),
+            conn,
+            Path(notams) if notams else None,
+        )
+        return RunOutcome(written, skipped)
+
+    return run
+
+
 def _archaeology_lidar(env: Mapping[str, str]) -> Any:
     from spec1_bridge.adapters.archaeology_lidar import (
         ArchaeologyLidarAdapter,
@@ -331,8 +347,10 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "UAP",
         ledger="telemetry",
         number=7,
+        requires=("UAP_REPORTS_PATH", "UAP_TLE_PATH"),
+        factory=_uap_telemetry,
         note="Needs NUFORC witness reports and orbital elements supplied by "
-        "the editor; no harvest entry point yet.",
+        "the editor; optional UAP_NOTAMS_PATH.",
     ),
     Engine(
         "trantor_antiquity",
