@@ -574,6 +574,130 @@ def test_world_state_brief_needs_two_items(db: Conn) -> None:
     assert world_state_brief.build(db, datetime.now(UTC)) is None
 
 
+def add_engine_lead(
+    conn: Conn,
+    source_id: str,
+    adapter_name: str,
+    subject_domain: str,
+    score: float,
+    age_days: float = 1.0,
+    *,
+    restricted: bool = False,
+    editor_only: dict[str, Any] | None = None,
+) -> uuid.UUID:
+    conn.execute(
+        """
+        INSERT INTO source_registry (source_id, url, domain, tier, raw_sha256, archive_path, verbatim_text, retrieved_at)
+        VALUES (%s, 'https://example.gov/record', 'example.gov', 'tier_1_primary', %s, 'a.blob', 'text', now())
+        """,
+        (source_id, "e" * 64),
+    )
+    if restricted:
+        conn.execute(
+            "INSERT INTO restricted_sources (source_id, reason) VALUES (%s, 'protected site')",
+            (source_id,),
+        )
+    record_id = uuid.uuid4()
+    receipt: dict[str, Any] = {
+        "verbatim_excerpts": {source_id: f"excerpt {source_id}"},
+        "artifacts": [{"source_id": source_id, "metadata": {"kind": adapter_name}}],
+    }
+    if editor_only is not None:
+        receipt["editor_only"] = editor_only
+    conn.execute(
+        """
+        INSERT INTO triage_records (record_id, adapter_name, subject_domain, anomaly_score,
+            decomposition_receipt, paste_ready_prompt, source_ids, public_question, created_at)
+        VALUES (%s, %s, %s, %s, %s, 'x', %s, %s, %s)
+        """,
+        (
+            record_id,
+            adapter_name,
+            subject_domain,
+            score,
+            json.dumps(receipt),
+            [source_id],
+            f"What happened in {source_id}?",
+            datetime.now(UTC) - timedelta(days=age_days),
+        ),
+    )
+    return record_id
+
+
+def test_world_state_brief_all_engines_family_first_and_caps(db: Conn) -> None:
+    for idx, score in enumerate((95, 92, 91, 90), start=1):
+        add_engine_lead(db, f"S-10{idx}", "delos_econ", "supply_chain", score)
+    add_engine_lead(db, "S-105", "finance_markets", "financial_markets", 88)
+    add_engine_lead(db, "S-106", "seldon_civic", "federal_legislation", 45)
+    add_engine_lead(db, "S-107", "klein_biomed", "science_health", 42)
+    add_spec1_lead(db, "S-108", 50, "INVESTIGATE", 1)
+
+    candidate = world_state_brief.build(db, datetime.now(UTC))
+    assert candidate is not None
+    candidate.validate()
+    assert set(candidate.source_ids) == {"S-101", "S-102", "S-103", "S-106", "S-107", "S-108"}
+    assert "S-104" not in candidate.source_ids
+    assert "S-105" not in candidate.source_ids
+    families = {n.key: n.value for n in candidate.numbers if n.key.startswith("family:")}
+    assert families["family:economy"] == 3
+    assert families["family:civic"] == 1
+    assert families["family:health"] == 1
+
+
+def test_world_state_brief_redacts_restricted_and_editor_only(db: Conn) -> None:
+    add_engine_lead(
+        db, "S-201", "trantor_antiquity", "archaeological_antiquity", 85,
+        restricted=True, editor_only={"lat": 45.1234, "lon": -122.5678},
+    )
+    add_engine_lead(
+        db, "S-202", "finance_markets", "financial_markets", 80,
+        editor_only={"insider_name": "Jane Private Executive", "officer_title": "CFO"},
+    )
+    candidate = world_state_brief.build(db, datetime.now(UTC))
+    assert candidate is not None
+    by_src = {r.source_id: r for r in candidate.records}
+    assert by_src["S-201"].excerpt == ""
+    assert "url" not in by_src["S-201"].provenance
+    assert by_src["S-201"].provenance["restricted"] is True
+    assert by_src["S-202"].excerpt == "excerpt S-202"
+    serialized = json.dumps([{"label": r.label, "excerpt": r.excerpt, "prov": r.provenance} for r in candidate.records])
+    assert "Jane Private Executive" not in serialized
+    assert "45.1234" not in serialized
+    assert "editor_only" not in serialized
+
+
+def test_world_state_brief_excludes_research_leads_and_counts_telemetry(db: Conn) -> None:
+    add_engine_lead(db, "S-301", "seldon_civic", "federal_legislation", 75)
+    add_engine_lead(db, "S-302", "finance_markets", "financial_markets", 70)
+    db.execute(
+        """
+        INSERT INTO research_leads (lead_id, adapter_name, subject_domain, anomaly_score,
+            failed_gate, failed_reason, public_question, paste_ready_prompt, receipt)
+        VALUES (%s, 'finance_markets', 'financial_markets', 99.0,
+            'authority', 'needs_primary_source', 'Unverified research lead?', 'prompt', '{}'::jsonb)
+        """,
+        (uuid.uuid4(),),
+    )
+    db.execute(
+        """
+        INSERT INTO sociology_telemetry.narrative_observations (
+            domain, narrative_label, observed_text, source_ids, metrics, observed_at
+        )
+        VALUES (6, 'uap_cluster', 'observed text', ARRAY[]::text[], %s, now())
+        """,
+        (json.dumps({"receipt": {"detector": "valis_uap"}}),),
+    )
+    candidate = world_state_brief.build(db, datetime.now(UTC))
+    assert candidate is not None
+    assert all("Unverified research lead" not in r.label for r in candidate.records)
+    assert set(candidate.source_ids) == {"S-301", "S-302"}
+    telem = [n for n in candidate.numbers if n.key == "telemetry:valis_uap"]
+    assert len(telem) == 1
+    assert telem[0].value == 1
+    assert telem[0].record_ids == ()
+    assert "sociology_telemetry.narrative_observations" in telem[0].label
+
+
 # --- Desk -----------------------------------------------------------------------------------
 
 
