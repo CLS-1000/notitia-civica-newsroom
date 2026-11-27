@@ -124,7 +124,7 @@ def run_wsb(conn: Any, args: argparse.Namespace) -> dict[str, Any]:
         return {
             "candidates": [],
             "not_triggered": [
-                f"fewer than {world_state_brief.MIN_ITEMS} spec-1 items in the last {args.days} days"
+                f"fewer than {world_state_brief.MIN_ITEMS} triage items in the last {args.days} days"
             ],
         }
     return {"candidates": _save(conn, [candidate])}
