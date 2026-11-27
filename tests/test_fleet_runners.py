@@ -65,3 +65,32 @@ def test_archaeology_lidar_runner_requires_survey_areas(tmp_path: Path) -> None:
     ) is None
     adapter = _archaeology_lidar({"ARCHAEOLOGY_SURVEY_AREAS": str(areas_file)})
     assert list(adapter._areas) == ["43.2500,-118.8500"]
+
+
+def test_esoteric_philosophy_runner_requires_movements(tmp_path: Path) -> None:
+    from newsroom.penfield_desk.fleet import _esoteric_philosophy
+
+    assert (
+        ENGINE_BY_KEY["gnosis_mystic"].blocker({})
+        == "Set ESOTERIC_MOVEMENTS_PATH in the desk's environment."
+    )
+
+    movements_file = tmp_path / "movements.jsonl"
+    movements_file.write_text(
+        json.dumps(
+            {
+                "name": "Cascadia Study Circle",
+                "region": "Portland",
+                "state": "OR",
+                "description_url": "https://example.org/about",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    assert ENGINE_BY_KEY["gnosis_mystic"].blocker(
+        {"ESOTERIC_MOVEMENTS_PATH": str(movements_file)}
+    ) is None
+    adapter = _esoteric_philosophy({"ESOTERIC_MOVEMENTS_PATH": str(movements_file)})
+    assert list(adapter._movements) == ["OR:cascadia-study-circle"]
