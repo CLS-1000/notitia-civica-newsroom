@@ -143,6 +143,17 @@ def _archaeology_lidar(env: Mapping[str, str]) -> Any:
     )
 
 
+def _esoteric_philosophy(env: Mapping[str, str]) -> Any:
+    from spec1_bridge.adapters.esoteric_philosophy import (
+        EsotericPhilosophyAdapter,
+        load_movements_jsonl,
+    )
+
+    return EsotericPhilosophyAdapter(
+        load_movements_jsonl(Path(env["ESOTERIC_MOVEMENTS_PATH"]))
+    )
+
+
 def _ubik_spectral(env: Mapping[str, str]) -> Any:
     from spec1_bridge.adapters.living_folklore import (
         LivingFolkloreAdapter,
@@ -341,6 +352,8 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "engine",
         "Esoteric",
         number=11,
+        requires=("ESOTERIC_MOVEMENTS_PATH",),
+        factory=_adapter_runner(_esoteric_philosophy),
         note="Needs editor-supplied movements and their own public pages.",
     ),
     Engine(

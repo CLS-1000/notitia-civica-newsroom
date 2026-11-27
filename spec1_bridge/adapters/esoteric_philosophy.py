@@ -33,10 +33,12 @@ whether a movement's practice descends from one is for that community to say.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlencode
 
@@ -155,6 +157,46 @@ class Movement:
     def key(self) -> str:
         flat = re.sub(r"[^a-z0-9]+", "-", self.name.casefold()).strip("-")
         return f"{self.state.upper()}:{flat}"
+
+
+def load_movements_jsonl(path: Path) -> list[Movement]:
+    """Read editor-supplied movements from JSONL (one object per line)."""
+    movements: list[Movement] = []
+    with path.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise TypeError("movement must be a JSON object")
+                name = str(row["name"]).strip()
+                region = str(row["region"]).strip()
+                state = str(row["state"]).strip().upper()
+                description_url = str(row["description_url"]).strip()
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"invalid movement on line {line_number}: {error}"
+                ) from error
+            if not name or not region or len(state) != 2:
+                raise ValueError(
+                    f"invalid movement on line {line_number}: "
+                    "name, region, and two-letter state are required"
+                )
+            if not description_url.startswith(("https://", "http://")):
+                raise ValueError(
+                    f"invalid movement on line {line_number}: "
+                    "description_url must be http(s)"
+                )
+            movements.append(
+                Movement(
+                    name=name,
+                    region=region,
+                    state=state,
+                    description_url=description_url,
+                )
+            )
+    return movements
 
 
 @dataclass(frozen=True, slots=True)
