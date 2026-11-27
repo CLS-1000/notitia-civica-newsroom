@@ -210,3 +210,14 @@ def test_ct_mapper_runner_requires_manifest_and_domains(
     assert outcome.written == 1
     assert outcome.rejected == 0
     assert logged == [(DOMAIN_FAKE_NEWS, "ct_subdomain:valleyherald.wpengine.com")]
+
+
+def test_finance_markets_runner_and_domain_family() -> None:
+    from newsroom.penfield_desk.fleet import DOMAIN_FAMILIES, _finance_markets
+
+    engine = ENGINE_BY_KEY["finance_markets"]
+    assert engine.number == 5
+    assert engine.family == "Economy"
+    assert engine.blocker({}) is None
+    assert DOMAIN_FAMILIES["financial_markets"] == "Economy"
+    assert _finance_markets({}).subject_domain == "financial_markets"

@@ -119,6 +119,12 @@ def _klein(_env: Mapping[str, str]) -> Any:
     return HealthBiomedAdapter()
 
 
+def _finance_markets(_env: Mapping[str, str]) -> Any:
+    from spec1_bridge.adapters.finance_markets import FinanceMarketsAdapter
+
+    return FinanceMarketsAdapter()
+
+
 def _mazer(env: Mapping[str, str]) -> Any:
     from spec1_bridge.adapters.defense_contracts import (
         DefenseContractsAdapter,
@@ -331,6 +337,14 @@ ENGINES: Final[tuple[Engine, ...]] = (
         factory=_adapter_runner(_klein),
     ),
     Engine(
+        "finance_markets",
+        "Finance and Markets",
+        "engine",
+        "Economy",
+        number=5,
+        factory=_adapter_runner(_finance_markets),
+    ),
+    Engine(
         "mazer_defense",
         "Defense Contracts",
         "engine",
@@ -468,6 +482,7 @@ DOMAIN_FAMILIES: Final[Mapping[str, str]] = {
     "oregon_legislature": "Civic",
     "federal_legislation": "Civic",
     "supply_chain": "Economy",
+    "financial_markets": "Economy",
     "science_health": "Health",
     "security_defense": "Defense",
     "uap": "UAP",
