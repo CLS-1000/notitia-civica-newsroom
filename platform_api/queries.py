@@ -22,14 +22,27 @@ EDITION_IS_PUBLISHED: Final = """
     AND e.editorial_proof_hash IS NOT NULL
 """
 
+# One series per article (its first candidate), so an article linked to two
+# candidates is listed once. A published article with no candidate is a FACT
+# BRIEF: listed under "all" and "fact-brief", never under a named edition.
 BRIEFS: Final = f"""
     SELECT a.article_id::text AS article_id, a.slug, a.headline, a.deck,
-           a.published_at, a.editorial_proof_hash, a.body_markdown,
-           a.source_ids, sc.series
+           a.section, a.badge_type, a.published_at, a.editorial_proof_hash,
+           a.body_markdown, a.source_ids, sc.series
       FROM articles a
-      JOIN story_candidates sc ON sc.article_id = a.article_id
-     WHERE sc.series = %(series)s AND {ARTICLE_IS_PUBLISHED}
-     ORDER BY a.published_at DESC
+      LEFT JOIN LATERAL (
+            SELECT c.series FROM story_candidates c
+             WHERE c.article_id = a.article_id
+             ORDER BY c.built_at, c.candidate_id
+             LIMIT 1
+      ) sc ON true
+     WHERE {ARTICLE_IS_PUBLISHED}
+       AND (
+            %(edition)s::text = 'all'
+            OR (%(edition)s::text = 'fact-brief' AND sc.series IS NULL)
+            OR sc.series = %(edition)s::text
+       )
+     ORDER BY a.published_at DESC, a.slug
      LIMIT %(limit)s
 """
 

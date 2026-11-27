@@ -1,38 +1,28 @@
-"""The gateway app: read routes, Desk-only fleet runs, and Team watchlists."""
+"""The gateway app: read routes, Team watchlists, and (desk role) fleet runs."""
 
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 import re
 import sqlite3
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Final, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Final, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from field_dossier.beats import BEAT_BY_SLUG
-from newsroom.penfield_desk.fleet import ENGINE_BY_KEY, Fleet
+from field_dossier.catalog import INFO_BY_SLUG
 from platform_api import queries
 from platform_api.auth import Principal, key_from, resolve
 from platform_api.billing import tiers
 from platform_api.db import Database
 from platform_api.ledger import GatewayLedger
-from platform_api.runs import (
-    BeatRunner,
-    field_dossier_work,
-    runnable_engines,
-    start_engines,
-    stream_beat,
-    stream_engines,
-)
 from platform_api.settings import (
     FREE_DOSSIER_DELAY_DAYS,
     FREE_DOSSIER_SAMPLE,
@@ -41,12 +31,17 @@ from platform_api.settings import (
     Settings,
 )
 
+if TYPE_CHECKING:  # the edge role never imports Fleet or the runners
+    from newsroom.penfield_desk.fleet import Fleet
+    from platform_api.runs import BeatRunner
+
 WSB_EDITIONS: Final = ("wsb", "cib", "cong-int", "fin", "narr-ops")
+FACT_BRIEF: Final = "fact-brief"  # a published article with no edition series
+BRIEF_FILTERS: Final = ("all", FACT_BRIEF, *WSB_EDITIONS)
+
 SOURCE_ID: Final = re.compile(r"S-[0-9]{1,12}")
 DOSSIER_ID: Final = re.compile(r"DOSSIER-\d{4}-\d{2}-\d{2}-[A-Z_]{3,40}")
-LOOPBACK: Final = frozenset({"127.0.0.1", "::1"})
 FREE_HASH_CHARS: Final = 12
-RUN_STREAM_SECONDS: Final = 600.0
 WatchKind = Literal["keyword", "jurisdiction", "commodity"]
 WatchSource = Literal["proc_track", "pdx1", "lead_hunter"]
 ALL_WATCH_SOURCES: Final[tuple[WatchSource, ...]] = (
@@ -72,11 +67,6 @@ class WatchIn(BaseModel):
     sources: list[WatchSource] = Field(
         default_factory=lambda: list(ALL_WATCH_SOURCES), min_length=1
     )
-
-
-class FleetRunIn(BaseModel):
-    target: Literal["engine", "beat", "all_engines"]
-    key: str | None = None
 
 
 def short_hash(value: str | None, principal: Principal) -> str | None:
@@ -112,8 +102,6 @@ def create_app(
     config = settings or Settings.from_env()
     database = Database(config.dsn)
     ledger = GatewayLedger(config.ledger_path)
-    desk_fleet = fleet or Fleet(config.dsn, config.fleet_run_log)
-    beats = beat_runner or BeatRunner(field_dossier_work(desk_fleet.env))
     client = http or httpx.Client(timeout=10.0)
 
     app = FastAPI(
@@ -123,6 +111,20 @@ def create_app(
         redoc_url=None,
     )
     app.state.database = database
+    app.state.role = config.role
+    if config.cors_origins:
+        # An explicit allow-list from CORS_ORIGINS; nothing is allowed by default.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(config.cors_origins),
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+            allow_credentials=False,
+        )
+
+    def link(path: str) -> str:
+        """Absolute when PUBLIC_API_URL is set, so a static page can follow it."""
+        return f"{config.public_api_url}{path}" if config.public_api_url else path
 
     def require(entitlement: str, who: Principal) -> None:
         if not who.can(entitlement):
@@ -135,14 +137,14 @@ def create_app(
     @app.get("/api/v1/briefs")
     def briefs(
         who: Who,
-        edition: str = Query("wsb"),
+        edition: str = Query("all"),
         limit: int = Query(20, ge=1, le=100),
     ) -> dict[str, Any]:
-        if edition not in WSB_EDITIONS:
+        if edition not in BRIEF_FILTERS:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown edition")
         with database.read() as conn:
             rows = conn.execute(
-                queries.BRIEFS, {"series": edition, "limit": limit}
+                queries.BRIEFS, {"edition": edition, "limit": limit}
             ).fetchall()
         full = who.can(tiers.BRIEF_FULL)
         items = []
@@ -152,7 +154,9 @@ def create_app(
                 "headline": row["headline"],
                 "deck": row["deck"],
                 "published_at": row["published_at"],
-                "edition": row["series"],
+                "edition": row["series"] or FACT_BRIEF,
+                "badge": row["badge_type"],
+                "section": row["section"],
                 "editorial_proof_hash": short_hash(row["editorial_proof_hash"], who),
             }
             if full:
@@ -169,7 +173,7 @@ def create_app(
         beat: str | None = Query(None),
         limit: int = Query(20, ge=1, le=100),
     ) -> dict[str, Any]:
-        if beat is not None and beat not in BEAT_BY_SLUG:
+        if beat is not None and beat not in INFO_BY_SLUG:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown beat")
         full = who.can(tiers.DOSSIER_ALL)
         cutoff = datetime.now(UTC)
@@ -186,8 +190,8 @@ def create_app(
             item = {
                 "dossier_id": row["dossier_id"],
                 "beat": row["beat"],
-                "beat_title": BEAT_BY_SLUG[row["beat"]].title,
-                "banner": BEAT_BY_SLUG[row["beat"]].banner,
+                "beat_title": INFO_BY_SLUG[row["beat"]].title,
+                "banner": INFO_BY_SLUG[row["beat"]].banner,
                 "edition_date": row["edition_date"],
                 "published_at": row["published_at"],
                 "summary": row["summary"],
@@ -197,7 +201,9 @@ def create_app(
                 "html_sha256": short_hash(row["html_sha256"], who),
             }
             if who.can(tiers.FEED_PROMPT):
-                item["broadsheet"] = f"/api/v1/dossiers/{row['dossier_id']}/broadsheet"
+                item["broadsheet"] = link(
+                    f"/api/v1/dossiers/{row['dossier_id']}/broadsheet"
+                )
             items.append(item)
         return {
             "tier": who.tier.slug,
@@ -368,50 +374,12 @@ def create_app(
         found["verification"] = "published"
         return found
 
-    # --- Fleet runs (Desk only) --------------------------------------------------------
+    # --- Fleet runs (desk role only) -------------------------------------------------
 
-    def desk_only(request: Request) -> None:
-        host = request.client.host if request.client else ""
-        if host not in LOOPBACK:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "fleet runs are loopback only"
-            )
-        if config.desk_token is None:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "PLATFORM_DESK_TOKEN is not set"
-            )
-        given = request.headers.get("x-desk-token", "")
-        if not hmac.compare_digest(given.encode(), config.desk_token.encode()):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "desk token required")
+    if config.role == "desk":
+        from platform_api.desk_routes import mount_fleet_routes
 
-    def ndjson(events: Iterator[dict[str, Any]]) -> Iterator[bytes]:
-        for event in events:
-            yield (json.dumps(event, default=str) + "\n").encode()
-
-    @app.post("/api/v1/fleet/run", dependencies=[Depends(desk_only)])
-    def fleet_run(body: FleetRunIn) -> StreamingResponse:
-        if body.target == "beat":
-            if body.key not in BEAT_BY_SLUG:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown beat")
-            run = beats.start(body.key)
-            if run is None:
-                raise HTTPException(
-                    status.HTTP_409_CONFLICT, "a beat is already running"
-                )
-            ledger.append("fleet_run", {"target": "beat", "key": body.key})
-            events = stream_beat(run, RUN_STREAM_SECONDS)
-        else:
-            if body.target == "engine":
-                if body.key not in ENGINE_BY_KEY:
-                    raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown engine")
-                keys = [body.key]
-            else:
-                keys = runnable_engines(desk_fleet)
-            ledger.append("fleet_run", {"target": body.target, "keys": keys})
-            events = stream_engines(
-                desk_fleet, start_engines(desk_fleet, keys), RUN_STREAM_SECONDS
-            )
-        return StreamingResponse(ndjson(events), media_type="application/x-ndjson")
+        mount_fleet_routes(app, config, ledger, fleet=fleet, beat_runner=beat_runner)
 
     # --- Watches (Team) ------------------------------------------------------------------
 

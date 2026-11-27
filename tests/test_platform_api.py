@@ -588,3 +588,141 @@ def test_bad_watch_is_rejected(ledger_dsn: str, tmp_path: Path) -> None:
         ).status_code
         == 422
     )
+
+
+# --- Roles, proxies, CORS, environment ---------------------------------------------------
+
+
+def test_edge_role_has_no_fleet_route_and_loads_no_engine_code(
+    ledger_dsn: str, tmp_path: Path
+) -> None:
+    import subprocess
+    import sys
+
+    script = f"""
+import sys
+from pathlib import Path
+from platform_api.app import create_app
+from platform_api.settings import Settings
+app = create_app(Settings(dsn={ledger_dsn!r}, ledger_path=Path({str(tmp_path / "l.jsonl")!r}),
+    dossier_dir=Path({str(tmp_path)!r}), fleet_run_log=Path({str(tmp_path / "f.jsonl")!r}),
+    archive_root=Path({str(tmp_path)!r}), role="edge"))
+paths = sorted(getattr(r, "path", "") for r in app.routes)
+assert "/api/v1/fleet/run" not in paths, paths
+heavy = [m for m in ("newsroom.penfield_desk.fleet", "platform_api.runs",
+    "platform_api.desk_routes", "field_dossier.collectors", "field_dossier.beats",
+    "spec1_bridge.adapters.base_adapter") if m in sys.modules]
+assert heavy == [], heavy
+print("ok")
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ok"
+    edge = make_client(ledger_dsn, tmp_path, role="edge")
+    response = edge.post(
+        "/api/v1/fleet/run",
+        json={"target": "all_engines"},
+        headers={"X-Desk-Token": DESK_TOKEN},
+    )
+    assert response.status_code in {404, 405}
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["X-Forwarded-For", "Forwarded", "X-Real-IP", "Via", "X-Forwarded-Host"],
+)
+def test_desk_refuses_fleet_runs_that_came_through_a_proxy(
+    ledger_dsn: str, tmp_path: Path, header: str
+) -> None:
+    client = make_client(ledger_dsn, tmp_path)  # loopback client, right token
+    response = client.post(
+        "/api/v1/fleet/run",
+        json={"target": "engine", "key": "seldon_civic"},
+        headers={"X-Desk-Token": DESK_TOKEN, header: "203.0.113.9"},
+    )
+    assert response.status_code == 403
+    assert "proxy" in response.json()["detail"]
+
+
+def test_cors_allows_only_configured_origins(ledger_dsn: str, tmp_path: Path) -> None:
+    preflight = {
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "Authorization",
+    }
+    allowed = "https://cls-1000.github.io"
+    client = make_client(ledger_dsn, tmp_path, cors_origins=(allowed,))
+    ok = client.options("/api/v1/briefs", headers={"Origin": allowed, **preflight})
+    assert ok.headers.get("access-control-allow-origin") == allowed
+    other = client.options(
+        "/api/v1/briefs", headers={"Origin": "https://evil.example", **preflight}
+    )
+    assert "access-control-allow-origin" not in other.headers
+    closed = make_client(ledger_dsn, tmp_path)
+    response = closed.get("/api/v1/health", headers={"Origin": allowed})
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_broadsheet_links_use_public_api_url(
+    db: Conn, ledger_dsn: str, tmp_path: Path
+) -> None:
+    publish_edition(db, b"x", datetime.now(UTC) - timedelta(days=1))
+    client = make_client(
+        ledger_dsn, tmp_path, public_api_url="https://api.notitiacivica.com"
+    )
+    key = account_key(ledger_dsn, tmp_path, "pro")
+    [item] = client.get("/api/v1/dossiers", headers=bearer(key)).json()["items"]
+    assert item["broadsheet"] == (
+        f"https://api.notitiacivica.com/api/v1/dossiers/{DOSSIER_ID}/broadsheet"
+    )
+
+
+def test_fact_briefs_are_listed_under_all_but_no_named_edition(
+    db: Conn, ledger_dsn: str, tmp_path: Path
+) -> None:
+    seed(db)
+    sign(db)  # published, never linked to a story candidate: a FACT BRIEF
+    client = make_client(ledger_dsn, tmp_path)
+    [item] = client.get("/api/v1/briefs").json()["items"]
+    assert item["slug"] == SLUG and item["edition"] == "fact-brief"
+    assert item["badge"] == "analysis" and item["section"] == "ledger"
+    assert [
+        i["slug"]
+        for i in client.get("/api/v1/briefs?edition=fact-brief").json()["items"]
+    ] == [SLUG]
+    assert client.get("/api/v1/briefs?edition=wsb").json()["items"] == []
+    assert client.get("/api/v1/briefs?edition=nope").status_code == 404
+
+
+def test_wsb_article_is_listed_once_under_its_edition(
+    db: Conn, ledger_dsn: str, tmp_path: Path
+) -> None:
+    published_brief(db)
+    client = make_client(ledger_dsn, tmp_path)
+    [item] = client.get("/api/v1/briefs?edition=wsb").json()["items"]
+    assert item["edition"] == "wsb"
+    assert client.get("/api/v1/briefs?edition=fact-brief").json()["items"] == []
+
+
+def test_settings_read_dotenv_first(tmp_path: Path) -> None:
+    from platform_api.settings import load_env
+
+    (tmp_path / ".env").write_text(
+        "PLATFORM_ROLE=edge\n"
+        "PUBLIC_API_URL=https://api.notitiacivica.com/\n"
+        "CORS_ORIGINS=https://cls-1000.github.io, http://127.0.0.1:4321/\n"
+        "PDX1_API_URL=http://127.0.0.1:8002\n"
+    )
+    values = load_env(tmp_path, {"PLATFORM_ROLE": "desk", "PLATFORM_DESK_TOKEN": "t"})
+    config = Settings.from_env(values)
+    assert config.role == "edge"  # .env wins over the process environment
+    assert config.desk_token == "t"  # what .env leaves out comes from the process
+    assert config.public_api_url == "https://api.notitiacivica.com"
+    assert config.cors_origins == (
+        "https://cls-1000.github.io",
+        "http://127.0.0.1:4321",
+    )
+    assert config.pdx1_api_url == "http://127.0.0.1:8002"
+    with pytest.raises(ValueError, match="PLATFORM_ROLE"):
+        Settings.from_env({"PLATFORM_ROLE": "public"})

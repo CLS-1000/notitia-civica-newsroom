@@ -95,3 +95,30 @@ Old publisher wording also remains in already-issued documents (`briefs/NOTITIA_
 `briefs/spec1_brief_2026-06-08.md`, `explainers/01-narrative-seeding.md`,
 `published/civic-intelligence-brief_OR-001_2026-10-06.html`). They were left as issued;
 editing a published issue would change its SHA-256.
+
+## The platform gateway (`platform_api/`)
+
+The gateway runs in one of two roles, set by `PLATFORM_ROLE` in `.env`:
+
+| Role | Where | Binds | Fleet runs |
+|---|---|---|---|
+| `desk` | the laptop (WSL2) | `127.0.0.1:8001` | `POST /api/v1/fleet/run`: loopback only, no proxy headers, `X-Desk-Token` |
+| `edge` | the Hetzner VM, behind Caddy | `127.0.0.1:8001` | not mounted; no engine, collector or Fleet code is imported |
+
+Penfield Desk stays on `127.0.0.1:8000`, and the pdx-1i API on `127.0.0.1:8002`.
+
+Behind Caddy every request reaches uvicorn from `127.0.0.1`, so the loopback check alone
+is not enough. The edge role has no fleet route, the desk role refuses anything
+carrying `Forwarded`, `X-Forwarded-*`, `X-Real-IP` or `Via`, and the Caddyfile returns
+404 for `/api/v1/fleet/*` as well.
+
+Templates for the VM are in `deploy/hetzner/`: `notitia-platform-api.service` (systemd,
+`EnvironmentFile=.env`, `PLATFORM_ROLE=edge`) and `Caddyfile` (automatic TLS for
+`api.notitiacivica.com`). Settings are documented in `.env.example`.
+
+`PUBLIC_API_URL` is `http://127.0.0.1:8001` in development and
+`https://api.notitiacivica.com` in production. `CORS_ORIGINS` lists the browser origins
+allowed to call it, such as the Pages host; it is empty by default, which allows none.
+
+Not built yet: the one-way laptop → VM sync of signed artifacts and the ledger rows
+the edge serves.

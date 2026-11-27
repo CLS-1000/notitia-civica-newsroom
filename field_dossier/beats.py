@@ -5,6 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+from field_dossier.catalog import (
+    ANOMALY_BANNER,
+    CULTURAL_BANNER,
+    INFO_BY_SLUG,
+    SYMBOLIC_BANNER,
+)
 from field_dossier.collectors import (
     HERITAGE_COVERS,
     TOWN_AND_TRAIL_COVERS,
@@ -25,12 +31,6 @@ from field_dossier.collectors import (
     collect_ephemeris,
     collect_uap_telemetry,
 )
-
-ANOMALY_BANNER: Final = (
-    "SOCIOLOGY & ANOMALY TELEMETRY — SEPARATE FROM PHYSICAL-EVENT PROOF"
-)
-CULTURAL_BANNER: Final = "SOCIOLOGY & CULTURAL TELEMETRY — ARCHIVAL / TESTIMONY RECORD"
-SYMBOLIC_BANNER: Final = "SYMBOLIC & SYSTEM REFERENCE — NON-EMPIRICAL TELEMETRY"
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,3 +224,15 @@ BEATS: Final = (
 )
 
 BEAT_BY_SLUG: Final = {beat.slug: beat for beat in BEATS}
+
+# The catalog and the beats must agree, or the edge gateway would mislabel one.
+for _beat in BEATS:
+    _info = INFO_BY_SLUG[_beat.slug]
+    if (_info.title, _info.banner, _info.redact_sensitive_coords) != (
+        _beat.title,
+        _beat.banner,
+        _beat.redact_sensitive_coords,
+    ):
+        raise RuntimeError(
+            f"field_dossier.catalog disagrees with beats for {_beat.slug}"
+        )
