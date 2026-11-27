@@ -52,6 +52,7 @@ import math
 import re
 from dataclasses import dataclass, replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlencode
 from xml.etree import ElementTree
@@ -177,6 +178,48 @@ class SurveyArea:
     @property
     def county_label(self) -> str:
         return f"{self.county} County, {self.state}"
+
+
+def load_survey_areas_jsonl(path: Path) -> list[SurveyArea]:
+    """Read editor-defined survey areas from JSONL (one object per line)."""
+    areas: list[SurveyArea] = []
+    with path.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise TypeError("survey area must be a JSON object")
+                name = str(row["name"]).strip()
+                county = str(row["county"]).strip()
+                state = str(row["state"]).strip()
+                latitude = float(row["latitude"])
+                longitude = float(row["longitude"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"invalid survey area on line {line_number}: {error}"
+                ) from error
+            if not name or not county or not state:
+                raise ValueError(
+                    f"invalid survey area on line {line_number}: "
+                    "name, county, and state must be non-empty"
+                )
+            if not (-90.0 <= latitude <= 90.0) or not (-180.0 <= longitude <= 180.0):
+                raise ValueError(
+                    f"invalid survey area on line {line_number}: "
+                    "coordinates out of range"
+                )
+            areas.append(
+                SurveyArea(
+                    name=name,
+                    latitude=latitude,
+                    longitude=longitude,
+                    county=county,
+                    state=state,
+                )
+            )
+    return areas
 
 
 # --- Elevation ------------------------------------------------------------------

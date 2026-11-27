@@ -132,6 +132,17 @@ def _mazer(env: Mapping[str, str]) -> Any:
     return DefenseContractsAdapter(dockets=dockets)
 
 
+def _archaeology_lidar(env: Mapping[str, str]) -> Any:
+    from spec1_bridge.adapters.archaeology_lidar import (
+        ArchaeologyLidarAdapter,
+        load_survey_areas_jsonl,
+    )
+
+    return ArchaeologyLidarAdapter(
+        load_survey_areas_jsonl(Path(env["ARCHAEOLOGY_SURVEY_AREAS"]))
+    )
+
+
 def _ubik_spectral(env: Mapping[str, str]) -> Any:
     from spec1_bridge.adapters.living_folklore import (
         LivingFolkloreAdapter,
@@ -302,6 +313,8 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "engine",
         "Antiquity",
         number=8,
+        requires=("ARCHAEOLOGY_SURVEY_AREAS",),
+        factory=_adapter_runner(_archaeology_lidar),
         note="Needs editor-defined survey areas; locations stay Editor Eyes Only.",
     ),
     Engine(
