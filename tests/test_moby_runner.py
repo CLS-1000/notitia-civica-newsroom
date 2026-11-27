@@ -125,3 +125,22 @@ def test_run_manifest_emits_envelopes_and_skips_bad_digest(tmp_path: Path) -> No
     assert len(report.envelopes) == 1
     assert report.envelopes[0].record_id == "S-101"
     assert report.envelopes[0].producer == "moby-dork"
+
+
+def test_manifest_receipt_envelope_omits_analysis_tier() -> None:
+    line = json.dumps(
+        {
+            "source_id": "S-202",
+            "url": "https://www.oregon.gov/doc.pdf",
+            "tier": "tier_1_primary",
+            "raw_sha256": "b" * 64,
+            "archive_path": "archive/warc/S-202.blob",
+            "retrieved_at": "2026-11-26T10:00:00Z",
+        }
+    )
+    entry = parse_manifest_line(line)
+    envelope = entry_to_envelope(entry)
+
+    assert envelope.producer == "newsroom"
+    assert envelope.record_id == "S-202"
+    assert "analysis_tier" not in envelope.payload
