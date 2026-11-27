@@ -114,6 +114,7 @@ class SourceEntry:
     archive_path: str
     retrieved_at: datetime
     content_type: str | None
+    analysis_tier: str | None = None
 
     @property
     def label(self) -> str:
@@ -167,6 +168,7 @@ class MobyRecord(BaseModel):
             archive_path=self.file,
             retrieved_at=self.retrieved_at_utc,
             content_type=None,
+            analysis_tier=self.analysis_tier,
         )
 
 
@@ -202,8 +204,9 @@ def entry_to_envelope(
         "tier": entry.tier,
         "raw_sha256": entry.raw_sha256,
         "archive_path": entry.archive_path,
-        "analysis_tier": "rule_based",
     }
+    if entry.analysis_tier is not None:
+        payload["analysis_tier"] = entry.analysis_tier
     return ExchangeEnvelope(
         producer=producer,
         record_type="harvest_source",
