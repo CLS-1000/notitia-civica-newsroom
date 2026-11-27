@@ -207,3 +207,34 @@ button.secondary {
 
 .refused { color: var(--pf-fail); }
 .proof { overflow-wrap: anywhere; font-family: var(--pf-font-mono); font-size: 12px; }
+
+/* --- Edition switcher and Field Dossier desk ------------------------------ */
+.edition-switch, .beat-switch {
+  display: flex; flex-wrap: wrap; gap: var(--pf-space-2);
+  padding: var(--pf-space-2) var(--pf-space-3);
+  border-bottom: 1px solid var(--pf-border);
+}
+.edition-switch a, .beat-switch a {
+  font-family: var(--pf-font-mono); text-decoration: none; color: var(--pf-text);
+  border: 1px solid var(--pf-border); border-radius: var(--pf-radius);
+  padding: var(--pf-space-1) var(--pf-space-2);
+}
+.edition-switch a.on, .beat-switch a.on { border-color: var(--pf-accent); outline: 1px solid var(--pf-accent); }
+.beat-switch a { font-size: 0.85em; }
+.dossier-desk .proof, .dossier-desk .custody { font-family: var(--pf-font-mono); font-size: 0.8em; word-break: break-all; }
+.dossier-desk .custody-match .custody strong { color: var(--pf-pass); }
+.dossier-desk .custody-mismatch .custody strong,
+.dossier-desk .custody-missing .custody strong { color: var(--pf-fail); }
+.broadsheet-frame { width: 100%; height: 70vh; border: 1px solid var(--pf-border); background: #F7F4EC; }
+.verifier { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.verifier th, .verifier td { border-bottom: 1px solid var(--pf-border); padding: var(--pf-space-1); vertical-align: top; text-align: left; }
+.verifier blockquote { margin: var(--pf-space-1) 0; padding-left: var(--pf-space-2); border-left: 2px solid var(--pf-border); }
+.tier-badge { font-family: var(--pf-font-mono); font-size: 0.75em; }
+.tier-llm_verified .tier-badge { color: var(--pf-pass); }
+.tier-llm_rejected .tier-badge { color: var(--pf-fail); }
+.gates { list-style: none; padding: 0; }
+.gates li.pass { color: var(--pf-pass); }
+.gates li.fail { color: var(--pf-fail); }
+.banner-note { font-family: var(--pf-font-mono); font-size: 0.8em; border: 1px solid var(--pf-border); padding: var(--pf-space-1); }
+.dossier-desk .signed { border-left: 3px solid var(--pf-pass); padding-left: var(--pf-space-2); }
+.dossier-desk .refused { border-left: 3px solid var(--pf-fail); padding-left: var(--pf-space-2); }

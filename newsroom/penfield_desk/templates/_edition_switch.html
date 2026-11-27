@@ -1,0 +1,8 @@
+<nav class="edition-switch" aria-label="Edition">
+  <a href="/" class="{% if edition_view != 'dossiers' %}on{% endif %}"{% if edition_view != 'dossiers' %} aria-current="page"{% endif %}>
+    WORLD STATE BRIEFS <span class="muted">wsb · cib · fin · fact briefs</span>
+  </a>
+  <a href="/dossiers" class="{% if edition_view == 'dossiers' %}on{% endif %}"{% if edition_view == 'dossiers' %} aria-current="page"{% endif %}>
+    FIELD DOSSIERS <span class="muted">six subject beats</span>
+  </a>
+</nav>

@@ -10,6 +10,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from html import unescape
 from typing import Any, Final
 
 _TEASERS: Final = ("here is why", "here's why", "what to know")
@@ -493,5 +494,65 @@ def run_all_gates(
                 badge_type=badge_type,
                 source_tiers=source_tiers,
             ),
+        ),
+    ]
+
+
+# --- Field Dossier editions -------------------------------------------------------
+# A dossier edition is a separate product from an article, with its own gates.
+# Like the article gates these work from data alone and never call a model.
+
+_COORDINATE_PAIR: Final = re.compile(r"-?\d{1,3}\.\d{2,}\s*[,;/ ]\s*-?\d{1,3}\.\d{2,}")
+
+
+def dossier_gates(
+    *,
+    banner: str,
+    redact_sensitive_coords: bool,
+    records: list[dict[str, Any]],
+    html: str,
+    html_run_id: str | None,
+    run_id: str,
+    custody: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Every gate a Field Dossier edition must pass before sign-off can publish it."""
+    verified = [r for r in records if r.get("analysis_tier") == "llm_verified"]
+    fixtures = [r for r in records if r.get("is_fixture")]
+    broken = sorted(sid for sid, state in custody.items() if state != "match")
+    leaked = _COORDINATE_PAIR.findall(html) if redact_sensitive_coords else []
+
+    def gate(name: str, passed: bool, reason: str) -> dict[str, Any]:
+        return {"gate": name, "passed": passed, "reason": "" if passed else reason}
+
+    return [
+        gate(
+            "broadsheet_matches_ledger",
+            bool(html) and html_run_id == run_id,
+            "the rendered broadsheet is missing or is not this run's",
+        ),
+        gate(
+            "llm_verified_records",
+            bool(verified),
+            "no record was verified by the local model; nothing can be promoted",
+        ),
+        gate(
+            "custody",
+            not broken,
+            "sealed payloads missing or changed: " + ", ".join(broken[:8]),
+        ),
+        gate(
+            "live_sources",
+            not fixtures,
+            f"{len(fixtures)} records were replayed from offline fixtures",
+        ),
+        gate(
+            "quarantine_banner",
+            not banner or normalize_text(banner) in normalize_text(unescape(html)),
+            "the beat's quarantine banner is missing from the broadsheet",
+        ),
+        gate(
+            "coordinates_redacted",
+            not leaked,
+            f"{len(leaked)} coordinate pairs appear in a redacted beat",
         ),
     ]
