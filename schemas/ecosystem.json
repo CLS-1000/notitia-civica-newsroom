@@ -80,7 +80,7 @@
     {
       "id": "moby-dork",
       "repository": "CLS-1000/moby-dork",
-      "role": "AST-based recon and dork query runner writing harvest_manifest.jsonl and sealed blobs.",
+      "role": "AST-based recon and dork query compiler writing to a SQLite vault and exporting NDJSON (external batch wrapper writes harvest_manifest.jsonl and sealed blobs).",
       "emits": [
         "harvest_source"
       ]
