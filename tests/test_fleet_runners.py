@@ -147,3 +147,66 @@ def test_uap_telemetry_runner_requires_reports_and_tle(
     assert outcome.written == 1
     assert outcome.rejected == 0
     assert captured == ["Silent triangle moving steadily."]
+
+
+def test_ct_mapper_runner_requires_manifest_and_domains(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    import httpx
+
+    from spec1_bridge.adapters import ct_subdomain_mapper
+    from spec1_bridge.sociology_telemetry import DOMAIN_FAKE_NEWS
+
+    assert (
+        ENGINE_BY_KEY["deckard_ct_mapper"].blocker({})
+        == "Set MOBY_MANIFEST_PATH, CT_WATCHED_DOMAINS in the desk's environment."
+    )
+
+    manifest = tmp_path / "harvest_manifest.jsonl"
+    manifest.write_text(
+        json.dumps(
+            {
+                "domain": "valleyherald.wpengine.com",
+                "retrieved_at_utc": "2026-11-26T10:00:00Z",
+                "analysis_tier": "rule_based",
+                "sha256": "a" * 64,
+                "file": "blobs/valley.json",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    watched = tmp_path / "watched.txt"
+    watched.write_text("# watched apexes\nwpengine.com\n", encoding="utf-8")
+
+    env = {
+        "MOBY_MANIFEST_PATH": str(manifest),
+        "CT_WATCHED_DOMAINS": str(watched),
+    }
+    assert ENGINE_BY_KEY["deckard_ct_mapper"].blocker(env) is None
+
+    logged: list[tuple[int, str]] = []
+
+    def _fake_write(_conn: Any, **kwargs: Any) -> str:
+        logged.append((kwargs["domain"], kwargs["narrative_label"]))
+        return "obs-ct-1"
+
+    monkeypatch.setattr(ct_subdomain_mapper, "write_observation", _fake_write)
+    monkeypatch.setattr(
+        ct_subdomain_mapper,
+        "fingerprint_sites",
+        lambda hosts, transport=None: [
+            ct_subdomain_mapper.SiteFingerprint(h, frozenset(), None, ())
+            for h in hosts
+        ],
+    )
+    assert isinstance(
+        httpx.MockTransport(lambda _r: httpx.Response(404)), httpx.BaseTransport
+    )
+
+    runner = ENGINE_BY_KEY["deckard_ct_mapper"].factory
+    assert runner is not None
+    outcome = runner(env)(object())  # type: ignore[arg-type]
+    assert outcome.written == 1
+    assert outcome.rejected == 0
+    assert logged == [(DOMAIN_FAKE_NEWS, "ct_subdomain:valleyherald.wpengine.com")]

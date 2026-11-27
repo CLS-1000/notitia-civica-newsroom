@@ -132,6 +132,22 @@ def _mazer(env: Mapping[str, str]) -> Any:
     return DefenseContractsAdapter(dockets=dockets)
 
 
+def _ct_mapper(env: Mapping[str, str]) -> Runner:
+    def run(conn: psycopg.Connection[Any]) -> RunOutcome:
+        from spec1_bridge.adapters.ct_subdomain_mapper import (
+            load_watched_domains,
+            run_ct_mapper,
+        )
+
+        watched = load_watched_domains(env["CT_WATCHED_DOMAINS"])
+        written, rejected = run_ct_mapper(
+            Path(env["MOBY_MANIFEST_PATH"]), conn, watched_apexes=watched
+        )
+        return RunOutcome(written, rejected)
+
+    return run
+
+
 def _uap_telemetry(env: Mapping[str, str]) -> Runner:
     def run(conn: psycopg.Connection[Any]) -> RunOutcome:
         from spec1_bridge.adapters.aerospace_uap import run_uap_telemetry
@@ -380,6 +396,8 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "engine",
         "Disinfo",
         ledger="telemetry",
+        requires=("MOBY_MANIFEST_PATH", "CT_WATCHED_DOMAINS"),
+        factory=_ct_mapper,
         note="Reads a moby-dork harvest manifest; run it after a Moby batch.",
     ),
     Engine(
