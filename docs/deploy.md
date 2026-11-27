@@ -120,5 +120,24 @@ Templates for the VM are in `deploy/hetzner/`: `notitia-platform-api.service` (s
 `https://api.notitiacivica.com` in production. `CORS_ORIGINS` lists the browser origins
 allowed to call it, such as the Pages host; it is empty by default, which allows none.
 
-Not built yet: the one-way laptop → VM sync of signed artifacts and the ledger rows
-the edge serves.
+### Laptop → VM sync
+
+Signing happens only on the desk. `scripts/run_publish_sync.py` pushes what was
+signed since the last push to `EDGE_SYNC_URL` after a successful deploy
+(`--edge-sync-only` to push without deploying, `--no-edge-sync` to skip,
+`--dry-run` to see what would be sent). The bundle holds the published `articles`
+and `field_dossier_editions` rows, the `triage_records`, `story_candidates` and
+`source_registry` rows they rest on, the frozen broadsheets, the editions' ledger
+records, and the sealed payloads (up to 8 MB each).
+
+The desk signs the bundle with HMAC-SHA256 under `SYNC_INGEST_TOKEN`. The edge
+(`POST /api/v1/internal/sync`, edge role only) checks the signature and a
+five-minute timestamp window. It then recomputes every article and edition proof
+hash, every broadsheet `html_sha256` and every payload SHA-256, and inserts the rows
+in one transaction, so `trg_enforce_publication_gates` and
+`trg_enforce_dossier_publication_gates` check them again on the VM. Rows the edge
+already has are left alone. What was sent is recorded in `data/edge_sync_state.json`
+only after the edge accepts it.
+
+Not synced yet: retractions and corrections made after publication, and the
+right-of-reply log.

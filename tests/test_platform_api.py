@@ -714,9 +714,9 @@ def test_settings_read_dotenv_first(tmp_path: Path) -> None:
         "CORS_ORIGINS=https://cls-1000.github.io, http://127.0.0.1:4321/\n"
         "PDX1_API_URL=http://127.0.0.1:8002\n"
     )
-    values = load_env(tmp_path, {"PLATFORM_ROLE": "desk", "PLATFORM_DESK_TOKEN": "t"})
+    values = load_env(tmp_path, {"PLATFORM_DESK_TOKEN": "t"})
     config = Settings.from_env(values)
-    assert config.role == "edge"  # .env wins over the process environment
+    assert config.role == "edge"  # from .env
     assert config.desk_token == "t"  # what .env leaves out comes from the process
     assert config.public_api_url == "https://api.notitiacivica.com"
     assert config.cors_origins == (
@@ -726,3 +726,12 @@ def test_settings_read_dotenv_first(tmp_path: Path) -> None:
     assert config.pdx1_api_url == "http://127.0.0.1:8002"
     with pytest.raises(ValueError, match="PLATFORM_ROLE"):
         Settings.from_env({"PLATFORM_ROLE": "public"})
+
+
+def test_a_role_set_by_the_process_beats_dotenv(tmp_path: Path) -> None:
+    """The VM's systemd unit sets PLATFORM_ROLE=edge; a copied desk .env cannot undo it."""
+    from platform_api.settings import load_env
+
+    (tmp_path / ".env").write_text("PLATFORM_ROLE=desk\nPUBLIC_API_URL=https://x\n")
+    config = Settings.from_env(load_env(tmp_path, {"PLATFORM_ROLE": "edge"}))
+    assert config.role == "edge" and config.public_api_url == "https://x"

@@ -11,7 +11,8 @@ PLATFORM_ROLE:
 - desk (default): the laptop. Mounts POST /api/v1/fleet/run, which also
   refuses any request that came through a proxy.
 - edge: the public VM behind Caddy. Never mounts /fleet/run and never imports
-  engine, collector or Fleet code.
+  engine, collector or Fleet code. Mounts POST /api/v1/internal/sync, which
+  accepts only bundles signed with SYNC_INGEST_TOKEN.
 """
 
 from __future__ import annotations
@@ -47,9 +48,17 @@ def _origins(value: str | None) -> tuple[str, ...]:
 def load_env(
     home: Path = REPO_ROOT, environ: Mapping[str, str] | None = None
 ) -> dict[str, str]:
-    """<home>/.env first, then the process environment for anything it leaves out."""
+    """<home>/.env first, then the process environment for anything it leaves out.
+
+    PLATFORM_ROLE is the one exception: a role set by the process (the systemd
+    unit's Environment=PLATFORM_ROLE=edge) wins, so a .env copied from the
+    laptop can never turn the public VM into a desk.
+    """
     process = dict(os.environ if environ is None else environ)
-    return {**process, **parse_dotenv(home / ".env")}
+    values = {**process, **parse_dotenv(home / ".env")}
+    if process.get("PLATFORM_ROLE", "").strip():
+        values["PLATFORM_ROLE"] = process["PLATFORM_ROLE"]
+    return values
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +75,11 @@ class Settings:
     pdx1_api_key: str | None = None
     pdx1_store_path: Path | None = None
     desk_token: str | None = None
+    # Shared secret for the desk -> edge sync. The edge verifies an HMAC of each
+    # bundle with it; the desk signs with it. It is never sent over the wire.
+    sync_ingest_token: str | None = None
+    # Desk only: where run_publish_sync.py pushes signed bundles.
+    edge_sync_url: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -90,4 +104,6 @@ class Settings:
             pdx1_api_key=values.get("PDX1_API_KEY") or None,
             pdx1_store_path=_path(values.get("PDX1_STORE_PATH")),
             desk_token=values.get("PLATFORM_DESK_TOKEN") or None,
+            sync_ingest_token=values.get("SYNC_INGEST_TOKEN") or None,
+            edge_sync_url=(values.get("EDGE_SYNC_URL") or "").rstrip("/") or None,
         )

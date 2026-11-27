@@ -20,12 +20,14 @@ ExecStart=/srv/notitia-civica-newsroom/.venv/bin/python -m platform_api
 Restart=on-failure
 RestartSec=5
 
-# Hardening: the gateway reads the ledger and writes only its own JSONL ledger.
+# Hardening. The edge writes its JSONL ledgers (data/), the synced broadsheets
+# and Field Dossier ledger (generated/field_dossiers/), and synced sealed
+# payloads (archive/edge_sync/), nothing else.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/notitia-civica-newsroom/data
+ReadWritePaths=/srv/notitia-civica-newsroom/data /srv/notitia-civica-newsroom/generated/field_dossiers /srv/notitia-civica-newsroom/archive/edge_sync
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

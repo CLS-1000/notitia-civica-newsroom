@@ -380,6 +380,11 @@ def create_app(
         from platform_api.desk_routes import mount_fleet_routes
 
         mount_fleet_routes(app, config, ledger, fleet=fleet, beat_runner=beat_runner)
+    else:
+        # The edge's only write path for published content: signed desk bundles.
+        from platform_api.edge_ingest import mount_ingest_route
+
+        mount_ingest_route(app, config, database, ledger)
 
     # --- Watches (Team) ------------------------------------------------------------------
 
@@ -401,7 +406,7 @@ def create_app(
         account = team_account(who)
         value = " ".join(body.value.split())
         if not value:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "value is blank")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "value is blank")
         params = {
             "watch_id": str(uuid.uuid4()),
             "account_id": account,
