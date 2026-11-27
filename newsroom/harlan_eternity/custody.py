@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import tempfile
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from email.message import Message
 from pathlib import Path
@@ -141,6 +142,7 @@ def fetch_and_seal_source(
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_BYTES,
     transport: httpx.BaseTransport | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> CustodyRecord:
     """Fetch url, seal the raw payload under archive_dir, and return its receipt.
 
@@ -160,7 +162,7 @@ def fetch_and_seal_source(
 
     try:
         with httpx.Client(
-            headers={"User-Agent": USER_AGENT},
+            headers={"User-Agent": USER_AGENT, **(headers or {})},
             timeout=timeout,
             follow_redirects=True,
             transport=transport,
