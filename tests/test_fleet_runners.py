@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from newsroom.penfield_desk.fleet import ENGINE_BY_KEY, _mazer
 
@@ -94,6 +95,121 @@ def test_esoteric_philosophy_runner_requires_movements(tmp_path: Path) -> None:
     ) is None
     adapter = _esoteric_philosophy({"ESOTERIC_MOVEMENTS_PATH": str(movements_file)})
     assert list(adapter._movements) == ["OR:cascadia-study-circle"]
+
+
+def test_uap_telemetry_runner_requires_reports_and_tle(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    from spec1_bridge.adapters import aerospace_uap
+
+    assert (
+        ENGINE_BY_KEY["valis_uap"].blocker({})
+        == "Set UAP_REPORTS_PATH, UAP_TLE_PATH in the desk's environment."
+    )
+
+    reports_file = tmp_path / "nuforc.jsonl"
+    reports_file.write_text(
+        json.dumps(
+            {
+                "id": "NUFORC-1",
+                "occurred": "2026-10-01T05:00:00+00:00",
+                "latitude": 45.52,
+                "longitude": -122.67,
+                "summary": "Silent triangle moving steadily.",
+                "witness_name": "Should Not Be Stored",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    def _tle_line(body: str) -> str:
+        total = sum(int(c) if c.isdigit() else (1 if c == "-" else 0) for c in body[:68])
+        return f"{body[:68]}{total % 10}"
+
+    line1 = _tle_line("1 99999U 26001A   26274.20833333  .00000000  00000-0  00000-0 0  999")
+    line2 = _tle_line("2 99999   0.0000   0.0000 0001000   0.0000   0.0000 15.50000000    0")
+    tle_file = tmp_path / "gp.txt"
+    tle_file.write_text(f"EQUATORIAL-SAT\n{line1}\n{line2}\n", encoding="utf-8")
+
+    env = {"UAP_REPORTS_PATH": str(reports_file), "UAP_TLE_PATH": str(tle_file)}
+    assert ENGINE_BY_KEY["valis_uap"].blocker(env) is None
+
+    captured: list[str] = []
+
+    def _fake_write(_conn: Any, result: Any) -> str:
+        captured.append(result.report.summary)
+        return "obs-1"
+
+    monkeypatch.setattr(aerospace_uap, "write_residual", _fake_write)
+    runner = ENGINE_BY_KEY["valis_uap"].factory
+    assert runner is not None
+    outcome = runner(env)(object())  # type: ignore[arg-type]
+    assert outcome.written == 1
+    assert outcome.rejected == 0
+    assert captured == ["Silent triangle moving steadily."]
+
+
+def test_ct_mapper_runner_requires_manifest_and_domains(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    import httpx
+
+    from spec1_bridge.adapters import ct_subdomain_mapper
+    from spec1_bridge.sociology_telemetry import DOMAIN_FAKE_NEWS
+
+    assert (
+        ENGINE_BY_KEY["deckard_ct_mapper"].blocker({})
+        == "Set MOBY_MANIFEST_PATH, CT_WATCHED_DOMAINS in the desk's environment."
+    )
+
+    manifest = tmp_path / "harvest_manifest.jsonl"
+    manifest.write_text(
+        json.dumps(
+            {
+                "domain": "valleyherald.wpengine.com",
+                "retrieved_at_utc": "2026-11-26T10:00:00Z",
+                "analysis_tier": "rule_based",
+                "sha256": "a" * 64,
+                "file": "blobs/valley.json",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    watched = tmp_path / "watched.txt"
+    watched.write_text("# watched apexes\nwpengine.com\n", encoding="utf-8")
+
+    env = {
+        "MOBY_MANIFEST_PATH": str(manifest),
+        "CT_WATCHED_DOMAINS": str(watched),
+    }
+    assert ENGINE_BY_KEY["deckard_ct_mapper"].blocker(env) is None
+
+    logged: list[tuple[int, str]] = []
+
+    def _fake_write(_conn: Any, **kwargs: Any) -> str:
+        logged.append((kwargs["domain"], kwargs["narrative_label"]))
+        return "obs-ct-1"
+
+    monkeypatch.setattr(ct_subdomain_mapper, "write_observation", _fake_write)
+    monkeypatch.setattr(
+        ct_subdomain_mapper,
+        "fingerprint_sites",
+        lambda hosts, transport=None: [
+            ct_subdomain_mapper.SiteFingerprint(h, frozenset(), None, ())
+            for h in hosts
+        ],
+    )
+    assert isinstance(
+        httpx.MockTransport(lambda _r: httpx.Response(404)), httpx.BaseTransport
+    )
+
+    runner = ENGINE_BY_KEY["deckard_ct_mapper"].factory
+    assert runner is not None
+    outcome = runner(env)(object())  # type: ignore[arg-type]
+    assert outcome.written == 1
+    assert outcome.rejected == 0
+    assert logged == [(DOMAIN_FAKE_NEWS, "ct_subdomain:valleyherald.wpengine.com")]
 
 
 def test_finance_markets_runner_and_domain_family() -> None:

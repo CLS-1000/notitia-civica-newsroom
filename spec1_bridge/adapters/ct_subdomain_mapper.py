@@ -18,16 +18,21 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import httpx
 import mmh3
+from psycopg import Connection
 
 from newsroom.harlan_eternity.custody import USER_AGENT
 from spec1_bridge.moby_runner import ManifestError, parse_manifest_line
-from spec1_bridge.sociology_telemetry import DecompositionReceipt
+from spec1_bridge.sociology_telemetry import (
+    DOMAIN_FAKE_NEWS,
+    DecompositionReceipt,
+    write_observation,
+)
 
 DETECTOR: Final = "deckard_ct_mapper"
 MAX_FETCH_BYTES: Final = 1_000_000
@@ -282,3 +287,59 @@ def find_network_clusters(sites: Iterable[SiteFingerprint]) -> list[NetworkClust
         if len(hosts) >= MIN_FAVICON_SITES
     )
     return clusters
+
+
+def load_watched_domains(value: str) -> list[str]:
+    """Load watched apex domains from a file path or comma-separated string."""
+    candidate = Path(value)
+    if candidate.is_file():
+        lines = candidate.read_text(encoding="utf-8").splitlines()
+        return [
+            line.strip().lower()
+            for line in lines
+            if line.strip() and not line.strip().startswith("#")
+        ]
+    return [
+        part.strip().lower()
+        for part in re.split(r"[\s,]+", value)
+        if part.strip()
+    ]
+
+
+def run_ct_mapper(
+    manifest_path: Path,
+    conn: Connection[Any],
+    watched_apexes: Iterable[str] = (),
+    known_hosts: Iterable[str] = (),
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[int, int]:
+    """Detect new subdomains in a Moby manifest, fingerprint media sites, and log."""
+    found, rejected = detect_new_subdomains(manifest_path, watched_apexes, known_hosts)
+    written = 0
+    for item in found:
+        write_observation(
+            conn,
+            domain=DOMAIN_FAKE_NEWS,
+            narrative_label=f"ct_subdomain:{item.host}",
+            observed_text=item.receipt.finding,
+            receipt=item.receipt,
+            observed_at=item.first_seen,
+        )
+        written += 1
+
+    media_hosts = [item.host for item in found if item.is_media_styled]
+    if media_hosts:
+        sites = fingerprint_sites(media_hosts, transport=transport)
+        latest = max((item.first_seen for item in found), default=datetime.now(UTC))
+        for cluster in find_network_clusters(sites):
+            write_observation(
+                conn,
+                domain=DOMAIN_FAKE_NEWS,
+                narrative_label=f"ct_cluster:{cluster.kind}:{cluster.key}",
+                observed_text=cluster.receipt.finding,
+                receipt=cluster.receipt,
+                observed_at=latest,
+            )
+            written += 1
+
+    return written, len(rejected)
