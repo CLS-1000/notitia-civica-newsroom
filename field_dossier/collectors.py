@@ -144,6 +144,10 @@ class Description:
     # What the verifier checks: only facts the source record states, without the
     # desk's own framing (search areas, districts, "historic"). Empty: the finding.
     verifier_claim: str = ""
+    # (label, field key, value) the verifier checks exactly against the sealed
+    # record before asking the model. A key matches a field path suffix; "a|b"
+    # accepts either field.
+    verifier_facts: tuple[tuple[str, str, str], ...] = ()
 
     def as_receipt(self) -> dict[str, Any]:
         return {
@@ -157,48 +161,62 @@ class Description:
             "record_date": self.record_date,
             "verifier_source": self.verifier_source,
             "verifier_claim": self.verifier_claim,
+            "verifier_facts": [list(item) for item in self.verifier_facts],
         }
 
 
-def mrds_claim(mineral: MineralRecord, detail: MineralDetail | None) -> str:
-    """The MRDS facts a finding rests on, in the record's own terms."""
-    parts = [
-        f"USGS MRDS record {mineral.dep_id} names the site {mineral.site_name or 'without a name'}"
-    ]
+Fact = tuple[str, str, str]
+
+
+def claim_from(source: str, facts: Sequence[Fact]) -> str:
+    """'USGS MRDS record: dep_id 1; development status Past Producer.'"""
+    return (
+        f"{source}: " + "; ".join(f"{label} {value}" for label, _, value in facts) + "."
+    )
+
+
+def mrds_facts(
+    mineral: MineralRecord, detail: MineralDetail | None
+) -> tuple[Fact, ...]:
+    """The MRDS fields a finding rests on, each to be found in the sealed record."""
+    facts: list[Fact] = [("dep_id", "deposits.dep_id", mineral.dep_id)]
+    if mineral.site_name:
+        facts.append(("site name", "name.name", mineral.site_name))
     status = (detail.dev_status if detail is not None else "") or mineral.dev_status
     if status:
-        parts.append(f"development status {status}")
+        facts.append(("development status", "deposits.dev_st", status))
     if detail is not None:
         if detail.commodity:
-            parts.append(f"primary commodity {detail.commodity}")
+            facts.append(("commodity", "commodity.commod", detail.commodity))
         if detail.deposit_type and detail.deposit_type != "unknown":
-            parts.append(f"deposit or operation type {detail.deposit_type}")
+            facts.append(
+                (
+                    "deposit or operation type",
+                    "deposits.dep_tp|deposits.oper_tp",
+                    detail.deposit_type,
+                )
+            )
         if detail.discovered:
-            parts.append(f"discovered {detail.discovered}")
-        if detail.produced:
-            parts.append("production years " + ", ".join(map(str, detail.produced)))
-    return "; ".join(parts) + "."
+            facts.append(("discovered", "deposits.disc_yr", str(detail.discovered)))
+    return tuple(facts)
 
 
-def mlrs_claim(attrs: dict[str, Any]) -> str:
-    """The BLM MLRS facts a finding rests on, in the record's own fields."""
-    serial = text(attrs.get("CSE_NR"))
-    parts = [
-        f"BLM MLRS case {serial} is named {text(attrs.get('CSE_NAME')) or 'without a name'}"
-    ]
-    product = text(attrs.get("BLM_PROD"))
-    if product:
-        parts.append(f"product {product}")
-    code = text(attrs.get("CSE_TYPE_NR"))
-    if code:
-        parts.append(f"case type code {code}")
-    disposition = text(attrs.get("CSE_DISP"))
-    if disposition:
-        parts.append(f"disposition {disposition}")
+def mlrs_facts(attrs: dict[str, Any]) -> tuple[Fact, ...]:
+    """The BLM MLRS fields a finding rests on, each to be found in the sealed record."""
+    facts: list[Fact] = [("case", "attributes.CSE_NR", text(attrs.get("CSE_NR")))]
+    for label, key in (
+        ("name", "CSE_NAME"),
+        ("product", "BLM_PROD"),
+        ("case type code", "CSE_TYPE_NR"),
+        ("disposition", "CSE_DISP"),
+    ):
+        value = text(attrs.get(key))
+        if value:
+            facts.append((label, f"attributes.{key}", value))
     located = esri_date(attrs.get("LOC_DT"))
     if located:
-        parts.append(f"location date {located}")
-    return "; ".join(parts) + "."
+        facts.append(("location date", "attributes.LOC_DT", located))
+    return tuple(facts)
 
 
 class DescribedAdapter(BaseAdapter):
@@ -619,6 +637,15 @@ class GeologyMiningAdapter(DescribedAdapter):
             ),
             location=location,
             record_date=when.date().isoformat(),
+            verifier_facts=tuple(
+                item
+                for item in (
+                    ("magnitude", "properties.mag", text(props.get("mag"))),
+                    ("place", "properties.place", text(props.get("place"))),
+                    ("time", "properties.time", when.strftime("%Y-%m-%d %H:%M")),
+                )
+                if item[2]
+            ),
         )
 
     def _describe_mrds(self, record: dict[str, Any]) -> Description:
@@ -639,6 +666,7 @@ class GeologyMiningAdapter(DescribedAdapter):
         ]
         if bibliography:
             pulls.insert(1, f"MRDS cites: {bibliography}")
+        facts = mrds_facts(mineral, detail)
         return Description(
             title=named,
             finding=(
@@ -654,7 +682,8 @@ class GeologyMiningAdapter(DescribedAdapter):
             ),
             records_to_pull=tuple(pulls),
             location=f"{mineral.latitude:.4f}, {mineral.longitude:.4f}",
-            verifier_claim=mrds_claim(mineral, detail),
+            verifier_claim=claim_from("USGS MRDS record", facts),
+            verifier_facts=facts,
         )
 
     def _describe_mlrs(self, district: District, attrs: dict[str, Any]) -> Description:
@@ -671,6 +700,7 @@ class GeologyMiningAdapter(DescribedAdapter):
         reference = f"BLM case {serial}"
         if legacy:
             reference += f" (legacy {legacy})"
+        facts = mlrs_facts(attrs)
         return Description(
             title=f"{name} ({claim_type} claim)",
             finding=(
@@ -690,7 +720,8 @@ class GeologyMiningAdapter(DescribedAdapter):
                 f"County recorder's location notice for {name}",
             ),
             record_date=located,
-            verifier_claim=mlrs_claim(attrs),
+            verifier_claim=claim_from("BLM MLRS case", facts),
+            verifier_facts=facts,
         )
 
     def _describe_volcano(self, notice: dict[str, Any]) -> Description:
@@ -703,6 +734,15 @@ class GeologyMiningAdapter(DescribedAdapter):
                 f"{text(notice.get('color_code'))}."
             ),
             reference=f"USGS HANS notice {text(notice.get('notice_identifier'))}",
+            verifier_facts=tuple(
+                (label, key, text(notice.get(key)))
+                for label, key in (
+                    ("volcano", "volcano_name"),
+                    ("alert level", "alert_level"),
+                    ("aviation color code", "color_code"),
+                )
+                if text(notice.get(key))
+            ),
             signal="VOLCANO_NOTICE",
             open_question=f"What changed in {name}'s monitoring data to raise the alert?",
             records_to_pull=(text(notice.get("notice_url")) or HANS_ELEVATED,),

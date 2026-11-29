@@ -36,10 +36,11 @@ from field_dossier.collectors import (
     Producer,
     SacredHeritageAdapter,
     build_nara,
+    claim_from,
     covers_link,
     is_restricted,
-    mlrs_claim,
-    mrds_claim,
+    mlrs_facts,
+    mrds_facts,
     nara_unrestricted,
     packet_to_record,
     plss_reference,
@@ -64,6 +65,7 @@ from field_dossier.verifier import (
     choose_model,
     choose_url,
     compact_json,
+    fact_check,
     verify_all,
 )
 from spec1_bridge.adapters.archaeology_lidar import MineralDetail, MineralRecord
@@ -359,7 +361,7 @@ def test_verifier_checks_the_source_only_claim_against_the_seal_fields(
     assert "fieldAliases" not in prompt
 
 
-def test_claims_for_mrds_and_mlrs_state_only_the_records_facts() -> None:
+def test_mrds_and_mlrs_facts_name_their_fields_and_leave_out_desk_context() -> None:
     mineral = MineralRecord(
         dep_id="10032391",
         site_name="Revenue Pocket",
@@ -376,22 +378,142 @@ def test_claims_for_mrds_and_mlrs_state_only_the_records_facts() -> None:
         discovered=None,
         produced=(),
     )
-    mrds = mrds_claim(mineral, detail)
-    assert mrds == (
-        "USGS MRDS record 10032391 names the site Revenue Pocket; "
-        "development status Past Producer; primary commodity gold."
+    facts = mrds_facts(mineral, detail)
+    assert facts == (
+        ("dep_id", "deposits.dep_id", "10032391"),
+        ("site name", "name.name", "Revenue Pocket"),
+        ("development status", "deposits.dev_st", "Past Producer"),
+        ("commodity", "commodity.commod", "gold"),
     )
-    mlrs = mlrs_claim(BLM_CASE["features"][0]["attributes"])
-    assert mlrs == (
-        "BLM MLRS case OR101431438 is named SILVER ROCK; product Lode Claim; "
+    assert claim_from("USGS MRDS record", facts) == (
+        "USGS MRDS record: dep_id 10032391; site name Revenue Pocket; "
+        "development status Past Producer; commodity gold."
+    )
+    blm = claim_from("BLM MLRS case", mlrs_facts(BLM_CASE["features"][0]["attributes"]))
+    assert blm == (
+        "BLM MLRS case: case OR101431438; name SILVER ROCK; product Lode Claim; "
         "case type code 384101; disposition Active; location date 2019-01-01."
     )
-    for claim in (mrds, mlrs):
+    for claim in (claim_from("x", facts), blm):
         assert (
             "search area" not in claim
             and "historic" not in claim
             and "County" not in claim
         )
+
+
+BLM_FACTS = [list(item) for item in mlrs_facts(BLM_CASE["features"][0]["attributes"])]
+
+
+def test_fact_check_passes_the_records_own_values() -> None:
+    assert fact_check(BLM_FACTS, [json.dumps(BLM_CASE)]) is None
+
+
+@pytest.mark.parametrize(
+    ("swap", "failed"),
+    [
+        (("OR101431438", "OR999999999"), "case"),
+        (("Active", "Closed"), "disposition"),
+        (("Lode Claim", "Placer Claim"), "product"),
+        (("2019-01-01", "2020-01-01"), "location date"),
+    ],
+)
+def test_fact_check_refuses_a_falsified_fact(
+    swap: tuple[str, str], failed: str
+) -> None:
+    old, new = swap
+    facts = [
+        [label, key, new if value == old else value] for label, key, value in BLM_FACTS
+    ]
+    reason = fact_check(facts, [json.dumps(BLM_CASE)])
+    assert reason is not None and reason.startswith(failed)
+
+
+def test_fact_check_needs_the_right_field_not_just_the_value() -> None:
+    # "Active" is in the record, but as the disposition, not the case name.
+    reason = fact_check(
+        [["name", "attributes.CSE_NAME", "Active"]], [json.dumps(BLM_CASE)]
+    )
+    assert reason is not None and "not in the sealed record" in reason
+
+
+def test_fact_check_keeps_facts_from_one_entry_of_a_feed() -> None:
+    feed = [
+        {
+            "volcano_name": "Great Sitkin",
+            "alert_level": "WATCH",
+            "color_code": "ORANGE",
+        },
+        {"volcano_name": "Kilauea", "alert_level": "ADVISORY", "color_code": "YELLOW"},
+    ]
+    good = [
+        ["volcano", "volcano_name", "Kilauea"],
+        ["alert level", "alert_level", "ADVISORY"],
+    ]
+    mixed = [
+        ["volcano", "volcano_name", "Kilauea"],
+        ["alert level", "alert_level", "WATCH"],
+    ]
+    assert fact_check(good, [json.dumps(feed)]) is None
+    reason = fact_check(mixed, [json.dumps(feed)])
+    assert reason is not None and "different entry" in reason
+
+
+def test_quake_time_fact_matches_the_epoch_field() -> None:
+    quake = {
+        "properties": {
+            "mag": 4.3,
+            "place": "18 km SE of Joseph, Oregon",
+            "time": 1794296572650,
+        }
+    }
+    facts = [
+        ["magnitude", "properties.mag", "4.3"],
+        ["time", "properties.time", "2026-11-10 07:42"],
+    ]
+    assert fact_check(facts, [json.dumps(quake)]) is None
+    facts[0][2] = "7.9"
+    assert (
+        fact_check(facts, [json.dumps(quake)])
+        == "magnitude '7.9' is not in the sealed record"
+    )
+
+
+def test_falsified_claim_never_reaches_the_model(tmp_path: Path) -> None:
+    seen: list[dict[str, Any]] = []
+    # A model that says yes to everything, as Llama 3.2 3B nearly did.
+    verifier = OllamaVerifier({}, transport=ollama({"supported": True}, seen))
+    sealed_dir = tmp_path / "blm"
+    sealed_dir.mkdir()
+    facts = [
+        [label, key, "OR999999999" if label == "case" else value]
+        for label, key, value in BLM_FACTS
+    ]
+    record = make_record(
+        tmp_path,
+        excerpt="",
+        evidence=(evidence(sealed_dir, json.dumps(BLM_CASE)),),
+        details={
+            "verifier_claim": "BLM MLRS case: case OR999999999.",
+            "verifier_facts": facts,
+        },
+    )
+    [checked] = verify_all([record], verifier)
+    assert checked.analysis_tier == "rule_based"
+    assert checked.verifier_note.startswith("fact check failed: case")
+    assert seen == []
+
+
+def test_empty_source_is_never_sent(tmp_path: Path) -> None:
+    seen: list[dict[str, Any]] = []
+    verifier = OllamaVerifier({}, transport=ollama({"supported": True}, seen))
+    sealed_dir = tmp_path / "empty"
+    sealed_dir.mkdir()
+    record = make_record(tmp_path, excerpt="", evidence=(evidence(sealed_dir, "   "),))
+    [checked] = verify_all([record], verifier)
+    assert checked.analysis_tier == "rule_based"
+    assert checked.verifier_note == "not sent: nothing to show the model"
+    assert seen == []
 
 
 # --- Redaction and conversion ---------------------------------------------------------
