@@ -169,10 +169,37 @@ Fact = tuple[str, str, str]
 
 
 def claim_from(source: str, facts: Sequence[Fact]) -> str:
-    """'USGS MRDS record: dep_id 1; development status Past Producer.'"""
+    """'USGS MRDS record: dep_id 1; development status Past Producer.', or ''."""
+    if not facts:
+        return ""  # nothing to check exactly: the verifier falls back to the finding
     return (
         f"{source}: " + "; ".join(f"{label} {value}" for label, _, value in facts) + "."
     )
+
+
+def present_facts(
+    source_key: str, pairs: Sequence[tuple[str, str]], row: Mapping[str, Any]
+) -> tuple[Fact, ...]:
+    """(label, key, value) for each field the row actually holds."""
+    prefix = f"{source_key}." if source_key else ""
+    return tuple(
+        (label, f"{prefix}{key}", text(row.get(key)))
+        for label, key in pairs
+        if text(row.get(key))
+    )
+
+
+def nrhp_facts(attrs: Mapping[str, Any], *, with_city: bool = True) -> tuple[Fact, ...]:
+    """National Register fields a listing's finding rests on. Never coordinates."""
+    pairs = [("NRIS reference", "NRIS_Refnum"), ("name", "RESNAME")]
+    if with_city:
+        pairs.append(("city", "City"))
+    pairs += [
+        ("county", "County"),
+        ("resource type", "ResType"),
+        ("certified", "CertDate"),
+    ]
+    return present_facts("attributes", pairs, attrs)
 
 
 def mrds_facts(
@@ -883,6 +910,15 @@ class HistoricPlacesAdapter(DescribedAdapter):
             bare = name.replace("(historical)", "").strip()
             points = (feature.get("geometry") or {}).get("points") or []
             location = f"{points[0][1]:.4f}, {points[0][0]:.4f}" if points else ""
+            gnis = present_facts(
+                "attributes",
+                (
+                    ("feature ID", "gaz_id"),
+                    ("name", "gaz_name"),
+                    ("county", "county_name"),
+                ),
+                attrs,
+            )
             return Description(
                 title=name,
                 finding=(
@@ -891,6 +927,8 @@ class HistoricPlacesAdapter(DescribedAdapter):
                     "longer exists as one."
                 ),
                 reference=f"GNIS feature ID {attrs.get('gaz_id')}",
+                verifier_claim=claim_from("USGS GNIS feature", gnis),
+                verifier_facts=gnis,
                 signal="HISTORICAL_PLACE",
                 open_question=f"When did {bare} empty out, and what still stands there?",
                 records_to_pull=(
@@ -909,6 +947,7 @@ class HistoricPlacesAdapter(DescribedAdapter):
         pulls = [f"{NPGALLERY_NRIS}{refnum}"]
         if text(attrs.get("NARA_URL")):
             pulls.insert(0, f"NRHP nomination at NARA: {text(attrs.get('NARA_URL'))}")
+        nrhp = nrhp_facts(attrs)
         return Description(
             title=name,
             finding=(
@@ -917,6 +956,8 @@ class HistoricPlacesAdapter(DescribedAdapter):
                 f"{text(attrs.get('ResType'))}, certified {text(attrs.get('CertDate')).rstrip('-')}."
             ),
             reference=f"NRIS {refnum}",
+            verifier_claim=claim_from("National Register listing", nrhp),
+            verifier_facts=nrhp,
             signal="NRHP_DISTRICT",
             open_question=(
                 f"What does the {name} nomination say about the town's boom, its "
@@ -1036,6 +1077,7 @@ class SacredHeritageAdapter(DescribedAdapter):
         pulls.append(
             "The relevant Tribal Historic Preservation Office, before any publication"
         )
+        heritage = nrhp_facts(attrs, with_city=False)
         return Description(
             title=name,
             finding=(
@@ -1044,6 +1086,8 @@ class SacredHeritageAdapter(DescribedAdapter):
                 f"{text(attrs.get('CertDate')).rstrip('-')}."
             ),
             reference=f"NRIS {refnum}",
+            verifier_claim=claim_from("National Register listing", heritage),
+            verifier_facts=heritage,
             signal="HERITAGE_LISTING",
             open_question=(
                 "Has the relevant Tribal Historic Preservation Office reviewed how "
@@ -1220,6 +1264,11 @@ class NpsCoversAdapter(DescribedAdapter):
         ref = row.get("Ref#", "")
         name = row.get("Property Name", "")
         status = row.get("Status", "") or "status not given"
+        cover = present_facts(
+            "",
+            (("reference", "Ref#"), ("name", "Property Name"), ("status", "Status")),
+            row,
+        )
         return Description(
             title=name,
             finding=(
@@ -1228,6 +1277,8 @@ class NpsCoversAdapter(DescribedAdapter):
                 f"reference {ref}, {status.lower()}."
             ),
             reference=f"NPS MPS cover {ref} ({row.get('Prefix', '')})",
+            verifier_claim=claim_from("NPS Multiple Property cover", cover),
+            verifier_facts=cover,
             signal="MPS_COVER",
             open_question=(
                 f"Which individual listings were nominated under “{name}”, "
@@ -1344,10 +1395,13 @@ class NaraCatalogAdapter(DescribedAdapter):
         row = record["record"]
         na_id = text(row.get("naId"))
         title = text(row.get("title"))
+        nara = present_facts("", (("naId", "naId"), ("title", "title")), row)
         return Description(
             title=title,
             finding=f"NARA describes “{title}” in Record Group 75 (Bureau of Indian Affairs).",
             reference=f"NARA naId {na_id} · RG 75",
+            verifier_claim=claim_from("NARA catalog description", nara),
+            verifier_facts=nara,
             signal="ARCHIVAL_DESCRIPTION",
             open_question="What does the file document, and which nation's records are these?",
             records_to_pull=(f"{NARA_RECORD_PAGE}{na_id}",),
@@ -1502,6 +1556,10 @@ class ArchiveSearchAdapter(DescribedAdapter):
                 f"“{query.phrase}”."
             ),
             reference=f"LCCN {lccn} · {published}",
+            # The page text is what is sealed; the paper and date come from the
+            # catalogue and are checked by verify_evidence_bar (the LCCN must match).
+            verifier_claim=f"The sealed page text contains the phrase “{query.phrase}”.",
+            verifier_facts=(("phrase", "@text", query.phrase),),
             signal="ARCHIVAL_PRESS",
             open_question=query.open_question,
             records_to_pull=(
@@ -1913,6 +1971,13 @@ def collect_uap_telemetry(ctx: CollectContext) -> CollectResult:
                 details={
                     "receipt": item.receipt.as_dict(),
                     "verifier_source": item.receipt.plain_english(),
+                    # Checks the record against the engine's own sealed snapshot:
+                    # consistency with what Valis classified, not proof of the sky.
+                    "verifier_facts": [
+                        ["report", "report_id", item.report.report_id],
+                        ["classification", "tag", item.tag],
+                        ["finding", "receipt.finding", item.receipt.finding],
+                    ],
                 },
             )
         )
@@ -1979,6 +2044,12 @@ def collect_ephemeris(ctx: CollectContext) -> CollectResult:
                 details={
                     "event": row,
                     "verifier_source": json.dumps(row, sort_keys=True),
+                    # Checks the record against the sealed computation, entry by entry.
+                    "verifier_facts": [
+                        ["event", "events.name", item.name],
+                        ["date", "events.on", item.on.isoformat()],
+                        ["kind", "events.kind", item.kind],
+                    ],
                 },
             )
         )

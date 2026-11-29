@@ -6,6 +6,7 @@ any URL it does not expect, so no test reaches the network or Ollama.
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import sqlite3
@@ -42,8 +43,10 @@ from field_dossier.collectors import (
     mlrs_facts,
     mrds_facts,
     nara_unrestricted,
+    nrhp_facts,
     packet_to_record,
     plss_reference,
+    present_facts,
     read_xlsx_rows,
     run_adapter,
     scrub,
@@ -66,6 +69,7 @@ from field_dossier.verifier import (
     choose_url,
     compact_json,
     fact_check,
+    sealed_parts,
     verify_all,
 )
 from spec1_bridge.adapters.archaeology_lidar import MineralDetail, MineralRecord
@@ -966,3 +970,77 @@ def test_broadsheet_has_every_section(tmp_path: Path) -> None:
         assert "break-inside: avoid" in block, selector
     assert "<script>" not in html
     assert "purple" not in html.lower()
+
+
+# --- Exact facts on the other beats ---------------------------------------------------
+
+
+def test_text_fact_must_be_in_the_sealed_page() -> None:
+    page = "WEIRD LIGHTS. A mysterious  airship was seen over the valley last night."
+    assert fact_check([["phrase", "@text", "mysterious airship"]], [page]) is None
+    reason = fact_check([["phrase", "@text", "flying saucer"]], [page])
+    assert reason == "phrase 'flying saucer' is not in the sealed text"
+
+
+def test_facts_in_a_nested_list_come_from_one_entry() -> None:
+    sealed = json.dumps(
+        {
+            "engine": "prophecy_calendar",
+            "events": [
+                {"on": "2026-03-03", "kind": "eclipse", "name": "Total lunar eclipse"},
+                {
+                    "on": "2026-04-15",
+                    "kind": "station",
+                    "name": "Mercury stationary direct",
+                },
+            ],
+        }
+    )
+    good = [
+        ["event", "events.name", "Total lunar eclipse"],
+        ["date", "events.on", "2026-03-03"],
+    ]
+    swapped = [
+        ["event", "events.name", "Total lunar eclipse"],
+        ["date", "events.on", "2026-04-15"],
+    ]
+    assert fact_check(good, [sealed]) is None
+    reason = fact_check(swapped, [sealed])
+    assert reason is not None and "different entry" in reason
+
+
+def test_heritage_facts_never_carry_a_city_or_coordinates() -> None:
+    attrs = {
+        "NRIS_Refnum": "89000202",
+        "RESNAME": "Tribal Hall",
+        "City": "Coos Bay",
+        "County": "Coos",
+        "ResType": "building",
+        "CertDate": "1989-03-",
+        "Latitude": 43.36,
+        "Longitude": -124.21,
+    }
+    facts = nrhp_facts(attrs, with_city=False)
+    keys = {key for _, key, _ in facts}
+    assert "attributes.City" not in keys
+    assert not any("Lat" in key or "Long" in key for key in keys)
+    assert "Coos Bay" not in claim_from("National Register listing", facts)
+    assert ("city", "attributes.City", "Coos Bay") in nrhp_facts(attrs)
+
+
+def test_cover_facts_are_checked_against_the_sealed_spreadsheet(tmp_path: Path) -> None:
+    book = xlsx(COVERS)
+    blob = tmp_path / "covers.xlsx"
+    blob.write_bytes(book)
+    record = make_record(tmp_path, evidence=(evidence(tmp_path),))
+    sealed = dataclasses.replace(record.evidence[0], archive_path=str(blob))
+    parts = sealed_parts(dataclasses.replace(record, evidence=(sealed,)))
+    row = dict(zip(COVERS[0], COVERS[1], strict=True))
+    facts = present_facts("", (("reference", "Ref#"), ("name", "Property Name")), row)
+    assert fact_check(facts, parts) is None
+    wrong = [(label, key, "X" + value) for label, key, value in facts]
+    assert fact_check(wrong, parts) is not None
+
+
+def test_no_facts_writes_no_claim() -> None:
+    assert claim_from("NARA catalog description", ()) == ""
