@@ -15,6 +15,7 @@ from typing import Final
 
 from field_dossier.beats import Beat
 from field_dossier.records import (
+    CODE_VERIFIED,
     LLM_REJECTED,
     LLM_VERIFIED,
     FieldDossier,
@@ -110,6 +111,8 @@ def _e(value: object) -> str:
 def _tier_badge(record: TangibleRecord) -> str:
     if record.analysis_tier == LLM_VERIFIED:
         return '<span class="tier verified">LLM_VERIFIED</span>'
+    if record.analysis_tier == CODE_VERIFIED:
+        return '<span class="tier">CODE_VERIFIED</span>'
     if record.analysis_tier == LLM_REJECTED:
         return '<span class="tier">LLM_REJECTED</span>'
     return '<span class="tier">RULE_BASED</span>'
@@ -183,8 +186,14 @@ def summary(beat: Beat, dossier: FieldDossier) -> str:
         f"record{'s' if len(records) != 1 else ''} from {len(live)} of "
         f"{len(dossier.sources)} sources. {len(verified)} passed the local "
         f"verifier and are promoted to Tangible Data; "
-        f"{len(records) - len(verified)} remain leads. Each record carries the "
-        "SHA-256 of every payload it rests on."
+        f"{len(records) - len(verified)} remain leads"
+        + (
+            f", {len(dossier.code_verified)} of them checked in full in code but "
+            "not confirmed by the model"
+            if dossier.code_verified
+            else ""
+        )
+        + ". Each record carries the SHA-256 of every payload it rests on."
     )
     if not records:
         first = (

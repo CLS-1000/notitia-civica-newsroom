@@ -299,6 +299,13 @@ def fact_check(facts: Any, parts: Sequence[str]) -> str | None:
     return None
 
 
+def _fully_checked(record: TangibleRecord) -> bool:
+    """The collector says its facts are the whole claim, and there are facts."""
+    return record.details.get("claim_fully_checked") is True and bool(
+        record.details.get("verifier_facts")
+    )
+
+
 def claim_for(record: TangibleRecord) -> str:
     """The source-only claim a collector wrote for the verifier, else the finding."""
     given = record.details.get("verifier_claim")
@@ -389,6 +396,14 @@ class OllamaVerifier:
                 "rule_based", "", "not sent: nothing to show the model"
             )
         verdict = self.ask(claim_for(record), source)
+        if verdict.supported is not True and _fully_checked(record):
+            # Code established the whole claim; record that, and what the model said.
+            said = verdict.reason or "no answer"
+            return record.with_verdict(
+                "code_verified",
+                self.model,
+                f"whole claim checked exactly in code; model did not confirm: {said}",
+            )
         if verdict.supported is None:
             return record.with_verdict("rule_based", self.model, verdict.reason)
         tier: AnalysisTier = "llm_verified" if verdict.supported else "llm_rejected"
