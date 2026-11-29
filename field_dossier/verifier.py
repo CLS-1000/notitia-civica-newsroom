@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 from urllib.parse import urlsplit
 
 import httpx
@@ -37,6 +39,28 @@ URL_ENV: Final = "FIELD_DOSSIER_OLLAMA_URL"
 MAX_SOURCE_CHARS: Final = 4000
 LONG_EXCERPT: Final = 80
 _LOOPBACK: Final = frozenset({"127.0.0.1", "localhost", "::1"})
+MAX_FIELD_CHARS: Final = 200
+# Keys that describe an API response rather than the record in it: ArcGIS layer
+# schema, and MRDS bookkeeping repeated on every row.
+_SCHEMA_KEYS: Final = frozenset(
+    {
+        "displayFieldName",
+        "fieldAliases",
+        "fields",
+        "geometryType",
+        "spatialReference",
+        "exceededTransferLimit",
+        "globalIdFieldName",
+        "objectIdFieldName",
+        "uniqueIdField",
+        "hasZ",
+        "hasM",
+    }
+)
+_BOOKKEEPING_KEYS: Final = frozenset(
+    {"inserted_by", "insert_date", "updated_by", "update_date", "line"}
+)
+_EPOCH_KEY: Final = re.compile(r"(?:^|_)(?:time|updated|dt|date)$", re.IGNORECASE)
 
 PROMPT: Final = """You check one claim against one source record. Reply with JSON only:
 {{"supported": true or false, "reason": "<one short sentence>"}}
@@ -75,8 +99,8 @@ def choose_url(env: Mapping[str, str]) -> str:
     return url.rstrip("/")
 
 
-def sealed_text(record: TangibleRecord) -> str:
-    """The decoded text of the record's sealed payloads, joined."""
+def sealed_parts(record: TangibleRecord) -> list[str]:
+    """The decoded text of each of the record's sealed payloads."""
     parts = []
     for item in record.evidence:
         try:
@@ -84,17 +108,84 @@ def sealed_text(record: TangibleRecord) -> str:
         except OSError:
             continue
         parts.append(read_artifact_text(raw, None) or "")
-    return "\n".join(parts)
+    return parts
 
 
-def source_for(record: TangibleRecord, sealed: str) -> str:
-    """What the model is shown: the engine's own source text, else the seal."""
+def sealed_text(record: TangibleRecord) -> str:
+    """The decoded text of the record's sealed payloads, joined."""
+    return "\n".join(sealed_parts(record))
+
+
+def _epoch_note(key: str, value: Any) -> str:
+    """' (2026-11-27 17:11 UTC)' for an epoch-milliseconds date field, else ''."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return ""
+    if not (_EPOCH_KEY.search(key) and 10**11 < value < 10**14):
+        return ""
+    return f" ({datetime.fromtimestamp(value / 1000, UTC):%Y-%m-%d %H:%M} UTC)"
+
+
+def compact_json(text: str) -> str | None:
+    """A sealed JSON payload as 'path: value' lines, or None if it is not JSON.
+
+    Every line is a value the payload holds, under its own key: nothing is added
+    but a readable form of an epoch date beside the original number. Response
+    schema, bookkeeping and empty values are left out, because a small model
+    loses the record among them.
+    """
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, (dict, list)):
+        return None
+    lines: list[str] = []
+
+    def walk(value: Any, path: str) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in _SCHEMA_KEYS or key in _BOOKKEEPING_KEYS:
+                    continue
+                walk(item, f"{path}.{key}" if path else str(key))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{path}[{index}]")
+        elif value is not None and value != "":
+            shown = " ".join(str(value).split())[:MAX_FIELD_CHARS]
+            lines.append(
+                f"{path}: {shown}{_epoch_note(path.rsplit('.', 1)[-1], value)}"
+            )
+
+    walk(data, "")
+    return "\n".join(lines) or None
+
+
+def source_for(
+    record: TangibleRecord, sealed: str, parts: Sequence[str] | None = None
+) -> str:
+    """What the model is shown: the engine's own source text, else the seal.
+
+    A sealed JSON payload is shown as its fields (compact_json); anything else,
+    as the sealed text itself.
+    """
     given = record.details.get("verifier_source")
     if isinstance(given, str) and given.strip():
         return given[:MAX_SOURCE_CHARS]
     if len(record.excerpt) >= LONG_EXCERPT:
         return record.excerpt[:MAX_SOURCE_CHARS]
-    return sealed[:MAX_SOURCE_CHARS]
+    shown = [
+        compact_json(part) or part
+        for part in (parts if parts is not None else [sealed])
+    ]
+    return "\n".join(shown)[:MAX_SOURCE_CHARS]
+
+
+def claim_for(record: TangibleRecord) -> str:
+    """The source-only claim a collector wrote for the verifier, else the finding."""
+    given = record.details.get("verifier_claim")
+    if isinstance(given, str) and given.strip():
+        return " ".join(given.split())
+    return record.central_finding
 
 
 def precheck(record: TangibleRecord, sealed: str) -> str | None:
@@ -164,11 +255,12 @@ class OllamaVerifier:
         return Verdict(supported, " ".join(reason.split())[:240])
 
     def verify(self, record: TangibleRecord) -> TangibleRecord:
-        sealed = sealed_text(record)
+        parts = sealed_parts(record)
+        sealed = "\n".join(parts)
         reason = precheck(record, sealed)
         if reason is not None:
             return record.with_verdict("rule_based", "", f"not sent: {reason}")
-        verdict = self.ask(record.central_finding, source_for(record, sealed))
+        verdict = self.ask(claim_for(record), source_for(record, sealed, parts))
         if verdict.supported is None:
             return record.with_verdict("rule_based", self.model, verdict.reason)
         tier: AnalysisTier = "llm_verified" if verdict.supported else "llm_rejected"
