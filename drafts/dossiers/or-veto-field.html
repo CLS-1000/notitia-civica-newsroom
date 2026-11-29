@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oregon Veto Field Dossier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a printed broadsheet intelligence brief, sober and dense.
+   IDEA: an old newspaper page set by hand: masthead, rules, columns.
+   PICTURE: the masthead and the column grid are the picture.
+   COLOUR and TYPE: pearl #F7F4EC paper, ink #1C1A17 (operator's spec); Caslon body, Playfair heads.
+   LAYOUT: centered masthead, 3 columns with thin rules, boxes span when needed; no split paragraphs.
+   Same format as the World State Brief. */
+:root{--paper:#F7F4EC;--ink:#1C1A17;--rule:#1C1A17;--soft:#5b564e}
+*{box-sizing:border-box;min-width:0}
+html{background:#e9e4d8}
+body{margin:0 auto;max-width:1180px;background:var(--paper);color:var(--ink);font:10.5pt/1.5 "Libre Caslon Text",Georgia,serif;padding:28px clamp(16px,4vw,56px) 48px;overflow-x:clip}
+.mast{text-align:center;border-bottom:3px double var(--rule);padding-bottom:10px;margin-bottom:6px}
+.mast .org{font:700 13px/1 "Playfair Display",serif;letter-spacing:.32em;text-transform:uppercase}
+.mast h1{font:900 clamp(34px,6vw,64px)/1.02 "Playfair Display",serif;margin:.12em 0 .1em;letter-spacing:.02em;text-transform:uppercase}
+.mast .ed{font-size:12px;font-variant:small-caps;letter-spacing:.08em;margin:2px 0}
+.mast .verb{font:11px/1.45 "IBM Plex Mono",monospace;color:var(--soft);white-space:pre-wrap;margin-top:6px}
+.runhead{display:none}
+.cols{column-count:3;column-gap:28px;column-rule:1px solid var(--rule);margin-top:14px}
+.sec{margin:0 0 14px}
+h2{white-space:pre-wrap;font:700 12px/1.2 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-top:1px solid var(--rule);padding-top:6px;margin:10px 0 8px;break-after:avoid;column-span:none}
+h3.hed{font:900 19px/1.15 "Playfair Display",serif;margin:4px 0 6px;break-after:avoid;text-wrap:balance}
+h4.kicker{font:700 10.5px/1.2 "Playfair Display",serif;letter-spacing:.16em;margin:12px 0 4px;break-after:avoid;font-variant:small-caps}
+p{margin:0 0 .65em;text-align:justify;hyphens:auto;break-inside:avoid;orphans:3;widows:3}
+p.domains{font-size:10px;letter-spacing:.12em;color:var(--soft);text-align:left;margin-bottom:6px}
+.summary{border-bottom:1px solid var(--rule);margin-top:12px;padding-bottom:10px}
+.summary h2{border-top:0;text-align:center}
+.summary p.lede{font-size:12.5pt;line-height:1.5;column-count:2;column-gap:28px;column-rule:1px solid var(--rule)}
+.keep,.box,.lead,.feed,.watch{break-inside:avoid}
+.box{border:1px solid var(--rule);padding:8px 10px;margin:8px 0 12px}
+.box .boxh{font:700 10px/1 "Playfair Display",serif;letter-spacing:.16em;border-bottom:1px solid var(--rule);padding-bottom:5px;margin-bottom:6px}
+.box p{font-size:9.8pt;text-align:left;margin:0 0 .4em}
+.lead h3{font:700 13px/1.25 "Playfair Display",serif;letter-spacing:.06em;margin:10px 0 4px;border-top:1px solid var(--rule);padding-top:6px}
+.lead p.meta{text-align:left;font-size:9.8pt;margin:0 0 .3em}
+pre.feed{font:8.6pt/1.45 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#efe9dc;border-left:2px solid var(--rule);padding:8px 10px;margin:6px 0 12px}
+ul.watch{list-style:none;padding:0;margin:0}
+ul.watch li{padding:5px 0;border-bottom:1px dotted var(--soft)}
+ul.watch li:first-child{padding-top:0}
+footer{border-top:3px double var(--rule);margin-top:18px;padding-top:8px;font:10px/1.5 "IBM Plex Mono",monospace;white-space:pre-line;text-align:center;color:var(--soft)}
+.f{color:var(--soft);font-style:italic}
+@media (max-width:900px){.cols{column-count:2}}
+@media (max-width:600px){.cols,.summary p.lede{column-count:1}body{padding:18px 14px 36px}}
+@media print{
+  @page{size:letter;margin:.6in .55in .55in}
+  html{background:none} body{max-width:none;padding:0}
+  .runhead{display:block;position:fixed;top:-.38in;left:0;right:0;font:9px/1 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-bottom:.5px solid var(--rule);padding-bottom:3px}
+}
+</style></head>
+<body>
+<div class="runhead">Notitia Civica Newsroom · Field Dossier · Oregon's Veto Field</div>
+<header class="mast">
+  <div class="org">Notitia Civica Newsroom</div>
+  <h1>Field Dossier</h1>
+  <div class="ed">Oregon's Veto Field · As of 28 November 2026 · Dossier ID DOS-2026-09-27-OR-VETO-FIELD · v1 · Draft</div>
+  <div class="verb">A   D A T A   F I E L D   T H A T   D I S A G R E E D   W I T H   I T S   O W N   R E C O R D
+THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
+</header>
+
+<div class="summary"><section class="sec"><h2>E X E C U T I V E   S U M M A R Y</h2>
+<p class="lede">Oregon's public legislative data service gives every bill a yes-or-no field called Vetoed. On 27 September 2026 that field disagreed with the bills' own recorded histories on 26 of the 27 measures that record a governor's veto since 2007, including all seven vetoes of 2025. We reported it to the Legislature's help desk on 28 September. By 03:28 UTC the next day the field was true on all 27, and the Legislature confirmed the numbers and the update in writing on 30 September. The finding was published as Civic Intelligence Brief OR-001 and rests on a sealed evidence pack that still verifies. High confidence on what the data said and when it changed. Why it was wrong, and whether the report prompted the fix, remain unknown.</p>
+</section></div>
+
+<main class="cols">
+
+<section class="sec"><h2>T H E   Q U E S T I O N</h2>
+<h4 class="kicker">THE LEAD</h4>
+<h3 class="hed">Why did Oregon's Vetoed field contradict the bills' own histories, and what does it mean now?</h3>
+<p>proc_track found it. On 27 September at 13:04 UTC, a check compared each measure's Vetoed field with its action history across every session in the Legislature's data service: 31,405 measures in all. Twenty-seven record "Governor vetoed." Twenty-six read Vetoed = false. [S1]</p>
+<h4 class="kicker">SUB-QUESTIONS</h4>
+<ul class="watch keep">
+<li>▸ What was the Vetoed field meant to represent?</li>
+<li>▸ Who maintains it, and why was it true on only one measure since 2007?</li>
+<li>▸ Was the 29 September correction made because of the report?</li>
+<li>▸ Do neighboring fields in the same service disagree with the history too?</li>
+<li>▸ What would prove the finding wrong: a measure the action history misrecords, or a field meaning other than "vetoed".</li>
+</ul>
+<h4 class="kicker">SEARCH TERMS</h4>
+<p class="domains">VETOED · MEASUREHISTORYACTIONS · "GOVERNOR VETOED." · CURRENTLOCATION · SB 215 (2013) · SB 545 · SB 897 · SB 5520 (2009) · OREGON ODATA</p>
+</section>
+
+<section class="sec"><h2>S U B J E C T S   A N D   S E A T S</h2>
+<h4 class="kicker">THE DATA SERVICE</h4>
+<p>The Oregon Legislature's OData service, the public feed of measures and their action histories. The history rows recorded every veto correctly throughout; the Vetoed field summarizing them did not. [S1]</p>
+<h4 class="kicker">THE LEGISLATIVE HELP DESK</h4>
+<p>Received the finding on 28 September and replied on 30 September, forwarding its development team's response. [S3]</p>
+<h4 class="kicker">THE DEVELOPMENT TEAM</h4>
+<p>Reproduced the 27 measures, the three overrides and the 24 vetoes that stood, and wrote that the data "has now been updated to ensure that all measures with a gubernatorial veto are accurately reflected." [S3]</p>
+<h4 class="kicker">THE PEOPLE WHO RELIED ON THE FIELD</h4>
+<p>Small newsrooms, researchers and anyone building on the raw service. The major legislative-data vendors read veto status from the action history, so their Oregon data was already right. [S5]</p>
+</section>
+
+<section class="sec"><h2>E V I D E N C E   R E G I S T E R</h2>
+<div class="box keep"><div class="boxh">SEALED SOURCES</div>
+<p><strong>S1</strong> · Primary record · Oregon Legislature OData service, Measures and MeasureHistoryActions · retrieved 27 Sep 2026, 13:04 UTC</p>
+<p><strong>S2</strong> · Primary record · Same service · retrieved 29 Sep 03:28 UTC, 30 Sep 01:25 UTC, 6 Oct 08:16 UTC</p>
+<p><strong>S3</strong> · Primary correspondence · Written reply from the Oregon Legislative Help Desk, 30 Sep 2026 · held by Notitia Civica, not public</p>
+<p><strong>S4</strong> · Evidence pack · or_veto_pack_2026-10-01 · sealed 1 Oct 2026</p>
+<p><strong>S5</strong> · Published · Civic Intelligence Brief OR-001 · 2 Oct, updated 6 Oct 2026</p>
+</div>
+<pre class="feed">pack      or_veto_pack_2026-10-01
+records   56 sealed
+format    gp-canon/1 · Ed25519
+key       f7b1282a4a9ccf50
+verify    verify.py (stdlib) · exit 0 · checked 2026-11-19
+query     Measures?$filter=Vetoed eq true</pre>
+<p>The pack proves our records have not been edited since they were sealed. It cannot prove, independently of us, what the service returned; the Legislature's own reproduction of the 27 measures is that independent check. [S4]</p>
+</section>
+
+<section class="sec"><h2>T I M E L I N E</h2>
+<ul class="watch keep">
+<li>▸ <strong>2007–2026</strong> Twenty-seven measures record "Governor vetoed." in their action histories. [S1]</li>
+<li>▸ <strong>2009</strong> SB 545, SB 897 and SB 5520 become law by veto override. [S1]</li>
+<li>▸ <strong>2013</strong> SB 215, the only measure in the service with Vetoed = true. [S1]</li>
+<li>▸ <strong>2025</strong> Seven vetoes, all reading Vetoed = false. [S1]</li>
+<li>▸ <strong>2026-09-27</strong> proc_track check at 13:04 UTC finds 26 of 27 disagreeing, across 9 of the 10 sessions with vetoes. The retrieval is bound into a hash chain the same day. [S1, S4]</li>
+<li>▸ <strong>2026-09-28</strong> Finding sent to the Legislature's help desk with a one-line query anyone can run. [S5]</li>
+<li>▸ <strong>2026-09-29</strong> By 03:28 UTC the query returns Vetoed = true on all 27, overrides included. [S2]</li>
+<li>▸ <strong>2026-09-30</strong> Help desk replies, confirming the numbers and the update but not the cause. [S3]</li>
+<li>▸ <strong>2026-10-01</strong> Records sealed with the corrected values under the publisher's key. [S4]</li>
+<li>▸ <strong>2026-10-02</strong> OR-001 published. [S5]</li>
+<li>▸ <strong>2026-10-06</strong> Still 27 at 08:16 UTC; OR-001 updated. [S2, S5]</li>
+<li>▸ <strong>2026-11-19</strong> Pack re-verified: 56 records, exit 0. [S4]</li>
+</ul>
+</section>
+
+<section class="sec"><h2>W H A T   T H E   R E C O R D   S H O W S</h2>
+<p>On 27 September the Vetoed field disagreed with the action history on 26 of 27 vetoed measures. Twenty-three were vetoes that stood; three were overrides, for which false was defensible. [S1]</p>
+<p>Anyone who asked the service which bills a governor vetoed got one bill back, not 24. [S1, S5]</p>
+<p>Since 29 September, Vetoed = true returns exactly the 27 measures, and it still did on 6 October. [S2]</p>
+<p>Comparable checks of Washington (2021–2026) and California (2025–26) found no equivalent defect. [S5]</p>
+<h4 class="kicker">WHAT REMAINS UNCERTAIN</h4>
+<p>Why the field was wrong for so long, what it was meant to represent, and whether the correction was made because of the report. The Legislature's reply first describes the old values as correct, then announces the update. [S3]</p>
+<p>With the overrides now marked true, Vetoed = true no longer means "did not become law." [S2]</p>
+<p>A wrong field is not evidence of concealment, and no one was shown to have relied on it to their harm. This check reports disagreement, not intent. [S5]</p>
+</section>
+
+<section class="sec"><h2>L E A D S   A N D   P I V O T S</h2>
+<div class="lead keep">
+<h3>LEAD-001 · Neighboring fields in the same service</h3>
+<p class="meta">Engine · proc_track · Status · Open</p>
+<p class="meta">CurrentLocation scattered 2025's seven vetoes across four different values, and the same action is recorded under different capitalizations within one session. Angle: replay each field against the action history. [S5]</p>
+</div>
+<div class="lead keep">
+<h3>LEAD-002 · California's 2026 Senate vetoes</h3>
+<p class="meta">Engine · proc_track · Status · Open</p>
+<p class="meta">30 of 31 show "In Floor Process" rather than "Vetoed" while the override window is open, unlike Assembly vetoes. Angle: re-pull the bill table once the veto calendar clears. [S5]</p>
+</div>
+<div class="lead keep">
+<h3>LEAD-003 · What the field was for</h3>
+<p class="meta">Source · Legislative Help Desk · Status · Open</p>
+<p class="meta">What Vetoed was intended to mean, who maintains it, and why it was set on only one measure since 2007. Angle: a follow-up question to the help desk. [S3, S5]</p>
+</div>
+</section>
+
+<section class="sec"><h2>N E E D S   P R I M A R Y   S O U R C E</h2>
+<ul class="watch keep">
+<li>▸ The field's intended meaning and its maintainer. Only the Legislature can answer; ask the help desk in writing.</li>
+<li>▸ Whether the correction followed the report. Needs a statement from the Legislature; timing alone does not show it.</li>
+<li>▸ S3 is held privately. Any public piece that quotes it should say so, as OR-001 does.</li>
+</ul>
+</section>
+
+<section class="sec"><h2>C H A I N   O F   C U S T O D Y</h2>
+<div class="box keep"><div class="boxh">FROM LEAD TO DOSSIER</div>
+<p>1. Found by a proc_track replay of the service, 27 Sep 2026.</p>
+<p>2. Retrieval bound into a hash chain the same day.</p>
+<p>3. Sealed with the corrected records under the publisher's key, 1 Oct: 56 records.</p>
+<p>4. Published as Civic Intelligence Brief OR-001, 2 Oct; updated 6 Oct.</p>
+<p>5. Follow-up story drafted at drafts/editorial/or-veto-field-correction.md; status Draft, not for publication until signed off on the desk.</p>
+<p>6. Pack re-verified 19 Nov: exit 0.</p>
+<p>7. This dossier: unsigned working file. OR-001 is the signed public record.</p>
+</div>
+</section>
+
+<section class="sec"><h2>N E X T   S T E P S</h2>
+<ul class="watch keep">
+<li>▸ W-01 · On each new session release, flag any measure with a "Governor vetoed." action that reads Vetoed = false. Since 29 Sep.</li>
+<li>▸ W-02 · Watch for a statement from the Legislature on the field's meaning or why it changed. Since 30 Sep.</li>
+<li>▸ W-03 · Check that California's 2026 Senate vetoes change to "Vetoed" after the override window closes. Since 6 Oct.</li>
+<li>▸ Take the follow-up draft to the desk for review and sign-off.</li>
+<li>▸ Run LEAD-001's field-by-field replay; it is the strongest open lead.</li>
+</ul>
+</section>
+
+</main>
+<footer>FIELD DOSSIER is an internal working file of the Notitia Civica Newsroom
+operated by Matthew J. Lakamp · Portland OR
+FIELD DOSSIER // OREGON'S VETO FIELD // AS OF 28 NOVEMBER 2026 // NOT FOR PUBLICATION UNTIL SIGNED</footer>
+</body></html>
