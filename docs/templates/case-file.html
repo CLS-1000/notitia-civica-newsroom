@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case File</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a printed broadsheet intelligence brief, sober and dense.
+   IDEA: an old newspaper page set by hand: masthead, rules, columns.
+   PICTURE: the masthead and the column grid are the picture.
+   COLOUR and TYPE: pearl #F7F4EC paper, ink #1C1A17 (operator's spec); Caslon body, Playfair heads.
+   LAYOUT: centered masthead, 3 columns with thin rules, boxes span when needed; no split paragraphs.
+   Same format as the World State Brief. Grey italic text marks what to fill in. */
+:root{--paper:#F7F4EC;--ink:#1C1A17;--rule:#1C1A17;--soft:#5b564e}
+*{box-sizing:border-box;min-width:0}
+html{background:#e9e4d8}
+body{margin:0 auto;max-width:1180px;background:var(--paper);color:var(--ink);font:10.5pt/1.5 "Libre Caslon Text",Georgia,serif;padding:28px clamp(16px,4vw,56px) 48px;overflow-x:clip}
+.mast{text-align:center;border-bottom:3px double var(--rule);padding-bottom:10px;margin-bottom:6px}
+.mast .org{font:700 13px/1 "Playfair Display",serif;letter-spacing:.32em;text-transform:uppercase}
+.mast h1{font:900 clamp(34px,6vw,64px)/1.02 "Playfair Display",serif;margin:.12em 0 .1em;letter-spacing:.02em;text-transform:uppercase}
+.mast .ed{font-size:12px;font-variant:small-caps;letter-spacing:.08em;margin:2px 0}
+.mast .verb{font:11px/1.45 "IBM Plex Mono",monospace;color:var(--soft);white-space:pre-wrap;margin-top:6px}
+.runhead{display:none}
+.cols{column-count:3;column-gap:28px;column-rule:1px solid var(--rule);margin-top:14px}
+.sec{margin:0 0 14px}
+h2{white-space:pre-wrap;font:700 12px/1.2 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-top:1px solid var(--rule);padding-top:6px;margin:10px 0 8px;break-after:avoid;column-span:none}
+h3.hed{font:900 19px/1.15 "Playfair Display",serif;margin:4px 0 6px;break-after:avoid;text-wrap:balance}
+h4.kicker{font:700 10.5px/1.2 "Playfair Display",serif;letter-spacing:.16em;margin:12px 0 4px;break-after:avoid;font-variant:small-caps}
+p{margin:0 0 .65em;text-align:justify;hyphens:auto;break-inside:avoid;orphans:3;widows:3}
+p.domains{font-size:10px;letter-spacing:.12em;color:var(--soft);text-align:left;margin-bottom:6px}
+.summary{border-bottom:1px solid var(--rule);margin-top:12px;padding-bottom:10px}
+.summary h2{border-top:0;text-align:center}
+.summary p.lede{font-size:12.5pt;line-height:1.5;column-count:2;column-gap:28px;column-rule:1px solid var(--rule)}
+.keep,.box,.lead,.feed,.watch{break-inside:avoid}
+.box{border:1px solid var(--rule);padding:8px 10px;margin:8px 0 12px}
+.box .boxh{font:700 10px/1 "Playfair Display",serif;letter-spacing:.16em;border-bottom:1px solid var(--rule);padding-bottom:5px;margin-bottom:6px}
+.box p{font-size:9.8pt;text-align:left;margin:0 0 .4em}
+.lead h3{font:700 13px/1.25 "Playfair Display",serif;letter-spacing:.06em;margin:10px 0 4px;border-top:1px solid var(--rule);padding-top:6px}
+.lead p.meta{text-align:left;font-size:9.8pt;margin:0 0 .3em}
+pre.feed{font:8.6pt/1.45 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#efe9dc;border-left:2px solid var(--rule);padding:8px 10px;margin:6px 0 12px}
+ul.watch{list-style:none;padding:0;margin:0}
+ul.watch li{padding:5px 0;border-bottom:1px dotted var(--soft)}
+ul.watch li:first-child{padding-top:0}
+footer{border-top:3px double var(--rule);margin-top:18px;padding-top:8px;font:10px/1.5 "IBM Plex Mono",monospace;white-space:pre-line;text-align:center;color:var(--soft)}
+.f{color:var(--soft);font-style:italic}
+@media (max-width:900px){.cols{column-count:2}}
+@media (max-width:600px){.cols,.summary p.lede{column-count:1}body{padding:18px 14px 36px}}
+@media print{
+  @page{size:letter;margin:.6in .55in .55in}
+  html{background:none} body{max-width:none;padding:0}
+  .runhead{display:block;position:fixed;top:-.38in;left:0;right:0;font:9px/1 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-bottom:.5px solid var(--rule);padding-bottom:3px}
+}
+</style></head><body>
+<div class="runhead">Notitia Civica Newsroom · Case File · <span class="f">Topic</span></div>
+<header class="mast">
+  <div class="org">Notitia Civica Newsroom</div>
+  <h1>Case File</h1>
+  <div class="ed"><span class="f">Topic name</span> · As of <span class="f">DD Month YYYY</span> · Case ID CF-<span class="f">YYYY-MM-DD-TOPIC</span> · v<span class="f">1</span> · <span class="f">Draft</span></div>
+  <div class="verb"><span class="f">T H E   W O R K I N G   H E A D L I N E</span>
+THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
+</header>
+
+<div class="summary"><section class="sec"><h2>E X E C U T I V E   S U M M A R Y</h2>
+<p class="lede"><span class="f">Three to five sentences, conclusion first. What happened, why it matters, what evidence supports it, what remains uncertain, and what to watch next. Say how strong the case is in the publication's public terms: high confidence, moderate confidence, directional signal or watch item. Describe; do not allege.</span></p>
+</section></div>
+
+<main class="cols">
+
+<section class="sec"><h2>T H E   Q U E S T I O N</h2>
+<h4 class="kicker">THE LEAD</h4>
+<h3 class="hed"><span class="f">The question this case file answers, in one line</span></h3>
+<p><span class="f">Where the lead came from: the engine (spec-1, pdx-1i, proc_track, gatepost, lead_hunter, threat-signal-console), the record or signal that started it, and the date it reached the desk.</span></p>
+<h4 class="kicker">SUB-QUESTIONS</h4>
+<ul class="watch keep">
+<li>▸ <span class="f">The first thing that must be true for the story to hold.</span></li>
+<li>▸ <span class="f">The second. One question per line, each one a record could answer.</span></li>
+<li>▸ <span class="f">What would prove the lead wrong.</span></li>
+</ul>
+<h4 class="kicker">SEARCH TERMS</h4>
+<p class="domains"><span class="f">KEYWORDS · ENTITIES · ALIASES · BILL OR CASE NUMBERS</span></p>
+</section>
+
+<section class="sec"><h2>S U B J E C T S   A N D   S E A T S</h2>
+<p><span class="f">Who and what the case file is about. Officials appear as the seats they hold, such as "Metro Councilor, District 2", not as named people. Institutions, companies and committees appear by name.</span></p>
+<h4 class="kicker">SUBJECT ONE</h4>
+<p><span class="f">Seat or entity · jurisdiction · its role in the question · the records that tie it in.</span></p>
+<h4 class="kicker">SUBJECT TWO</h4>
+<p><span class="f">The same, one block per subject. A tie between two subjects is structure, not a finding.</span></p>
+</section>
+
+<section class="sec"><h2>E V I D E N C E   R E G I S T E R</h2>
+<p><span class="f">Every source the case file relies on, sealed before it counts. A news story can point the way; a public record has to confirm it.</span></p>
+<div class="box keep"><div class="boxh">SEALED SOURCES</div>
+<p><strong>S-01</strong> · Primary record · <span class="f">title, publisher, URL</span> · sealed <span class="f">date</span></p>
+<p><strong>S-02</strong> · Primary record · <span class="f">title, publisher, URL</span> · sealed <span class="f">date</span></p>
+<p><strong>S-03</strong> · Independent publisher · <span class="f">title, outlet, URL</span> · sealed <span class="f">date</span></p>
+</div>
+<pre class="feed"><span class="f">S-01  sha256:…  sealed YYYY-MM-DDThh:mmZ
+S-02  sha256:…  sealed YYYY-MM-DDThh:mmZ
+S-03  sha256:…  sealed YYYY-MM-DDThh:mmZ</span></pre>
+</section>
+
+<section class="sec"><h2>T I M E L I N E</h2>
+<ul class="watch keep">
+<li>▸ <strong><span class="f">YYYY-MM-DD</span></strong> <span class="f">What happened, in one line, with its source number (S-01).</span></li>
+<li>▸ <strong><span class="f">YYYY-MM-DD</span></strong> <span class="f">Order by the date the event occurred, not the date it was recorded.</span></li>
+<li>▸ <strong><span class="f">YYYY-MM-DD</span></strong> <span class="f">Mark a date the record contradicts, and say which source wins.</span></li>
+</ul>
+</section>
+
+<section class="sec"><h2>W H A T   T H E   R E C O R D   S H O W S</h2>
+<p><span class="f">The findings, each one sentence long and each tied to a source number. Measurements, not adjectives: "3.0 sigma against a 90-day baseline", not "unusually high".</span></p>
+<h4 class="kicker">WHAT REMAINS UNCERTAIN</h4>
+<p><span class="f">What the records do not settle, and what each gap would take to close. A pattern is not proof of intent; similarity is not proof of coordination.</span></p>
+</section>
+
+<section class="sec"><h2>L E A D S   A N D   P I V O T S</h2>
+<div class="lead keep">
+<h3><span class="f">Lead one: what to chase</span></h3>
+<p class="meta">Engine · <span class="f">name</span> · Gates · <span class="f">passed or held</span> · Score · <span class="f">0.00</span></p>
+<p class="meta"><span class="f">Who likely holds the answer, and which document to request.</span></p>
+</div>
+<div class="lead keep">
+<h3><span class="f">Lead two: a pivot from lead one</span></h3>
+<p class="meta">Engine · <span class="f">name</span> · Gates · <span class="f">passed or held</span> · Score · <span class="f">0.00</span></p>
+<p class="meta"><span class="f">What the pivot changed about the question.</span></p>
+</div>
+</section>
+
+<section class="sec"><h2>N E E D S   P R I M A R Y   S O U R C E</h2>
+<ul class="watch keep">
+<li>▸ <span class="f">A claim that rests only on press reporting so far, and the record that would confirm it.</span></li>
+<li>▸ <span class="f">The agency or office that holds that record, and how to request it.</span></li>
+</ul>
+</section>
+
+<section class="sec"><h2>C H A I N   O F   C U S T O D Y</h2>
+<div class="box keep"><div class="boxh">FROM LEAD TO CASE FILE</div>
+<p>1. Imported from <span class="f">engine</span> on <span class="f">date</span>, marked rule_based.</p>
+<p>2. Sources fetched and sealed: <span class="f">S-01 to S-0n</span>.</p>
+<p>3. Gates checked on <span class="f">date</span>: <span class="f">result</span>.</p>
+<p>4. Researched and drafted by <span class="f">reporter</span>, with Claude's help.</p>
+<p>5. Draft checked against its sealed sources on <span class="f">date</span>.</p>
+<p>6. Model check: <span class="f">llm_verified or not yet</span>.</p>
+<p>7. Signed by <span class="f">editor</span> on <span class="f">date</span>. Unsigned case files stay on the desk.</p>
+</div>
+</section>
+
+<section class="sec"><h2>N E X T   S T E P S</h2>
+<ul class="watch keep">
+<li>▸ <span class="f">The next record to pull, and by when.</span></li>
+<li>▸ <span class="f">The event that would raise this case file's importance.</span></li>
+<li>▸ <span class="f">Whether it is heading toward a published story, a watch item or the archive.</span></li>
+</ul>
+</section>
+
+</main>
+<footer>CASE FILE is an internal working file of the Notitia Civica Newsroom
+operated by Matthew J. Lakamp · Portland OR
+CASE FILE // <span class="f">TOPIC</span> // AS OF <span class="f">DD MONTH YYYY</span> // NOT FOR PUBLICATION UNTIL SIGNED</footer>
+</body></html>
