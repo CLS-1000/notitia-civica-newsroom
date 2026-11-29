@@ -38,6 +38,8 @@ from field_dossier.collectors import (
     build_nara,
     covers_link,
     is_restricted,
+    mlrs_claim,
+    mrds_claim,
     nara_unrestricted,
     packet_to_record,
     plss_reference,
@@ -61,8 +63,10 @@ from field_dossier.verifier import (
     VerifierConfigError,
     choose_model,
     choose_url,
+    compact_json,
     verify_all,
 )
+from spec1_bridge.adapters.archaeology_lidar import MineralDetail, MineralRecord
 from spec1_bridge.contracts import SourceArtifact, Spec1LeadPacket
 
 NOW = datetime(2026, 11, 27, 17, 0, tzinfo=UTC)
@@ -271,6 +275,123 @@ def test_non_verbatim_excerpt_never_reaches_the_model(tmp_path: Path) -> None:
 def test_no_verifier_leaves_everything_rule_based(tmp_path: Path) -> None:
     [record] = verify_all([make_record(tmp_path)], None)
     assert record.analysis_tier == "rule_based"
+
+
+BLM_CASE = {
+    "displayFieldName": "CSE_NAME",
+    "fieldAliases": {"BLM_PROD": "Product", "CSE_NAME": "Case Name"},
+    "fields": [{"name": "BLM_PROD", "type": "esriFieldTypeString"}] * 40,
+    "spatialReference": {"wkid": 4326},
+    "features": [
+        {
+            "attributes": {
+                "BLM_PROD": "Lode Claim",
+                "CSE_DISP": "Active",
+                "CSE_TYPE_NR": "384101",
+                "CSE_NR": "OR101431438",
+                "CSE_NAME": "SILVER ROCK",
+                "LOC_DT": 1546300800000,
+                "MC_PATENTED": None,
+            }
+        }
+    ],
+}
+
+
+def test_compact_json_shows_the_record_not_the_response_schema() -> None:
+    shown = compact_json(json.dumps(BLM_CASE))
+    assert shown is not None
+    lines = shown.splitlines()
+    assert "features[0].attributes.BLM_PROD: Lode Claim" in lines
+    assert "features[0].attributes.CSE_TYPE_NR: 384101" in lines
+    # The original number stays, with a readable date beside it.
+    assert (
+        "features[0].attributes.LOC_DT: 1546300800000 (2019-01-01 00:00 UTC)" in lines
+    )
+    assert not any(
+        line.startswith(("fields", "fieldAliases", "spatialReference"))
+        for line in lines
+    )
+    assert not any("MC_PATENTED" in line for line in lines)  # empty values are dropped
+
+
+def test_compact_json_drops_mrds_bookkeeping_and_leaves_text_alone() -> None:
+    mrds = {
+        "properties": {
+            "deposits": {"dev_st": "Past Producer", "inserted_by": "MRDS migration"},
+            "name": [
+                {"line": "1", "name": "Revenue Pocket", "update_date": "29-OCT-02"}
+            ],
+        }
+    }
+    shown = compact_json(json.dumps(mrds))
+    assert shown == (
+        "properties.deposits.dev_st: Past Producer\nproperties.name[0].name: Revenue Pocket"
+    )
+    assert compact_json("Sumpter Valley placer") is None
+    assert compact_json("42") is None
+
+
+def test_verifier_checks_the_source_only_claim_against_the_seal_fields(
+    tmp_path: Path,
+) -> None:
+    seen: list[dict[str, Any]] = []
+    verifier = OllamaVerifier({}, transport=ollama({"supported": True}, seen))
+    sealed_dir = tmp_path / "blm"  # its own folder: evidence() writes a fixed filename
+    sealed_dir.mkdir()
+    record = make_record(
+        tmp_path,
+        central_finding=(
+            "BLM MLRS lists lode claim SILVER ROCK, case OR101431438, as Active, "
+            "in the Granite search area."
+        ),
+        excerpt="",
+        evidence=(evidence(sealed_dir, json.dumps(BLM_CASE)),),
+        details={"verifier_claim": "BLM MLRS case OR101431438 is named SILVER ROCK."},
+    )
+    [checked] = verify_all([record], verifier)
+    assert checked.analysis_tier == "llm_verified"
+    prompt = seen[0]["prompt"]
+    claim = prompt.split("CLAIM:")[1].split("SOURCE:")[0]
+    assert "OR101431438 is named SILVER ROCK" in claim
+    assert "Granite search area" not in claim
+    assert "features[0].attributes.CSE_NAME: SILVER ROCK" in prompt
+    assert "fieldAliases" not in prompt
+
+
+def test_claims_for_mrds_and_mlrs_state_only_the_records_facts() -> None:
+    mineral = MineralRecord(
+        dep_id="10032391",
+        site_name="Revenue Pocket",
+        dev_status="Past Producer",
+        latitude=42.36,
+        longitude=-123.02,
+        codes=("AU",),
+        url="https://mrdata.usgs.gov/mrds/show-mrds.php?dep_id=10032391",
+    )
+    detail = MineralDetail(
+        commodity="gold",
+        deposit_type="unknown",
+        dev_status="Past Producer",
+        discovered=None,
+        produced=(),
+    )
+    mrds = mrds_claim(mineral, detail)
+    assert mrds == (
+        "USGS MRDS record 10032391 names the site Revenue Pocket; "
+        "development status Past Producer; primary commodity gold."
+    )
+    mlrs = mlrs_claim(BLM_CASE["features"][0]["attributes"])
+    assert mlrs == (
+        "BLM MLRS case OR101431438 is named SILVER ROCK; product Lode Claim; "
+        "case type code 384101; disposition Active; location date 2019-01-01."
+    )
+    for claim in (mrds, mlrs):
+        assert (
+            "search area" not in claim
+            and "historic" not in claim
+            and "County" not in claim
+        )
 
 
 # --- Redaction and conversion ---------------------------------------------------------

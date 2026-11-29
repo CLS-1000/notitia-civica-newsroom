@@ -49,6 +49,7 @@ from newsroom.harlan_eternity.custody import CustodyError, seal_local_file
 from spec1_bridge.adapters.archaeology_lidar import (
     MRDS_HOST,
     MRDS_WFS,
+    MineralDetail,
     MineralRecord,
     mineral_detail,
     mineral_phrase,
@@ -140,6 +141,9 @@ class Description:
     location: str = ""
     record_date: str = ""
     verifier_source: str = ""
+    # What the verifier checks: only facts the source record states, without the
+    # desk's own framing (search areas, districts, "historic"). Empty: the finding.
+    verifier_claim: str = ""
 
     def as_receipt(self) -> dict[str, Any]:
         return {
@@ -152,7 +156,49 @@ class Description:
             "location": self.location,
             "record_date": self.record_date,
             "verifier_source": self.verifier_source,
+            "verifier_claim": self.verifier_claim,
         }
+
+
+def mrds_claim(mineral: MineralRecord, detail: MineralDetail | None) -> str:
+    """The MRDS facts a finding rests on, in the record's own terms."""
+    parts = [
+        f"USGS MRDS record {mineral.dep_id} names the site {mineral.site_name or 'without a name'}"
+    ]
+    status = (detail.dev_status if detail is not None else "") or mineral.dev_status
+    if status:
+        parts.append(f"development status {status}")
+    if detail is not None:
+        if detail.commodity:
+            parts.append(f"primary commodity {detail.commodity}")
+        if detail.deposit_type and detail.deposit_type != "unknown":
+            parts.append(f"deposit or operation type {detail.deposit_type}")
+        if detail.discovered:
+            parts.append(f"discovered {detail.discovered}")
+        if detail.produced:
+            parts.append("production years " + ", ".join(map(str, detail.produced)))
+    return "; ".join(parts) + "."
+
+
+def mlrs_claim(attrs: dict[str, Any]) -> str:
+    """The BLM MLRS facts a finding rests on, in the record's own fields."""
+    serial = text(attrs.get("CSE_NR"))
+    parts = [
+        f"BLM MLRS case {serial} is named {text(attrs.get('CSE_NAME')) or 'without a name'}"
+    ]
+    product = text(attrs.get("BLM_PROD"))
+    if product:
+        parts.append(f"product {product}")
+    code = text(attrs.get("CSE_TYPE_NR"))
+    if code:
+        parts.append(f"case type code {code}")
+    disposition = text(attrs.get("CSE_DISP"))
+    if disposition:
+        parts.append(f"disposition {disposition}")
+    located = esri_date(attrs.get("LOC_DT"))
+    if located:
+        parts.append(f"location date {located}")
+    return "; ".join(parts) + "."
 
 
 class DescribedAdapter(BaseAdapter):
@@ -608,6 +654,7 @@ class GeologyMiningAdapter(DescribedAdapter):
             ),
             records_to_pull=tuple(pulls),
             location=f"{mineral.latitude:.4f}, {mineral.longitude:.4f}",
+            verifier_claim=mrds_claim(mineral, detail),
         )
 
     def _describe_mlrs(self, district: District, attrs: dict[str, Any]) -> Description:
@@ -643,6 +690,7 @@ class GeologyMiningAdapter(DescribedAdapter):
                 f"County recorder's location notice for {name}",
             ),
             record_date=located,
+            verifier_claim=mlrs_claim(attrs),
         )
 
     def _describe_volcano(self, notice: dict[str, Any]) -> Description:
