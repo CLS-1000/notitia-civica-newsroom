@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Field Dossier</title>
+<title>Case File</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -51,11 +51,11 @@ footer{border-top:3px double var(--rule);margin-top:18px;padding-top:8px;font:10
   .runhead{display:block;position:fixed;top:-.38in;left:0;right:0;font:9px/1 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-bottom:.5px solid var(--rule);padding-bottom:3px}
 }
 </style></head><body>
-<div class="runhead">Notitia Civica Newsroom · Field Dossier · <span class="f">Topic</span></div>
+<div class="runhead">Notitia Civica Newsroom · Case File · <span class="f">Topic</span></div>
 <header class="mast">
   <div class="org">Notitia Civica Newsroom</div>
-  <h1>Field Dossier</h1>
-  <div class="ed"><span class="f">Topic name</span> · As of <span class="f">DD Month YYYY</span> · Dossier ID DOS-<span class="f">YYYY-MM-DD-TOPIC</span> · v<span class="f">1</span> · <span class="f">Draft</span></div>
+  <h1>Case File</h1>
+  <div class="ed"><span class="f">Topic name</span> · As of <span class="f">DD Month YYYY</span> · Case ID CF-<span class="f">YYYY-MM-DD-TOPIC</span> · v<span class="f">1</span> · <span class="f">Draft</span></div>
   <div class="verb"><span class="f">T H E   W O R K I N G   H E A D L I N E</span>
 THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
 </header>
@@ -68,7 +68,7 @@ THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
 
 <section class="sec"><h2>T H E   Q U E S T I O N</h2>
 <h4 class="kicker">THE LEAD</h4>
-<h3 class="hed"><span class="f">The question this dossier answers, in one line</span></h3>
+<h3 class="hed"><span class="f">The question this case file answers, in one line</span></h3>
 <p><span class="f">Where the lead came from: the engine (spec-1, pdx-1i, proc_track, gatepost, lead_hunter, threat-signal-console), the record or signal that started it, and the date it reached the desk.</span></p>
 <h4 class="kicker">SUB-QUESTIONS</h4>
 <ul class="watch keep">
@@ -81,7 +81,7 @@ THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
 </section>
 
 <section class="sec"><h2>S U B J E C T S   A N D   S E A T S</h2>
-<p><span class="f">Who and what the dossier is about. Officials appear as the seats they hold, such as "Metro Councilor, District 2", not as named people. Institutions, companies and committees appear by name.</span></p>
+<p><span class="f">Who and what the case file is about. Officials appear as the seats they hold, such as "Metro Councilor, District 2", not as named people. Institutions, companies and committees appear by name.</span></p>
 <h4 class="kicker">SUBJECT ONE</h4>
 <p><span class="f">Seat or entity · jurisdiction · its role in the question · the records that tie it in.</span></p>
 <h4 class="kicker">SUBJECT TWO</h4>
@@ -89,7 +89,7 @@ THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
 </section>
 
 <section class="sec"><h2>E V I D E N C E   R E G I S T E R</h2>
-<p><span class="f">Every source the dossier relies on, sealed before it counts. A news story can point the way; a public record has to confirm it.</span></p>
+<p><span class="f">Every source the case file relies on, sealed before it counts. A news story can point the way; a public record has to confirm it.</span></p>
 <div class="box keep"><div class="boxh">SEALED SOURCES</div>
 <p><strong>S-01</strong> · Primary record · <span class="f">title, publisher, URL</span> · sealed <span class="f">date</span></p>
 <p><strong>S-02</strong> · Primary record · <span class="f">title, publisher, URL</span> · sealed <span class="f">date</span></p>
@@ -135,27 +135,27 @@ S-03  sha256:…  sealed YYYY-MM-DDThh:mmZ</span></pre>
 </section>
 
 <section class="sec"><h2>C H A I N   O F   C U S T O D Y</h2>
-<div class="box keep"><div class="boxh">FROM LEAD TO DOSSIER</div>
+<div class="box keep"><div class="boxh">FROM LEAD TO CASE FILE</div>
 <p>1. Imported from <span class="f">engine</span> on <span class="f">date</span>, marked rule_based.</p>
 <p>2. Sources fetched and sealed: <span class="f">S-01 to S-0n</span>.</p>
 <p>3. Gates checked on <span class="f">date</span>: <span class="f">result</span>.</p>
 <p>4. Researched and drafted by <span class="f">reporter</span>, with Claude's help.</p>
 <p>5. Draft checked against its sealed sources on <span class="f">date</span>.</p>
 <p>6. Model check: <span class="f">llm_verified or not yet</span>.</p>
-<p>7. Signed by <span class="f">editor</span> on <span class="f">date</span>. Unsigned dossiers stay on the desk.</p>
+<p>7. Signed by <span class="f">editor</span> on <span class="f">date</span>. Unsigned case files stay on the desk.</p>
 </div>
 </section>
 
 <section class="sec"><h2>N E X T   S T E P S</h2>
 <ul class="watch keep">
 <li>▸ <span class="f">The next record to pull, and by when.</span></li>
-<li>▸ <span class="f">The event that would raise this dossier's importance.</span></li>
+<li>▸ <span class="f">The event that would raise this case file's importance.</span></li>
 <li>▸ <span class="f">Whether it is heading toward a published story, a watch item or the archive.</span></li>
 </ul>
 </section>
 
 </main>
-<footer>FIELD DOSSIER is an internal working file of the Notitia Civica Newsroom
+<footer>CASE FILE is an internal working file of the Notitia Civica Newsroom
 operated by Matthew J. Lakamp · Portland OR
-FIELD DOSSIER // <span class="f">TOPIC</span> // AS OF <span class="f">DD MONTH YYYY</span> // NOT FOR PUBLICATION UNTIL SIGNED</footer>
+CASE FILE // <span class="f">TOPIC</span> // AS OF <span class="f">DD MONTH YYYY</span> // NOT FOR PUBLICATION UNTIL SIGNED</footer>
 </body></html>
