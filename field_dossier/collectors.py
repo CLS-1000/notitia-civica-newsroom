@@ -1558,7 +1558,8 @@ class ArchiveSearchAdapter(DescribedAdapter):
             reference=f"LCCN {lccn} · {published}",
             # The page text is what is sealed; the paper and date come from the
             # catalogue and are checked by verify_evidence_bar (the LCCN must match).
-            verifier_claim=f"The sealed page text contains the phrase “{query.phrase}”.",
+            # Worded as what the model is shown: the passage, not "the sealed page".
+            verifier_claim=f"This newspaper passage uses the phrase “{query.phrase}”.",
             verifier_facts=(("phrase", "@text", query.phrase),),
             signal="ARCHIVAL_PRESS",
             open_question=query.open_question,
@@ -2044,6 +2045,10 @@ def collect_ephemeris(ctx: CollectContext) -> CollectResult:
                 details={
                     "event": row,
                     "verifier_source": json.dumps(row, sort_keys=True),
+                    # Only what the row the model sees says; provenance stays in the finding.
+                    "verifier_claim": (
+                        f"The ephemeris lists {item.name} ({item.kind}) on {item.on.isoformat()}."
+                    ),
                     # Checks the record against the sealed computation, entry by entry.
                     "verifier_facts": [
                         ["event", "events.name", item.name],
