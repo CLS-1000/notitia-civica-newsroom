@@ -24,6 +24,9 @@ from newsroom.penfield_desk.deploy import (
     signoff_problems,
 )
 from newsroom.story_builder import store, world_state_brief
+from platform_api.settings import REPO_ROOT, Settings
+
+EDGE_SYNC_STATE = REPO_ROOT / "data" / "edge_sync_state.json"
 
 DEFAULT_DSN = os.environ.get("RADIANT_DSN", "dbname=radiant_ledger")
 CommandFn = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
@@ -75,6 +78,37 @@ def ensure_live_branch(
     return notes
 
 
+def run_edge_sync(*, dsn: str, dry_run: bool = False) -> int:
+    """Push newly signed articles and editions to the edge, when it is configured."""
+    from platform_api import edge_sync
+    from platform_api.ledger import GatewayLedger
+
+    settings = Settings.from_env()
+    if settings.edge_sync_url is None or settings.sync_ingest_token is None:
+        print("Edge sync skipped: EDGE_SYNC_URL and SYNC_INGEST_TOKEN are not both set.")
+        return 0
+    result = edge_sync.push(
+        dsn=dsn,
+        url=settings.edge_sync_url,
+        token=settings.sync_ingest_token,
+        archive_root=settings.archive_root,
+        dossier_dir=settings.dossier_dir,
+        state_path=EDGE_SYNC_STATE,
+        ledger=GatewayLedger(settings.ledger_path),
+        dry_run=dry_run,
+    )
+    verb = "Sent" if result["sent"] else ("Would send" if dry_run else "Nothing new for")
+    print(
+        f"{verb} the edge: {len(result['articles'])} articles, "
+        f"{len(result['editions'])} dossier editions, {result['blobs']} payloads."
+    )
+    if result["blobs_not_sent"]:
+        print(f"  Payloads not sent (missing, changed or too large): {', '.join(result['blobs_not_sent'])}")
+    if result.get("edge"):
+        print(f"  Edge inserted: {result['edge']['inserted']}")
+    return 0
+
+
 def run_publish_sync(
     *,
     dsn: str = DEFAULT_DSN,
@@ -85,6 +119,7 @@ def run_publish_sync(
     dry_run: bool = False,
     runner: CommandFn = _run_git,
     deployer_factory: Callable[[DeployConfig], Any] = Deployer,
+    edge_sync: bool = False,  # only the CLI turns it on; library callers never push
 ) -> int:
     for note in ensure_live_branch(
         target, fix_branch=fix_branch, pull=not dry_run, runner=runner
@@ -110,7 +145,7 @@ def run_publish_sync(
                 print(f"  - {problem}", file=sys.stderr)
             return 1
         print("Dry-run preflight passed: target branch clean and all public articles signed.")
-        return 0
+        return run_edge_sync(dsn=dsn, dry_run=True) if edge_sync else 0
 
     config = DeployConfig(dsn=dsn, target=target, push=push)
     deployer = deployer_factory(config)
@@ -127,7 +162,9 @@ def run_publish_sync(
         print(f"[{step.state.upper()}] {step.name}")
         for line in step.lines:
             print(f"  {line}")
-    return 0 if run.succeeded else 1
+    if not run.succeeded:
+        return 1
+    return run_edge_sync(dsn=dsn) if edge_sync else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -138,8 +175,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--wsb", action="store_true")
     parser.add_argument("--no-push", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--no-edge-sync", action="store_true", help="do not push to EDGE_SYNC_URL"
+    )
+    parser.add_argument(
+        "--edge-sync-only",
+        action="store_true",
+        help="only push newly signed items to the edge; no site deploy",
+    )
     args = parser.parse_args(argv)
     try:
+        if args.edge_sync_only:
+            return run_edge_sync(dsn=args.dsn, dry_run=args.dry_run)
         return run_publish_sync(
             dsn=args.dsn,
             target=args.target,
@@ -147,6 +194,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_wsb=args.wsb,
             push=not args.no_push,
             dry_run=args.dry_run,
+            edge_sync=not args.no_edge_sync,
         )
     except RuntimeError as error:
         print(f"ERROR: {error}", file=sys.stderr)

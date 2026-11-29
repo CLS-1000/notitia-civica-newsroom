@@ -95,3 +95,49 @@ Old publisher wording also remains in already-issued documents (`briefs/NOTITIA_
 `briefs/spec1_brief_2026-06-08.md`, `explainers/01-narrative-seeding.md`,
 `published/civic-intelligence-brief_OR-001_2026-10-06.html`). They were left as issued;
 editing a published issue would change its SHA-256.
+
+## The platform gateway (`platform_api/`)
+
+The gateway runs in one of two roles, set by `PLATFORM_ROLE` in `.env`:
+
+| Role | Where | Binds | Fleet runs |
+|---|---|---|---|
+| `desk` | the laptop (WSL2) | `127.0.0.1:8001` | `POST /api/v1/fleet/run`: loopback only, no proxy headers, `X-Desk-Token` |
+| `edge` | the Hetzner VM, behind Caddy | `127.0.0.1:8001` | not mounted; no engine, collector or Fleet code is imported |
+
+Penfield Desk stays on `127.0.0.1:8000`, and the pdx-1i API on `127.0.0.1:8002`.
+
+Behind Caddy every request reaches uvicorn from `127.0.0.1`, so the loopback check alone
+is not enough. The edge role has no fleet route, the desk role refuses anything
+carrying `Forwarded`, `X-Forwarded-*`, `X-Real-IP` or `Via`, and the Caddyfile returns
+404 for `/api/v1/fleet/*` as well.
+
+Templates for the VM are in `deploy/hetzner/`: `notitia-platform-api.service` (systemd,
+`EnvironmentFile=.env`, `PLATFORM_ROLE=edge`) and `Caddyfile` (automatic TLS for
+`api.notitiacivica.com`). Settings are documented in `.env.example`.
+
+`PUBLIC_API_URL` is `http://127.0.0.1:8001` in development and
+`https://api.notitiacivica.com` in production. `CORS_ORIGINS` lists the browser origins
+allowed to call it, such as the Pages host; it is empty by default, which allows none.
+
+### Laptop → VM sync
+
+Signing happens only on the desk. `scripts/run_publish_sync.py` pushes what was
+signed since the last push to `EDGE_SYNC_URL` after a successful deploy
+(`--edge-sync-only` to push without deploying, `--no-edge-sync` to skip,
+`--dry-run` to see what would be sent). The bundle holds the published `articles`
+and `field_dossier_editions` rows, the `triage_records`, `story_candidates` and
+`source_registry` rows they rest on, the frozen broadsheets, the editions' ledger
+records, and the sealed payloads (up to 8 MB each).
+
+The desk signs the bundle with HMAC-SHA256 under `SYNC_INGEST_TOKEN`. The edge
+(`POST /api/v1/internal/sync`, edge role only) checks the signature and a
+five-minute timestamp window. It then recomputes every article and edition proof
+hash, every broadsheet `html_sha256` and every payload SHA-256, and inserts the rows
+in one transaction, so `trg_enforce_publication_gates` and
+`trg_enforce_dossier_publication_gates` check them again on the VM. Rows the edge
+already has are left alone. What was sent is recorded in `data/edge_sync_state.json`
+only after the edge accepts it.
+
+Not synced yet: retractions and corrections made after publication, and the
+right-of-reply log.

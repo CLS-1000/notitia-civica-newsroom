@@ -33,3 +33,6 @@ NC_*_TEAM_PROMPT.md
 .switchboard/
 *.db-wal
 *.db-shm
+
+# Field Dossier output: broadsheets, ledger, SQLite state, sealed archive
+/generated/field_dossiers/

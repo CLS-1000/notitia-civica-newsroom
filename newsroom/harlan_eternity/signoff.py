@@ -1,4 +1,4 @@
-"""Human sign-off: the only code path that publishes an article.
+"""Human sign-off: the only code path that publishes an article or a Field Dossier edition.
 
 Everything is checked again here, inside the transaction that publishes, so no
 route or UI state can bypass the gates. The database trigger is the final barrier.
@@ -10,13 +10,23 @@ import hashlib
 import os
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Final
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from field_dossier.catalog import INFO_BY_SLUG
+from field_dossier.editions import (
+    EDITIONS_DIR,
+    Edition,
+    append_event,
+    latest_edition,
+    sha256_file,
+)
 from newsroom.dors_venabili.gatekeeper import (
+    dossier_gates,
     extract_citations,
     has_reply_record,
     normalize_text,
@@ -465,3 +475,160 @@ def record_correction(
     dsn = os.environ.get("DATABASE_URL", DEFAULT_DSN)
     with psycopg.connect(dsn) as owned:
         return _record(owned, *args)
+
+
+# --- Field Dossier editions -----------------------------------------------------------
+# The only code path that publishes a Field Dossier edition. The edition is
+# re-read from the ledger, every dossier gate is run again, and the database
+# trigger trg_enforce_dossier_publication_gates is the final barrier.
+
+DOSSIER_REQUIRED_CHECKS: Final = {
+    "records_read": "I opened the sealed record behind every promoted entry",
+    "claims_verified": "Each Tangible Data entry says only what its record shows",
+    "guardrails_reviewed": "The quarantine banner and location redaction are right for this beat",
+    "plain_language_reviewed": "The summary is plain language and free of insider jargon",
+}
+
+
+def missing_dossier_checks(checks: dict[str, bool]) -> list[str]:
+    return [name for name in DOSSIER_REQUIRED_CHECKS if checks.get(name) is not True]
+
+
+def sign_and_publish_dossier(
+    beat: str,
+    editor_name: str,
+    checks: dict[str, bool],
+    *,
+    dossier_dir: Path,
+    conn: Connection | None = None,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> dict[str, Any]:
+    """Verify, freeze, hash and publish a beat's latest edition, or raise SignOffError.
+
+    Order: the gates, then an fsynced ledger line, then the frozen broadsheet
+    copy, then the database row. Nothing is written if any gate or check fails.
+    """
+    if conn is not None:
+        return _sign_dossier(conn, beat, editor_name, checks, dossier_dir, clock)
+    dsn = os.environ.get("DATABASE_URL", DEFAULT_DSN)
+    with psycopg.connect(dsn) as owned:
+        return _sign_dossier(owned, beat, editor_name, checks, dossier_dir, clock)
+
+
+def dossier_review(beat: str, dossier_dir: Path) -> dict[str, Any]:
+    """The latest edition and its gate results, for the desk to show."""
+    info = INFO_BY_SLUG.get(beat)
+    if info is None:
+        return {"edition": None, "gates": [], "issues": [f"unknown beat {beat!r}"]}
+    edition = latest_edition(dossier_dir, beat)
+    if edition is None:
+        return {
+            "edition": None,
+            "gates": [],
+            "issues": ["this beat has no edition yet"],
+        }
+    gates = dossier_gates(
+        banner=info.banner,
+        redact_sensitive_coords=info.redact_sensitive_coords,
+        records=list(edition.records),
+        html=edition.html,
+        html_run_id=edition.html_run_id,
+        run_id=edition.run_id,
+        custody=edition.custody,
+    )
+    issues = [f"{g['gate']}: {g['reason']}" for g in gates if not g["passed"]]
+    return {"edition": edition, "gates": gates, "issues": issues}
+
+
+def _sign_dossier(
+    conn: Connection,
+    beat: str,
+    editor_name: str,
+    checks: dict[str, bool],
+    dossier_dir: Path,
+    clock: Callable[[], datetime],
+) -> dict[str, Any]:
+    review = dossier_review(beat, dossier_dir)
+    issues = list(review["issues"])
+    issues += [
+        f"sign-off check not confirmed: {DOSSIER_REQUIRED_CHECKS[name]}"
+        for name in missing_dossier_checks(checks)
+    ]
+    editor = " ".join(editor_name.split())
+    if not editor:
+        issues.append("editor name is required")
+    edition: Edition | None = review["edition"]
+    if issues or edition is None:
+        raise SignOffError(issues)
+
+    signed_at = canonical_timestamp(clock())
+    html_sha256 = hashlib.sha256(edition.html.encode("utf-8")).hexdigest()
+    source_ids = edition.verified_source_ids
+    proof_hash = canonical_proof_hash(edition.html, source_ids, editor, signed_at)
+    frozen = dossier_dir / EDITIONS_DIR / f"{edition.dossier_id}.html"
+    if frozen.exists() and sha256_file(frozen) != html_sha256:
+        raise SignOffError(
+            [f"a different broadsheet is already frozen for {edition.dossier_id}"]
+        )
+
+    append_event(
+        dossier_dir,
+        {
+            "event": "edition_signed",
+            "beat": beat,
+            "dossier_id": edition.dossier_id,
+            "run_id": edition.run_id,
+            "html_sha256": html_sha256,
+            "editorial_proof_hash": proof_hash,
+            "editor_name": editor,
+            "signed_at": signed_at,
+            "checks": checks,
+            "source_ids": source_ids,
+        },
+    )
+    if not frozen.exists():
+        frozen.parent.mkdir(parents=True, exist_ok=True)
+        frozen.write_text(edition.html, encoding="utf-8")
+        frozen.chmod(0o444)
+
+    summary = " ".join(str(r.get("central_finding", "")) for r in edition.verified[:3])
+    with conn.transaction(), conn.cursor(row_factory=dict_row) as cursor:
+        row = cursor.execute(
+            """
+            INSERT INTO field_dossier_editions
+                (dossier_id, beat, edition_date, run_id, html_sha256, record_count,
+                 verified_count, summary, analysis_tier, status, human_approved,
+                 editor_name, editorial_proof_hash, signed_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'llm_verified', 'published',
+                    TRUE, %s, %s, %s)
+            ON CONFLICT (dossier_id) DO NOTHING
+            RETURNING edition_id::text AS edition_id, published_at
+            """,
+            (
+                edition.dossier_id,
+                beat,
+                edition.edition_date,
+                edition.run_id,
+                html_sha256,
+                len(edition.records),
+                len(edition.verified),
+                summary[:1000],
+                editor,
+                proof_hash,
+                signed_at,
+            ),
+        ).fetchone()
+    if row is None:
+        raise SignOffError([f"{edition.dossier_id} is already published"])
+    return {
+        "edition_id": row["edition_id"],
+        "dossier_id": edition.dossier_id,
+        "beat": beat,
+        "run_id": edition.run_id,
+        "html_sha256": html_sha256,
+        "editorial_proof_hash": proof_hash,
+        "editor_name": editor,
+        "signed_at": signed_at,
+        "published_at": row["published_at"],
+        "source_ids": source_ids,
+    }

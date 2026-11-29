@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Field Dossiers · Penfield Desk{% endblock %}
+{% block main %}
+{% include "_edition_switch.html" %}
+<nav class="beat-switch" aria-label="Field Dossier beat">
+  {% for item in beats %}
+  <a href="/dossiers?beat={{ item.slug }}" class="{% if item.slug == beat.slug %}on{% endif %}"{% if item.slug == beat.slug %} aria-current="page"{% endif %} title="{{ item.families | join(' · ') }}">{{ item.title }}</a>
+  {% endfor %}
+</nav>
+<main class="desk dossier-desk">
+  <section class="pane pane-scroll" aria-label="SHA-256 Source Inspector">
+    <h2>SHA-256 Source Inspector</h2>
+    {% if edition %}
+    <p class="muted">{{ edition.dossier_id }} · run-{{ edition.run_id }} · {{ sources | length }} sealed payloads, re-hashed now.</p>
+    {% for source in sources %}
+    <article class="source custody-{{ source.custody }}" id="src-{{ source.source_id }}">
+      <header>{{ source.source_id }} · {{ source.tier }} · {{ source.kind }}{% if source.fixture %} · FIXTURE{% endif %}</header>
+      <div class="proof">sha256 {{ source.sha256 }}</div>
+      <div class="custody">custody: <strong>{{ source.custody | upper }}</strong></div>
+      <div class="muted">{{ source.record_title }}</div>
+      <div class="muted"><a href="{{ source.origin_url }}" rel="noreferrer noopener" target="_blank">{{ source.origin_url | truncate(90) }}</a></div>
+      {% if source.preview %}
+      <details><summary>Sealed text (first {{ source.preview | length }} chars)</summary><pre class="source-text">{{ source.preview }}</pre></details>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">No sealed payloads in this edition.</p>
+    {% endfor %}
+    {% else %}
+    <p class="muted">{{ beat.title }} has no edition yet. Run it from Fleet Control or <code>scripts/run_field_dossiers.py --beat {{ beat.slug }}</code>.</p>
+    {% endif %}
+  </section>
+
+  <section class="pane pane-scroll" aria-label="Broadsheet preview and claim verifier">
+    <h2>Broadsheet Preview</h2>
+    {% if edition and edition.html %}
+    <iframe class="broadsheet-frame" title="Field Dossier broadsheet: {{ beat.title }}" src="/dossiers/{{ beat.slug }}/broadsheet" sandbox loading="lazy"></iframe>
+    {% else %}
+    <p class="muted">No broadsheet rendered for this beat.</p>
+    {% endif %}
+    <h2>Claim / Lead Verifier</h2>
+    {% if edition %}
+    <table class="verifier">
+      <thead><tr><th scope="col">Record</th><th scope="col">Tier</th><th scope="col">Score</th><th scope="col">Verifier</th></tr></thead>
+      <tbody>
+      {% for record in edition.records %}
+      <tr class="tier-{{ record.analysis_tier }}">
+        <td>
+          <strong>{{ record.title }}</strong><br>
+          {{ record.central_finding }}
+          {% if record.excerpt %}<blockquote>{{ record.excerpt | truncate(240) }}</blockquote>{% endif %}
+          <span class="muted">{% for item in record.evidence %}<a href="#src-{{ item.source_id }}">[{{ item.source_id }}]</a> {% endfor %}</span>
+        </td>
+        <td><span class="tier-badge">{{ record.analysis_tier | upper }}</span>{% if record.is_fixture %}<br><span class="muted">fixture</span>{% endif %}</td>
+        <td class="score">{{ '%.0f' % record.score }}</td>
+        <td class="muted">{{ record.verifier_model or "—" }}<br>{{ record.verifier_note }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <section class="pane pane-scroll" aria-label="Gates and sign-off">
+    <h2>dors_venabili · Dossier Gates</h2>
+    {% if beat.banner %}<p class="banner-note">{{ beat.banner }}</p>{% endif %}
+    {% if beat.redact_sensitive_coords %}<p class="banner-note">redact_sensitive_coords=True</p>{% endif %}
+    <ul class="gates">
+      {% for gate in review.gates %}
+      <li class="{{ 'pass' if gate.passed else 'fail' }}">{{ '✓' if gate.passed else '✕' }} {{ gate.gate }}{% if gate.reason %} <span class="muted">— {{ gate.reason }}</span>{% endif %}</li>
+      {% else %}
+      {% for issue in review.issues %}<li class="fail">✕ {{ issue }}</li>{% endfor %}
+      {% endfor %}
+    </ul>
+    {% if edition %}
+    <form class="signoff" id="dossier-signoff" hx-post="/dossiers/{{ beat.slug }}/sign" hx-target="#dossier-result" hx-swap="innerHTML">
+      <h2>Human Sign-Off</h2>
+      {% for name, label in required_checks.items() %}
+      <label><input type="checkbox" name="check__{{ name }}"> {{ label }}</label>
+      {% endfor %}
+      <label>Editor name <input type="text" name="editor_name" autocomplete="name"></label>
+      <button type="submit"{% if review.issues %} disabled aria-disabled="true"{% endif %}>Sign &amp; publish edition</button>
+      {% if review.issues %}<p class="muted">Every gate must pass before this edition can be signed.</p>{% endif %}
+    </form>
+    <div id="dossier-result" aria-live="polite"></div>
+    {% endif %}
+    <h2>Publish &amp; Deploy</h2>
+    <p class="muted">Signed editions are frozen under <code>generated/field_dossiers/editions/</code>. The site sync (<code>scripts/run_publish_sync.py</code>) runs from the <a href="/publish">Publish &amp; Deploy</a> tab; it does not yet export dossier editions.</p>
+  </section>
+</main>
+{% endblock %}

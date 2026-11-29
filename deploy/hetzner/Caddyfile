@@ -1,0 +1,27 @@
+# Caddy in front of the edge gateway. Caddy obtains and renews the TLS
+# certificate for api.notitiacivica.com automatically (DNS must point here).
+#
+# Every proxied request gains X-Forwarded-For. The edge role has no
+# /api/v1/fleet/run route at all, and the desk role refuses any request that
+# carries a proxy header, so a run can never be started through this proxy.
+
+api.notitiacivica.com {
+	encode zstd gzip
+
+	# The operator-only route does not exist on the edge; refuse it here too.
+	@fleet path /api/v1/fleet/*
+	respond @fleet 404
+
+	reverse_proxy 127.0.0.1:8001
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/api.notitiacivica.com.log
+	}
+}

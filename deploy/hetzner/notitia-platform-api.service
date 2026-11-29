@@ -1,0 +1,37 @@
+# systemd unit for the platform gateway on the Hetzner VM (PLATFORM_ROLE=edge).
+# Install: copy to /etc/systemd/system/, edit User/paths, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now notitia-platform-api
+# The gateway binds 127.0.0.1:8001 only; Caddy terminates TLS in front of it.
+
+[Unit]
+Description=Notitia Civica platform gateway (edge)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=notitia
+Group=notitia
+WorkingDirectory=/srv/notitia-civica-newsroom
+# Same file the app parses; must set PLATFORM_ROLE=edge on this host.
+EnvironmentFile=/srv/notitia-civica-newsroom/.env
+Environment=PLATFORM_ROLE=edge
+ExecStart=/srv/notitia-civica-newsroom/.venv/bin/python -m platform_api
+Restart=on-failure
+RestartSec=5
+
+# Hardening. The edge writes its JSONL ledgers (data/), the synced broadsheets
+# and Field Dossier ledger (generated/field_dossiers/), and synced sealed
+# payloads (archive/edge_sync/), nothing else.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/notitia-civica-newsroom/data /srv/notitia-civica-newsroom/generated/field_dossiers /srv/notitia-civica-newsroom/archive/edge_sync
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

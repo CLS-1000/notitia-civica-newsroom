@@ -1,0 +1,13 @@
+{% if result %}
+<div class="signed" role="status">
+  <strong>Published {{ result.dossier_id }}</strong><br>
+  Signed by {{ result.editor_name }} at {{ result.signed_at }}<br>
+  <span class="proof">proof {{ result.editorial_proof_hash }}</span><br>
+  <span class="proof">broadsheet sha256 {{ result.html_sha256 }}</span>
+</div>
+{% else %}
+<div class="refused" role="alert">
+  <strong>Not published.</strong>
+  <ul>{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
