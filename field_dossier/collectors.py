@@ -44,6 +44,7 @@ from xml.etree import ElementTree
 
 import httpx
 
+from field_dossier.engine_facts import engine_facts
 from field_dossier.records import EvidencePackage, TangibleRecord, record_id_for
 from newsroom.harlan_eternity.custody import CustodyError, seal_local_file
 from spec1_bridge.adapters.archaeology_lidar import (
@@ -1791,7 +1792,9 @@ def packet_to_record(packet: Spec1LeadPacket, ctx: CollectContext) -> TangibleRe
         quarantine=ctx.quarantine,
         # Engine packets arrive rule_based; only the Field Dossier verifier promotes.
         analysis_tier="rule_based",
-        details=receipt,
+        # The shared engines' own receipts are left as they are; the claim and
+        # exact facts the verifier checks are added to the dossier record only.
+        details={**receipt, **engine_facts(packet.adapter_name, receipt)},
     )
 
 

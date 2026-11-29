@@ -314,11 +314,17 @@ def claim_for(record: TangibleRecord) -> str:
     return record.central_finding
 
 
-def precheck(record: TangibleRecord, sealed: str) -> str | None:
-    """A deterministic reason not to ask the model, or None to go ahead."""
+def precheck(record: TangibleRecord, parts: Sequence[str]) -> str | None:
+    """A deterministic reason not to ask the model, or None to go ahead.
+
+    The excerpt is checked against each sealed payload on its own: two JSON
+    payloads joined together are not JSON, so their string values would be lost.
+    """
     if not record.evidence:
         return "no sealed evidence"
-    if record.excerpt and not excerpt_is_verbatim(record.excerpt, sealed):
+    if record.excerpt and not any(
+        excerpt_is_verbatim(record.excerpt, part) for part in parts
+    ):
         return "excerpt is not verbatim in the sealed payload"
     return None
 
@@ -383,7 +389,7 @@ class OllamaVerifier:
     def verify(self, record: TangibleRecord) -> TangibleRecord:
         parts = sealed_parts(record)
         sealed = "\n".join(parts)
-        reason = precheck(record, sealed)
+        reason = precheck(record, parts)
         if reason is not None:
             return record.with_verdict("rule_based", "", f"not sent: {reason}")
         failed = fact_check(record.details.get("verifier_facts"), parts)
