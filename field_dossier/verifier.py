@@ -1,4 +1,9 @@
-"""Promotion gate: a local Llama 3.2 checks each record against what was sealed.
+"""Promotion gate: exact fact checks, then a local Llama 3.2, against what was sealed.
+
+Where a collector names the facts a claim rests on (verifier_facts), code checks
+each one against the sealed record's own fields first, and a record that fails is
+never sent to the model. Llama 3.2 3B was shown to accept 11 of 12 deliberately
+falsified claims, so it is a second check, never the only one for exact facts.
 
 This is the only place the Field Dossier calls a model, and it runs after
 collection, deduplication, scoring and selection are finished. The model sees
@@ -180,6 +185,84 @@ def source_for(
     return "\n".join(shown)[:MAX_SOURCE_CHARS]
 
 
+_INDEX: Final = re.compile(r"\[\d+\]")
+_ANCHOR: Final = re.compile(r"^(?:features)?\[\d+\]")
+_DATE: Final = re.compile(r"^\d{4}-\d{2}-\d{2}")
+_NOTE: Final = re.compile(r"^(.*?) \((\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC\)$")
+
+
+def _norm(value: str) -> str:
+    return " ".join(value.split()).casefold()
+
+
+def _field_lines(parts: Sequence[str]) -> list[tuple[str, list[str]]]:
+    """(path, readings) for every field of every sealed JSON payload.
+
+    A reading is the value as compact_json shows it, plus, for an epoch date,
+    the readable date beside it.
+    """
+    lines: list[tuple[str, list[str]]] = []
+    for part in parts:
+        shown = compact_json(part)
+        if shown is None:
+            continue
+        for line in shown.splitlines():
+            path, _, value = line.partition(": ")
+            readings = [value]
+            note = _NOTE.match(value)
+            if note:
+                readings = [note.group(1), note.group(2)]
+            lines.append((path, [_norm(item) for item in readings]))
+    return lines
+
+
+def _key_matches(path: str, key: str) -> bool:
+    bare = _INDEX.sub("", path)
+    return any(bare == item or bare.endswith("." + item) for item in key.split("|"))
+
+
+def _value_matches(fact: str, readings: Sequence[str]) -> bool:
+    wanted = _norm(fact)
+    if wanted in readings:
+        return True
+    # A date fact may name the day of a timestamp the record holds.
+    return bool(_DATE.match(wanted)) and any(
+        item.startswith(wanted) for item in readings
+    )
+
+
+def fact_check(facts: Any, parts: Sequence[str]) -> str | None:
+    """Why the sealed record contradicts the claim's facts, or None if it holds them.
+
+    Each fact must equal the value of a field whose path ends with its key.
+    Facts read from a list of entries (a feed of many volcanoes, an ArcGIS
+    feature set) must all come from the same entry.
+    """
+    if not isinstance(facts, (list, tuple)) or not facts:
+        return None
+    lines = _field_lines(parts)
+    if not lines:
+        return "the sealed record is not structured data to check facts against"
+    shared: set[str] | None = None
+    for item in facts:
+        label, key, value = (str(part) for part in item)
+        anchors = {
+            (found.group() if (found := _ANCHOR.match(path)) else "")
+            for path, readings in lines
+            if _key_matches(path, key) and _value_matches(value, readings)
+        }
+        if not anchors:
+            return f"{label} {value!r} is not in the sealed record"
+        if "" in anchors:
+            continue  # a field outside any list of entries
+        shared = anchors if shared is None else shared & anchors
+        if not shared:
+            return (
+                f"{label} {value!r} comes from a different entry than the other facts"
+            )
+    return None
+
+
 def claim_for(record: TangibleRecord) -> str:
     """The source-only claim a collector wrote for the verifier, else the finding."""
     given = record.details.get("verifier_claim")
@@ -260,7 +343,16 @@ class OllamaVerifier:
         reason = precheck(record, sealed)
         if reason is not None:
             return record.with_verdict("rule_based", "", f"not sent: {reason}")
-        verdict = self.ask(claim_for(record), source_for(record, sealed, parts))
+        failed = fact_check(record.details.get("verifier_facts"), parts)
+        if failed is not None:
+            # Checked by code, not the model: the record stays a lead, unpublishable.
+            return record.with_verdict("rule_based", "", f"fact check failed: {failed}")
+        source = source_for(record, sealed, parts)
+        if not source.strip():
+            return record.with_verdict(
+                "rule_based", "", "not sent: nothing to show the model"
+            )
+        verdict = self.ask(claim_for(record), source)
         if verdict.supported is None:
             return record.with_verdict("rule_based", self.model, verdict.reason)
         tier: AnalysisTier = "llm_verified" if verdict.supported else "llm_rejected"
