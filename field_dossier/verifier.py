@@ -112,8 +112,22 @@ def sealed_parts(record: TangibleRecord) -> list[str]:
             raw = Path(item.archive_path).read_bytes()
         except OSError:
             continue
-        parts.append(read_artifact_text(raw, None) or "")
+        parts.append(_spreadsheet_rows(raw) or read_artifact_text(raw, None) or "")
     return parts
+
+
+def _spreadsheet_rows(raw: bytes) -> str | None:
+    """A sealed .xlsx as a JSON list of its rows, or None if it is not one."""
+    if not raw.startswith(b"PK"):
+        return None
+    from field_dossier.collectors import (
+        read_xlsx_rows,  # collectors never imports this module
+    )
+
+    try:
+        return json.dumps(read_xlsx_rows(raw))
+    except Exception:  # noqa: BLE001 - not a readable sheet: fall back to its text
+        return None
 
 
 def sealed_text(record: TangibleRecord) -> str:
@@ -186,7 +200,8 @@ def source_for(
 
 
 _INDEX: Final = re.compile(r"\[\d+\]")
-_ANCHOR: Final = re.compile(r"^(?:features)?\[\d+\]")
+_FIRST_INDEX: Final = re.compile(r"^(.*?)\[(\d+)\]")
+TEXT_KEY: Final = "@text"  # a fact that must appear in the sealed text itself
 _DATE: Final = re.compile(r"^\d{4}-\d{2}-\d{2}")
 _NOTE: Final = re.compile(r"^(.*?) \((\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC\)$")
 
@@ -231,35 +246,56 @@ def _value_matches(fact: str, readings: Sequence[str]) -> bool:
     )
 
 
+def _anchor(path: str) -> tuple[str, str] | None:
+    """(list path, index) of the first list a field sits in, or None."""
+    found = _FIRST_INDEX.match(path)
+    return (found.group(1), found.group(2)) if found else None
+
+
+def _in_text(value: str, parts: Sequence[str]) -> bool:
+    wanted = _norm(value)
+    return bool(wanted) and any(
+        wanted in _norm(part) or excerpt_is_verbatim(value, part) for part in parts
+    )
+
+
 def fact_check(facts: Any, parts: Sequence[str]) -> str | None:
     """Why the sealed record contradicts the claim's facts, or None if it holds them.
 
-    Each fact must equal the value of a field whose path ends with its key.
-    Facts read from a list of entries (a feed of many volcanoes, an ArcGIS
-    feature set) must all come from the same entry.
+    Each fact must equal the value of a field whose path ends with its key, or,
+    for the key "@text", appear in the sealed text. Facts read from the same list
+    (a feed of many volcanoes, an ArcGIS feature set, a sheet's rows) must all
+    come from the same entry of it.
     """
     if not isinstance(facts, (list, tuple)) or not facts:
         return None
     lines = _field_lines(parts)
-    if not lines:
-        return "the sealed record is not structured data to check facts against"
-    shared: set[str] | None = None
+    entries: dict[str, set[str]] = {}
     for item in facts:
         label, key, value = (str(part) for part in item)
-        anchors = {
-            (found.group() if (found := _ANCHOR.match(path)) else "")
+        if key == TEXT_KEY:
+            if not _in_text(value, parts):
+                return f"{label} {value!r} is not in the sealed text"
+            continue
+        if not lines:
+            return "the sealed record is not structured data to check facts against"
+        matched = [
+            path
             for path, readings in lines
             if _key_matches(path, key) and _value_matches(value, readings)
-        }
-        if not anchors:
+        ]
+        if not matched:
             return f"{label} {value!r} is not in the sealed record"
-        if "" in anchors:
-            continue  # a field outside any list of entries
-        shared = anchors if shared is None else shared & anchors
-        if not shared:
-            return (
-                f"{label} {value!r} comes from a different entry than the other facts"
-            )
+        found: dict[str, set[str]] = {}
+        for path in matched:
+            anchor = _anchor(path)
+            if anchor is not None:
+                found.setdefault(anchor[0], set()).add(anchor[1])
+        for array, indexes in found.items():
+            shared = entries.get(array, indexes) & indexes
+            if not shared:
+                return f"{label} {value!r} comes from a different entry than the other facts"
+            entries[array] = shared
     return None
 
 
