@@ -1044,3 +1044,77 @@ def test_cover_facts_are_checked_against_the_sealed_spreadsheet(tmp_path: Path) 
 
 def test_no_facts_writes_no_claim() -> None:
     assert claim_from("NARA catalog description", ()) == ""
+
+
+# --- code_verified: a whole claim checked in code, not confirmed by the model ---------
+
+
+def press_record(tmp_path: Path, page: str, *, fully: bool = True) -> TangibleRecord:
+    sealed_dir = tmp_path / "page"
+    sealed_dir.mkdir(exist_ok=True)
+    return make_record(
+        tmp_path,
+        excerpt="",
+        evidence=(evidence(sealed_dir, page),),
+        details={
+            "verifier_claim": "This newspaper passage uses the phrase “flying saucer”.",
+            "verifier_facts": [["phrase", "@text", "flying saucer"]],
+            "claim_fully_checked": fully,
+        },
+    )
+
+
+PAGE = "SKY MYSTERY. Farmers report a flying saucer over the ridge on Tuesday."
+
+
+@pytest.mark.parametrize(
+    ("answer", "fully", "tier"),
+    [
+        (
+            {"supported": False, "reason": "a phrase, not a genre"},
+            True,
+            "code_verified",
+        ),
+        ({"supported": True, "reason": "ok"}, True, "llm_verified"),
+        ({"supported": False, "reason": "no"}, False, "llm_rejected"),
+        ({"reason": "no yes/no"}, True, "code_verified"),
+    ],
+)
+def test_a_fully_checked_claim_the_model_refuses_is_code_verified(
+    tmp_path: Path, answer: dict[str, Any], fully: bool, tier: str
+) -> None:
+    verifier = OllamaVerifier({}, transport=ollama(answer, []))
+    [checked] = verify_all([press_record(tmp_path, PAGE, fully=fully)], verifier)
+    assert checked.analysis_tier == tier
+    if tier == "code_verified":
+        assert checked.verifier_note.startswith("whole claim checked exactly in code")
+
+
+def test_code_verified_never_covers_a_failed_fact_check(tmp_path: Path) -> None:
+    seen: list[dict[str, Any]] = []
+    verifier = OllamaVerifier({}, transport=ollama({"supported": False}, seen))
+    page = "SKY MYSTERY. Farmers report strange lights over the ridge."
+    [checked] = verify_all([press_record(tmp_path, page)], verifier)
+    assert checked.analysis_tier == "rule_based"
+    assert checked.verifier_note.startswith("fact check failed: phrase")
+    assert seen == []
+
+
+def test_code_verified_records_stay_leads_and_are_not_promoted(tmp_path: Path) -> None:
+    base = make_record(tmp_path)
+    code = dataclasses.replace(base, record_id="b").with_verdict(
+        "code_verified", "m", "x"
+    )
+    llm = dataclasses.replace(base, record_id="a").with_verdict(
+        "llm_verified", "m", "ok"
+    )
+    dossier = FieldDossier(
+        beat="uap_ancient",
+        edition_date="2026-11-29",
+        as_of=NOW.isoformat(),
+        records=(llm, code),
+        sources=(),
+    )
+    assert dossier.verified == (llm,)
+    assert dossier.code_verified == (code,)
+    assert code in dossier.leads

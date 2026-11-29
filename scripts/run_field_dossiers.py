@@ -96,6 +96,7 @@ def report(outcome: BeatOutcome) -> None:
     print(
         f"{outcome.beat.slug:<20} records={len(dossier.records):<3} "
         f"verified={len(dossier.verified):<3} leads={len(dossier.leads):<3} "
+        f"code_verified={len(dossier.code_verified):<3} "
         f"ledger+={outcome.ledger_lines:<3} run-{dossier.run_id}"
     )
     for source in dossier.sources:

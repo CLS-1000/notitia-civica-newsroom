@@ -10,8 +10,11 @@ from typing import Any, Final, Literal
 RULE_BASED: Final = "rule_based"
 LLM_VERIFIED: Final = "llm_verified"
 LLM_REJECTED: Final = "llm_rejected"
+# The whole claim was checked exactly in code against the seal, and the model did
+# not confirm it. Not llm_verified, so never promoted or publishable as one.
+CODE_VERIFIED: Final = "code_verified"
 
-AnalysisTier = Literal["rule_based", "llm_verified", "llm_rejected"]
+AnalysisTier = Literal["rule_based", "llm_verified", "llm_rejected", "code_verified"]
 
 
 def canonical_json(value: Any) -> str:
@@ -121,6 +124,13 @@ class FieldDossier:
     def verified(self) -> tuple[TangibleRecord, ...]:
         return tuple(
             item for item in self.records if item.analysis_tier == LLM_VERIFIED
+        )
+
+    @property
+    def code_verified(self) -> tuple[TangibleRecord, ...]:
+        """Leads whose whole claim passed the exact code check; still leads."""
+        return tuple(
+            item for item in self.records if item.analysis_tier == CODE_VERIFIED
         )
 
     @property

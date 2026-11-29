@@ -148,6 +148,9 @@ class Description:
     # record before asking the model. A key matches a field path suffix; "a|b"
     # accepts either field.
     verifier_facts: tuple[tuple[str, str, str], ...] = ()
+    # True when verifier_facts check the whole claim, so a pass in code fully
+    # establishes it: such a record the model will not confirm is code_verified.
+    claim_fully_checked: bool = False
 
     def as_receipt(self) -> dict[str, Any]:
         return {
@@ -162,6 +165,7 @@ class Description:
             "verifier_source": self.verifier_source,
             "verifier_claim": self.verifier_claim,
             "verifier_facts": [list(item) for item in self.verifier_facts],
+            "claim_fully_checked": self.claim_fully_checked,
         }
 
 
@@ -1561,6 +1565,7 @@ class ArchiveSearchAdapter(DescribedAdapter):
             # Worded as what the model is shown: the passage, not "the sealed page".
             verifier_claim=f"This newspaper passage uses the phrase “{query.phrase}”.",
             verifier_facts=(("phrase", "@text", query.phrase),),
+            claim_fully_checked=True,
             signal="ARCHIVAL_PRESS",
             open_question=query.open_question,
             records_to_pull=(
