@@ -1,16 +1,31 @@
 {
   "brownsville-border-crossing-sees-estimated-wait-times-of-up-26451c50": {
+    "jurisdiction": "us-tx",
     "series": "cib",
     "stage": "breaking",
     "thread": null,
-    "jurisdiction": "us-tx",
-    "topics": ["border-crossings", "federal-operations"]
+    "topics": [
+      "border-crossings",
+      "federal-operations"
+    ]
+  },
+  "sealed-records-for-week-ending-nov-27-include-two-fda-drug-r-42972ff3": {
+    "jurisdiction": "world",
+    "series": "wsb",
+    "stage": "developing",
+    "thread": "wsb-2026",
+    "topics": [
+      "world-state-brief"
+    ]
   },
   "snohomish-county-democratic-party-committee-reports-300-cash-c9a2dc65": {
+    "jurisdiction": "wa",
     "series": "fin",
     "stage": "breaking",
     "thread": null,
-    "jurisdiction": "wa",
-    "topics": ["campaign-finance", "washington-civic"]
+    "topics": [
+      "campaign-finance",
+      "washington-civic"
+    ]
   }
 }
