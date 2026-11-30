@@ -204,3 +204,17 @@ def test_text_written_inside_a_blank_is_kept_and_unmarked(tmp_path: Path) -> Non
     assert len(check_case_file(fixed)) == len(BLANKS) - 1
     assert all(p.startswith("blank left:") for p in check_case_file(fixed))
     assert unmark_case_file(html) == (html, [])
+
+
+def test_every_title_is_in_brackets(tmp_path: Path) -> None:
+    html = build_case_file(row(tmp_path), now=NOW)
+    assert "<h1>[Case File]</h1>" in html
+    assert "<title>[Case File · " in html
+    assert "<h2>[E X E C U T I V E   S U M M A R Y]</h2>" in html
+    assert '<h4 class="kicker">[THE LEAD]</h4>' in html
+    assert '<div class="boxh">[HOW TO FINISH THIS CASE FILE]</div>' in html
+    headings = re.findall(r"<h([1-4])[^>]*>(.*?)</h\1>", html, re.DOTALL)
+    assert headings and all(text.startswith("[") for _, text in headings)
+    # The headline and question blanks sit inside the brackets and still count.
+    assert '<div class="verb">[<span' in html
+    assert len(check_case_file(html)) == len(BLANKS)

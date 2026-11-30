@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from field_dossier.store import REPO_ROOT
+from field_dossier.titles import bracket
 
 TEMPLATE: Final = REPO_ROOT / "docs" / "templates" / "case-file.html"
 DRAFTS_DIR: Final = REPO_ROOT / "drafts" / "case-files"
@@ -267,7 +268,7 @@ def build_case_file(row: Mapping[str, Any], *, now: datetime | None = None) -> s
         )
     leads = (
         "".join(
-            f'<div class="lead keep"><h3>Request: {_e(p)}</h3>'
+            f'<div class="lead keep"><h3>{_e(bracket("Request: " + str(p)))}</h3>'
             f'<p class="meta">Named by the record as a record to pull.</p></div>'
             for p in pulls
         )
@@ -293,20 +294,20 @@ def build_case_file(row: Mapping[str, Any], *, now: datetime | None = None) -> s
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Case File · {title}</title>
+<title>[Case File · {title}]</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
 <style>{_template_css()}{_EXTRA_CSS}</style></head><body>
 <div class="runhead">Notitia Civica Newsroom · Case File · {title}</div>
 <header class="mast">
   <div class="org">Notitia Civica Newsroom</div>
-  <h1>Case File</h1>
+  <h1>[Case File]</h1>
   <div class="ed">{title} · As of {_e(as_of)} · Case ID {_e(cid)} · v1 · Draft · not reviewed</div>
-  <div class="verb">{_blank("headline")}
+  <div class="verb">[{_blank("headline")}]
 THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
 </header>
 
-<div class="todo keep"><div class="boxh">HOW TO FINISH THIS CASE FILE</div>
+<div class="todo keep"><div class="boxh">[HOW TO FINISH THIS CASE FILE]</div>
 <p>Sections tagged <span class="tag m">MACHINE</span> were filled from the sealed record and
 should not be edited. Each grey italic line tagged <span class="tag y">NEEDS YOU</span> is a blank:
 replace the whole line with your own words. These are the {len(BLANKS)} blanks:</p>
@@ -316,10 +317,10 @@ replace the whole line with your own words. These are the {len(BLANKS)} blanks:<
 It refuses the file while any blank is left, or if a sealed source no longer matches its hash.</p>
 </div>
 
-<div class="summary"><section class="sec"><h2>E X E C U T I V E   S U M M A R Y</h2>
+<div class="summary"><section class="sec"><h2>[E X E C U T I V E   S U M M A R Y]</h2>
 {_you()}
 <p class="lede">{_blank("summary")}</p>
-<div class="box keep"><div class="boxh">WHAT THE MACHINE HAS</div>
+<div class="box keep"><div class="boxh">[WHAT THE MACHINE HAS]</div>
 {_machine()}
 <p><strong>The record's claim:</strong> {_e(row.get("central_finding"))}</p>
 <p><strong>Status:</strong> {_e(tier)} · model {_e(row.get("verifier_model") or "none")}</p>
@@ -329,21 +330,21 @@ It refuses the file while any blank is left, or if a sealed source no longer mat
 
 <main class="cols">
 
-<section class="sec"><h2>T H E   Q U E S T I O N</h2>
+<section class="sec"><h2>[T H E   Q U E S T I O N]</h2>
 {_machine()}
-<h4 class="kicker">WHERE THE LEAD CAME FROM</h4>
+<h4 class="kicker">[WHERE THE LEAD CAME FROM]</h4>
 <p>Field Dossier, beat {_e(row.get("beat"))}, producer {_e(row.get("producer"))}.
 Record {_e(row.get("record_id"))}, edition {_e(row.get("edition"))}, run {_e(row.get("run_id"))}.
 Signal {_e(row.get("signal"))}, score {_e(row.get("score"))}.</p>
 <p><strong>The record's open question:</strong> {_e(row.get("open_question"))}</p>
 {_you()}
-<h4 class="kicker">THE LEAD</h4>
-<h3 class="hed">{_blank("question")}</h3>
-<h4 class="kicker">SUB-QUESTIONS</h4>
+<h4 class="kicker">[THE LEAD]</h4>
+<h3 class="hed">[{_blank("question")}]</h3>
+<h4 class="kicker">[SUB-QUESTIONS]</h4>
 <p>{_blank("subquestions")}</p>
 </section>
 
-<section class="sec"><h2>S U B J E C T S   A N D   S E A T S</h2>
+<section class="sec"><h2>[S U B J E C T S   A N D   S E A T S]</h2>
 {_machine()}
 <p><strong>Reference:</strong> {_e(row.get("reference"))}</p>
 <p><strong>Location:</strong> {_e(row.get("location") or "not given")}</p>
@@ -351,42 +352,42 @@ Signal {_e(row.get("signal"))}, score {_e(row.get("score"))}.</p>
 <p>{_blank("subjects")}</p>
 </section>
 
-<section class="sec"><h2>E V I D E N C E   R E G I S T E R</h2>
+<section class="sec"><h2>[E V I D E N C E   R E G I S T E R]</h2>
 {_machine()}
-<div class="box keep"><div class="boxh">SEALED SOURCES</div>{sources}</div>
+<div class="box keep"><div class="boxh">[SEALED SOURCES]</div>{sources}</div>
 <pre class="feed">{hashes or "none"}</pre>
 </section>
 
-<section class="sec"><h2>T I M E L I N E</h2>
+<section class="sec"><h2>[T I M E L I N E]</h2>
 {_machine()}
 <ul class="watch keep">{timeline or "<li>▸ No dates on this record.</li>"}</ul>
 <p class="f">Add events from your own research here, ordered by when they happened.</p>
 </section>
 
-<section class="sec"><h2>W H A T   T H E   R E C O R D   S H O W S</h2>
+<section class="sec"><h2>[W H A T   T H E   R E C O R D   S H O W S]</h2>
 {_machine()}
-<h4 class="kicker">EXCERPT FROM THE SEAL</h4>
+<h4 class="kicker">[EXCERPT FROM THE SEAL]</h4>
 <pre class="feed">{_e(row.get("excerpt") or "none")}</pre>
 {_you()}
 <p>{_blank("findings")}</p>
-<h4 class="kicker">WHAT REMAINS UNCERTAIN</h4>
+<h4 class="kicker">[WHAT REMAINS UNCERTAIN]</h4>
 <p>{_blank("uncertain")}</p>
 </section>
 
-<section class="sec"><h2>L E A D S   A N D   P I V O T S</h2>
+<section class="sec"><h2>[L E A D S   A N D   P I V O T S]</h2>
 {_machine()}
 {leads}
 </section>
 
-<section class="sec"><h2>N E E D S   P R I M A R Y   S O U R C E</h2>
+<section class="sec"><h2>[N E E D S   P R I M A R Y   S O U R C E]</h2>
 {_machine()}
 <p>{"Not primary records: " + ", ".join(nonprimary) + "." if nonprimary else "Every sealed source is a primary record."}</p>
 {_you()}
 <p>{_blank("primary")}</p>
 </section>
 
-<section class="sec"><h2>C H A I N   O F   C U S T O D Y</h2>
-<div class="box keep"><div class="boxh">FROM LEAD TO CASE FILE</div>
+<section class="sec"><h2>[C H A I N   O F   C U S T O D Y]</h2>
+<div class="box keep"><div class="boxh">[FROM LEAD TO CASE FILE]</div>
 {_machine()}
 <p>1. Harvested by the Field Dossier, edition {_e(row.get("edition"))}, run {_e(row.get("run_id"))}.</p>
 <p>2. Sealed: {len(evidence)} source(s); {"all match their hashes" if seal_ok else "NOT all match their hashes"} as of {_e(as_of)}.</p>
@@ -400,7 +401,7 @@ Signal {_e(row.get("signal"))}, score {_e(row.get("score"))}.</p>
 </div>
 </section>
 
-<section class="sec"><h2>N E X T   S T E P S</h2>
+<section class="sec"><h2>[N E X T   S T E P S]</h2>
 {_machine()}
 <ul class="watch keep"><li>▸ {_e(_NEXT_BY_TIER.get(tier, _NEXT_BY_TIER["rule_based"]))}</li>
 {"".join(f"<li>▸ Pull {_e(p)}.</li>" for p in pulls)}</ul>

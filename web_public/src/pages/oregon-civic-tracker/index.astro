@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../../lib/titles";
 // Built from the 3,466 signed 2025R1 cards (scripts/build_oregon_index.py), which
 // refuses to write if the cards disagree with summary.json. This is a public
 // record surface: machine-signed data, kept apart from editor-signed reporting.
@@ -187,7 +188,7 @@ python3 verify.py chain --pubkey ${summary.public_key_hex} \
         <h2 id="covered-h">In our reporting</h2>
         <ul>
           {covered.map((item) => (
-            <li><a href={articleUrl(item.slug)}>{item.headline}</a> ({item.measure}, {item.session})</li>
+            <li><a href={articleUrl(item.slug)}>{bracketTitle(item.headline)}</a> ({item.measure}, {item.session})</li>
           ))}
         </ul>
       </section>

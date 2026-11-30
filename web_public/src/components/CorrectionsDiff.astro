@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../lib/titles";
 import { articleUrl, correctionLabel, formatDateTime } from "../lib/data";
 import type { Correction } from "../lib/data";
 
@@ -10,7 +11,7 @@ const { correction } = Astro.props;
 ---
 
 <article class="corrections-diff">
-  <h2><a href={articleUrl(correction.slug)}>{correction.headline}</a></h2>
+  <h2><a href={articleUrl(correction.slug)}>{bracketTitle(correction.headline)}</a></h2>
   <p class="meta">
     <strong>{correctionLabel(correction)}</strong>,{" "}
     <time datetime={correction.corrected_at}

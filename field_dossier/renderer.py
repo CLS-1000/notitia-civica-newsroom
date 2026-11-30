@@ -21,6 +21,7 @@ from field_dossier.records import (
     FieldDossier,
     TangibleRecord,
 )
+from field_dossier.titles import bracket
 
 PAPER: Final = "#F7F4EC"
 INK: Final = "#1C1A17"
@@ -133,7 +134,7 @@ def masthead(beat: Beat, dossier: FieldDossier) -> str:
     return f"""
 <header class="masthead">
   <div class="desk mono">NOTITIA CIVICA · FIELD RESEARCH DESK</div>
-  <h1>FIELD DOSSIER</h1>
+  <h1>[FIELD DOSSIER]</h1>
   <div class="edition mono">EDITION {_e(dossier.edition_date)} · AS OF {_e(dossier.as_of)} · ID {_e(dossier.dossier_id)}</div>
 </header>
 <div class="double-rule"></div>
@@ -225,7 +226,7 @@ def summary(beat: Beat, dossier: FieldDossier) -> str:
         gaps = "; ".join(f"{_e(gap.label)} ({_e(gap.reason)})" for gap in beat.gaps)
         paragraphs.append(f"Not read this edition: {gaps}.")
     body = "\n".join(f"<p>{text}</p>" for text in paragraphs)
-    return f'<h2>TANGIBLE SUMMARY</h2>\n<section class="summary">{body}</section>'
+    return f'<h2>[TANGIBLE SUMMARY]</h2>\n<section class="summary">{body}</section>'
 
 
 def data_entry(record: TangibleRecord) -> str:
@@ -237,7 +238,7 @@ def data_entry(record: TangibleRecord) -> str:
     )
     return f"""
 <article class="entry">
-  <h4>{_e(record.title)}</h4>
+  <h4>{_e(bracket(record.title))}</h4>
   <span class="label">Reference</span><span class="meta">{_e(record.reference)}</span>
   {location}
   <span class="label">Record date</span><span class="meta">{_e(record.record_date or "undated")}</span>
@@ -251,7 +252,7 @@ def lead_card(record: TangibleRecord) -> str:
     pulls = "".join(f"<li>{_e(item)}</li>" for item in record.records_to_pull)
     return f"""
 <article class="entry">
-  <h4>{_e(record.title)}</h4>
+  <h4>{_e(bracket(record.title))}</h4>
   <span class="label">Signal &amp; Confidence</span>
   <span class="meta">{_e(record.signal)} · score {record.score:.0f}/100 · {_e(record.producer)}</span> {_tier_badge(record)}
   <span class="label">Central finding</span><p>{_e(record.central_finding)}</p>
@@ -331,18 +332,18 @@ def render(beat: Beat, dossier: FieldDossier) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Field Dossier — {_e(beat.title)} — {_e(dossier.edition_date)}</title>
+<title>[Field Dossier — {_e(beat.title)} — {_e(dossier.edition_date)}]</title>
 <style>{CSS}</style>
 </head>
 <body>
 {masthead(beat, dossier)}
 {notices(beat, dossier)}
 {summary(beat, dossier)}
-<h2>FIELD RECORD</h2>
+<h2>[FIELD RECORD]</h2>
 <section class="grid">
-  <div class="col"><h3>TANGIBLE DATA</h3>{data}</div>
-  <div class="col"><h3>TANGIBLE LEADS</h3>{leads}</div>
-  <div class="col"><h3>FEED PROMPT</h3>{feed_prompt(beat, dossier)}</div>
+  <div class="col"><h3>[TANGIBLE DATA]</h3>{data}</div>
+  <div class="col"><h3>[TANGIBLE LEADS]</h3>{leads}</div>
+  <div class="col"><h3>[FEED PROMPT]</h3>{feed_prompt(beat, dossier)}</div>
 </section>
 <footer>
   <div class="double-rule"></div>

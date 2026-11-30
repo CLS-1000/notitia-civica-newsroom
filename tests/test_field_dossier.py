@@ -945,6 +945,17 @@ def test_broadsheet_has_every_section(tmp_path: Path) -> None:
         (SourceStatus("p", "Probe", "live", 2),),
     )
     html = renderer.render(beat, dossier)
+    for title in (
+        "<h1>[FIELD DOSSIER]</h1>",
+        "<h2>[TANGIBLE SUMMARY]</h2>",
+        "<h2>[FIELD RECORD]</h2>",
+        "<h3>[TANGIBLE DATA]</h3>",
+        "<h3>[TANGIBLE LEADS]</h3>",
+        "<h3>[FEED PROMPT]</h3>",
+        "<h4>[A &lt;script&gt; title]</h4>",
+        "<title>[Field Dossier — ",
+    ):
+        assert title in html, title
     for needle in (
         "NOTITIA CIVICA · FIELD RESEARCH DESK",
         "FIELD DOSSIER",

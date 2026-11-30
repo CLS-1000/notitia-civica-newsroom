@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../../lib/titles";
 import Base from "../../layouts/Base.astro";
 import { formatDate, storyThreads, threadUrl, withBase } from "../../lib/data";
 
@@ -41,7 +42,7 @@ const threads = storyThreads();
             <h2>
               <a href={threadUrl(item.thread)}>{item.title}</a>
             </h2>
-            {latest && <p class="card-deck">{latest.headline}</p>}
+            {latest && <p class="card-deck">{bracketTitle(latest.headline)}</p>}
           </li>
         );
       })}
