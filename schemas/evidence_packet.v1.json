@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:notitia-civica:schema:evidence_packet.v1",
+  "title": "Evidence Packet v1",
+  "description": "Export manifest for one customer evidence packet. It wraps existing custody records and adds nothing to them. Approvals are not part of the manifest: they live in a separate append-only envelope that signs the complete canonical (RFC 8785) manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "packet_id",
+    "tenant_id",
+    "created_at_utc",
+    "custody",
+    "observation",
+    "delta",
+    "verification",
+    "handling"
+  ],
+  "properties": {
+    "schema_version": {"const": "evidence_packet.v1"},
+    "packet_id": {"$ref": "#/$defs/uuidv7"},
+    "supersedes_packet_id": {
+      "description": "The packet this one replaces, or null.",
+      "default": null,
+      "oneOf": [{"$ref": "#/$defs/uuidv7"}, {"type": "null"}]
+    },
+    "tenant_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "created_at_utc": {"$ref": "#/$defs/utc_timestamp"},
+    "custody": {"$ref": "#/$defs/custody"},
+    "observation": {"$ref": "#/$defs/observation"},
+    "delta": {"$ref": "#/$defs/delta"},
+    "verification": {"$ref": "#/$defs/verification"},
+    "handling": {"$ref": "#/$defs/handling"}
+  },
+  "allOf": [
+    {
+      "description": "raw_bytes_sha256 may be null only for an empty-body 404 or 410.",
+      "if": {
+        "properties": {
+          "custody": {
+            "properties": {"raw_bytes_sha256": {"type": "null"}},
+            "required": ["raw_bytes_sha256"]
+          }
+        },
+        "required": ["custody"]
+      },
+      "then": {
+        "properties": {
+          "custody": {"properties": {"byte_length": {"const": 0}}},
+          "observation": {"properties": {"http_status": {"enum": [404, 410]}}}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuidv7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sha256_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "utc_timestamp": {
+      "description": "RFC 3339 date-time in UTC, written with a trailing Z.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "nullable_utc_timestamp": {
+      "oneOf": [{"$ref": "#/$defs/utc_timestamp"}, {"type": "null"}]
+    },
+    "custody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_system",
+        "record_locator",
+        "canonical_url",
+        "raw_bytes_sha256",
+        "byte_length",
+        "mime_type",
+        "archive_ref",
+        "source_custody_proof_hash",
+        "editorial_article_proof_hash"
+      ],
+      "properties": {
+        "source_system": {"type": "string", "minLength": 1, "maxLength": 128},
+        "record_locator": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "canonical_url": {"type": "string", "format": "uri", "maxLength": 2048},
+        "raw_bytes_sha256": {
+          "description": "SHA-256 of the archived HTTP response bytes, exactly as received. Null only for an empty-body 404 or 410.",
+          "oneOf": [{"$ref": "#/$defs/sha256_hex"}, {"type": "null"}]
+        },
+        "byte_length": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "mime_type": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*(;.*)?$",
+          "maxLength": 255
+        },
+        "archive_ref": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "source_custody_proof_hash": {
+          "description": "The existing SourceArtifact custody hash. Distinct from any editorial proof.",
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "editorial_article_proof_hash": {
+          "description": "A published Notitia Civica article's canonical proof hash, or null for a private tenant capture.",
+          "oneOf": [{"$ref": "#/$defs/sha256_hex"}, {"type": "null"}]
+        }
+      }
+    },
+    "last_successful_capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_at_utc", "raw_bytes_sha256", "archive_ref"],
+      "properties": {
+        "observed_at_utc": {"$ref": "#/$defs/utc_timestamp"},
+        "raw_bytes_sha256": {"$ref": "#/$defs/sha256_hex"},
+        "archive_ref": {"type": "string", "minLength": 1, "maxLength": 2048}
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first_detected_at_utc",
+        "observed_at_utc",
+        "last_verified_prior_state_utc",
+        "polling_interval_sec",
+        "http_status",
+        "upstream_timestamp_utc",
+        "upstream_timestamp_trust"
+      ],
+      "properties": {
+        "first_detected_at_utc": {"$ref": "#/$defs/utc_timestamp"},
+        "observed_at_utc": {"$ref": "#/$defs/utc_timestamp"},
+        "last_verified_prior_state_utc": {"$ref": "#/$defs/nullable_utc_timestamp"},
+        "polling_interval_sec": {"type": "integer", "minimum": 1, "maximum": 31536000},
+        "http_status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "upstream_timestamp_utc": {"$ref": "#/$defs/nullable_utc_timestamp"},
+        "upstream_timestamp_trust": {"enum": ["none", "unverified_header", "signed_source"]},
+        "last_successful_capture": {
+          "oneOf": [{"$ref": "#/$defs/last_successful_capture"}, {"type": "null"}]
+        }
+      },
+      "if": {
+        "properties": {"http_status": {"enum": [404, 410]}},
+        "required": ["http_status"]
+      },
+      "then": {
+        "required": ["last_successful_capture"],
+        "properties": {"last_successful_capture": {"$ref": "#/$defs/last_successful_capture"}}
+      }
+    },
+    "changed_field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "before_excerpt", "after_excerpt", "redacted"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 512},
+        "before_excerpt": {"type": ["string", "null"], "maxLength": 512},
+        "after_excerpt": {"type": ["string", "null"], "maxLength": 512},
+        "redacted": {"type": "boolean"}
+      }
+    },
+    "delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "change_type",
+        "previous_raw_bytes_sha256",
+        "detection_method",
+        "summary",
+        "changed_fields",
+        "fields_truncated",
+        "known_limitations"
+      ],
+      "properties": {
+        "change_type": {
+          "enum": [
+            "initial_capture",
+            "content_modified",
+            "metadata_only",
+            "removed_or_404",
+            "correction_notice",
+            "retraction_notice"
+          ]
+        },
+        "previous_raw_bytes_sha256": {
+          "oneOf": [{"$ref": "#/$defs/sha256_hex"}, {"type": "null"}]
+        },
+        "detection_method": {
+          "enum": [
+            "exact_byte_diff",
+            "structured_json_diff",
+            "pdf_text_diff",
+            "http_status_transition"
+          ]
+        },
+        "summary": {"type": "string", "maxLength": 1000},
+        "changed_fields": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {"$ref": "#/$defs/changed_field"}
+        },
+        "fields_truncated": {"type": "boolean"},
+        "known_limitations": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 1000}
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_tier",
+        "deterministic_gates_passed",
+        "llm_annotation_present",
+        "llm_model_id"
+      ],
+      "properties": {
+        "record_tier": {"enum": ["code_verified", "llm_verified"]},
+        "deterministic_gates_passed": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 128}
+        },
+        "llm_annotation_present": {"type": "boolean"},
+        "llm_model_id": {"type": ["string", "null"], "maxLength": 256}
+      },
+      "if": {
+        "properties": {"llm_annotation_present": {"const": true}},
+        "required": ["llm_annotation_present"]
+      },
+      "then": {
+        "properties": {"llm_model_id": {"type": "string", "minLength": 1}}
+      },
+      "else": {
+        "properties": {"llm_model_id": {"type": "null"}}
+      }
+    },
+    "handling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visibility", "restricted_source", "redaction_policy"],
+      "properties": {
+        "visibility": {"const": "customer_tenant_private"},
+        "restricted_source": {"type": "boolean"},
+        "redaction_policy": {
+          "enum": ["none", "pii_home_address_masked", "restricted_statute_excerpt_only"]
+        }
+      }
+    }
+  }
+}
