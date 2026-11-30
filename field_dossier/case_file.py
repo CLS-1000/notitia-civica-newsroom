@@ -55,9 +55,10 @@ _EXTRA_CSS: Final = """
 
 _NEXT_BY_TIER: Final = {
     "code_verified": (
-        "The phrase is in the sealed page, checked word for word, but the model "
-        "would not confirm the claim. Read the page and decide what the passage "
-        "actually describes."
+        "What the sealed page says is verified: code matched the claim word for word, "
+        "and that narrow claim is Tangible Data. Whether what it reports happened is "
+        "not: find a second independent source or a primary record before the story "
+        "says it did."
     ),
     "llm_verified": (
         "The claim passed the code check and the model. Find an independent record "
@@ -166,7 +167,7 @@ def load_record(rows: Iterable[Mapping[str, Any]], record_id: str) -> dict[str, 
 
 
 def candidate_leads(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Each record's latest row that is still a lead; code_verified first, then score."""
+    """Each record's latest row a Case File can start from; code_verified first, then score."""
     latest: dict[str, dict[str, Any]] = {}
     for row in rows:
         latest[str(row.get("record_id", ""))] = dict(row)

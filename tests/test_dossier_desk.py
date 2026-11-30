@@ -116,7 +116,7 @@ def test_a_clean_verified_edition_passes_every_gate(tmp_path: Path) -> None:
     assert review["issues"] == []
     assert {g["gate"] for g in review["gates"]} == {
         "broadsheet_matches_ledger",
-        "llm_verified_records",
+        "verified_records",
         "custody",
         "live_sources",
         "quarantine_banner",
@@ -140,7 +140,7 @@ def test_fixture_records_cannot_be_published(tmp_path: Path) -> None:
 
 def test_unverified_edition_cannot_be_published(tmp_path: Path) -> None:
     dossier_dir = make_edition(tmp_path, supported=False)
-    assert "llm_verified_records" in failed(dossier_dir, "geology_mining")
+    assert "verified_records" in failed(dossier_dir, "geology_mining")
 
 
 def test_quarantine_banner_is_required(tmp_path: Path) -> None:

@@ -516,7 +516,12 @@ def dossier_gates(
     custody: dict[str, str],
 ) -> list[dict[str, Any]]:
     """Every gate a Field Dossier edition must pass before sign-off can publish it."""
-    verified = [r for r in records if r.get("analysis_tier") == "llm_verified"]
+    # Tangible Data tiers, as field_dossier.records.PUBLISHABLE_TIERS names them.
+    verified = [
+        r
+        for r in records
+        if r.get("analysis_tier") in ("llm_verified", "code_verified")
+    ]
     fixtures = [r for r in records if r.get("is_fixture")]
     broken = sorted(sid for sid, state in custody.items() if state != "match")
     leaked = _COORDINATE_PAIR.findall(html) if redact_sensitive_coords else []
@@ -531,9 +536,9 @@ def dossier_gates(
             "the rendered broadsheet is missing or is not this run's",
         ),
         gate(
-            "llm_verified_records",
+            "verified_records",
             bool(verified),
-            "no record was verified by the local model; nothing can be promoted",
+            "no record was verified (llm_verified or code_verified); nothing can be promoted",
         ),
         gate(
             "custody",

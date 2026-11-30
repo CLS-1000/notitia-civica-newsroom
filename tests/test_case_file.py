@@ -85,7 +85,7 @@ def test_draft_has_every_blank_and_the_machine_facts(tmp_path: Path) -> None:
     assert "Draft · not reviewed" in html
     assert "HOW TO FINISH THIS CASE FILE" in html
     assert "Not primary records: S-01 (tier_2_press)" in html
-    assert "would not confirm the claim" in html
+    assert "Whether what it reports happened is" in html
 
 
 def test_check_lists_each_blank_then_passes_when_filled(tmp_path: Path) -> None:

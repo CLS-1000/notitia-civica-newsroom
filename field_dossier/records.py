@@ -11,10 +11,32 @@ RULE_BASED: Final = "rule_based"
 LLM_VERIFIED: Final = "llm_verified"
 LLM_REJECTED: Final = "llm_rejected"
 # The whole claim was checked exactly in code against the seal, and the model did
-# not confirm it. Not llm_verified, so never promoted or publishable as one.
+# not confirm it. The claim only states what a source contains (a phrase, a value,
+# a field), so the word-for-word code check is the verification: under the
+# INK-Desk Verify stage it is Tangible Data for that narrow claim. It is never
+# relabelled llm_verified, and it never stands for what the source reports
+# happened; that needs a second source or a primary record (Case File work).
 CODE_VERIFIED: Final = "code_verified"
 
 AnalysisTier = Literal["rule_based", "llm_verified", "llm_rejected", "code_verified"]
+
+# Tiers promoted to Tangible Data. Each keeps its own name on every record.
+PUBLISHABLE_TIERS: Final = frozenset({LLM_VERIFIED, CODE_VERIFIED})
+
+
+def public_claim(
+    tier: str | None, central_finding: str, details: dict[str, Any] | None
+) -> str:
+    """What a promoted record may be quoted as saying.
+
+    A code_verified record is published as the claim code checked word for word,
+    never as the finding, which can carry the engine's interpretation.
+    """
+    if tier == CODE_VERIFIED:
+        claim = str((details or {}).get("verifier_claim") or "").strip()
+        if claim:
+            return claim
+    return central_finding
 
 
 def canonical_json(value: Any) -> str:
@@ -122,13 +144,20 @@ class FieldDossier:
 
     @property
     def verified(self) -> tuple[TangibleRecord, ...]:
+        """Tangible Data: llm_verified and code_verified records."""
+        return tuple(
+            item for item in self.records if item.analysis_tier in PUBLISHABLE_TIERS
+        )
+
+    @property
+    def llm_verified(self) -> tuple[TangibleRecord, ...]:
         return tuple(
             item for item in self.records if item.analysis_tier == LLM_VERIFIED
         )
 
     @property
     def code_verified(self) -> tuple[TangibleRecord, ...]:
-        """Leads whose whole claim passed the exact code check; still leads."""
+        """Promoted on the exact code check alone, for what the source says."""
         return tuple(
             item for item in self.records if item.analysis_tier == CODE_VERIFIED
         )
@@ -136,7 +165,7 @@ class FieldDossier:
     @property
     def leads(self) -> tuple[TangibleRecord, ...]:
         return tuple(
-            item for item in self.records if item.analysis_tier != LLM_VERIFIED
+            item for item in self.records if item.analysis_tier not in PUBLISHABLE_TIERS
         )
 
     @property

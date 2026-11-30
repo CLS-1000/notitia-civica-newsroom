@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from field_dossier.records import PUBLISHABLE_TIERS
+
 LEDGER_NAME: Final = "field_dossiers.jsonl"
 EDITIONS_DIR: Final = "editions"
 _RUN_ID: Final = re.compile(r"run-([0-9a-f]{12})")
@@ -34,7 +36,7 @@ class Edition:
     @property
     def verified(self) -> tuple[dict[str, Any], ...]:
         return tuple(
-            r for r in self.records if r.get("analysis_tier") == "llm_verified"
+            r for r in self.records if r.get("analysis_tier") in PUBLISHABLE_TIERS
         )
 
     @property
