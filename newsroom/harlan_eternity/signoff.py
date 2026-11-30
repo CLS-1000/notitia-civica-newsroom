@@ -25,6 +25,7 @@ from field_dossier.editions import (
     latest_edition,
     sha256_file,
 )
+from field_dossier.records import public_claim
 from newsroom.dors_venabili.gatekeeper import (
     dossier_gates,
     extract_citations,
@@ -591,7 +592,12 @@ def _sign_dossier(
         frozen.write_text(edition.html, encoding="utf-8")
         frozen.chmod(0o444)
 
-    summary = " ".join(str(r.get("central_finding", "")) for r in edition.verified[:3])
+    summary = " ".join(
+        public_claim(
+            r.get("analysis_tier"), str(r.get("central_finding", "")), r.get("details")
+        )
+        for r in edition.verified[:3]
+    )
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             """

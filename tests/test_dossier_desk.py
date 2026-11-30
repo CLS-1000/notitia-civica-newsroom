@@ -357,3 +357,25 @@ def test_sign_route_needs_same_origin_and_every_check(
     assert db.execute("SELECT status::text FROM field_dossier_editions").fetchone() == (
         "published",
     )
+
+
+def test_code_verified_records_cannot_carry_an_edition_alone() -> None:
+    from newsroom.dors_venabili.gatekeeper import dossier_gates
+
+    def gates(tiers: list[str]) -> dict[str, bool]:
+        records = [{"analysis_tier": tier, "is_fixture": False} for tier in tiers]
+        return {
+            g["gate"]: g["passed"]
+            for g in dossier_gates(
+                banner="",
+                redact_sensitive_coords=False,
+                records=records,
+                html="run-abcdef123456",
+                html_run_id="abcdef123456",
+                run_id="abcdef123456",
+                custody={},
+            )
+        }
+
+    assert gates(["code_verified"])["llm_verified_records"] is False
+    assert gates(["code_verified", "llm_verified"])["llm_verified_records"] is True

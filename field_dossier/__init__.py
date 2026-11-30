@@ -11,8 +11,9 @@ Each beat follows Capture -> Lock -> Score:
   receiving a SHA-256 content hash (EvidencePackage).
 - Lock: every lead is frozen into a TangibleRecord with its own content hash.
 - Score: records are ranked by rule, then each one is checked by the local
-  Ollama verifier. Only llm_verified records are promoted into the dossier's
-  TANGIBLE DATA; the rest stay rule_based leads.
+  Ollama verifier. llm_verified records, and code_verified records (a claim
+  about what a source says, checked word for word in code), are promoted into
+  the dossier's TANGIBLE DATA; the rest stay leads.
 
 No LLM is called during collection, deduplication, scoring, tiering, or
 selection. The verifier runs after selection and only reads what was sealed.

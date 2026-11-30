@@ -516,6 +516,9 @@ def dossier_gates(
     custody: dict[str, str],
 ) -> list[dict[str, Any]]:
     """Every gate a Field Dossier edition must pass before sign-off can publish it."""
+    # code_verified records (field_dossier.records.PUBLISHABLE_TIERS) can be published
+    # beside llm_verified ones, but cannot carry an edition alone: sign-off stamps the
+    # edition row llm_verified, so at least one record must have earned that tier.
     verified = [r for r in records if r.get("analysis_tier") == "llm_verified"]
     fixtures = [r for r in records if r.get("is_fixture")]
     broken = sorted(sid for sid, state in custody.items() if state != "match")

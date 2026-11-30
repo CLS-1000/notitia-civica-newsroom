@@ -32,6 +32,7 @@ from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
 from field_dossier.editions import EDITIONS_DIR, LEDGER_NAME, append_event
+from field_dossier.records import PUBLISHABLE_TIERS
 from newsroom.harlan_eternity.signoff import canonical_proof_hash, canonical_timestamp
 from platform_api.db import Connection, Database
 from platform_api.edge_sync import (
@@ -87,11 +88,12 @@ def _check_articles(bundle: dict[str, Any]) -> None:
 
 
 def _verified_sources(lines: list[dict[str, Any]]) -> list[str]:
+    """The same set Edition.verified_source_ids gives sign-off, or the proof won't match."""
     return sorted(
         {
             str(item["source_id"])
             for line in lines
-            if line.get("analysis_tier") == "llm_verified"
+            if line.get("analysis_tier") in PUBLISHABLE_TIERS
             for item in line.get("evidence", [])
         }
     )

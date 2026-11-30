@@ -58,6 +58,7 @@ from field_dossier.records import (
     FieldDossier,
     SourceStatus,
     TangibleRecord,
+    public_claim,
     record_id_for,
 )
 from field_dossier.replay import Fixture, RecordingTransport, ReplayTransport
@@ -1111,7 +1112,9 @@ def test_code_verified_never_covers_a_failed_fact_check(tmp_path: Path) -> None:
     assert seen == []
 
 
-def test_code_verified_records_stay_leads_and_are_not_promoted(tmp_path: Path) -> None:
+def test_code_verified_records_are_tangible_data_under_their_own_tier(
+    tmp_path: Path,
+) -> None:
     base = make_record(tmp_path)
     code = dataclasses.replace(base, record_id="b").with_verdict(
         "code_verified", "m", "x"
@@ -1119,13 +1122,42 @@ def test_code_verified_records_stay_leads_and_are_not_promoted(tmp_path: Path) -
     llm = dataclasses.replace(base, record_id="a").with_verdict(
         "llm_verified", "m", "ok"
     )
+    lead = dataclasses.replace(base, record_id="c").with_verdict(
+        "llm_rejected", "m", "no"
+    )
     dossier = FieldDossier(
         beat="uap_ancient",
         edition_date="2026-11-29",
         as_of=NOW.isoformat(),
-        records=(llm, code),
+        records=(llm, code, lead),
         sources=(),
     )
-    assert dossier.verified == (llm,)
+    assert dossier.verified == (llm, code)
+    assert dossier.llm_verified == (llm,)
     assert dossier.code_verified == (code,)
-    assert code in dossier.leads
+    assert dossier.leads == (lead,)
+    assert code.analysis_tier == "code_verified"
+
+
+def test_a_code_verified_record_is_published_as_its_checked_claim_only() -> None:
+    details = {"verifier_claim": "This newspaper passage uses the phrase “airship”."}
+    finding = "An airship was seen over The Dalles."
+    assert public_claim("code_verified", finding, details) == details["verifier_claim"]
+    assert public_claim("llm_verified", finding, details) == finding
+    assert public_claim("code_verified", finding, {}) == finding
+
+
+def test_the_broadsheet_scopes_a_code_verified_entry_to_what_the_source_says(
+    tmp_path: Path,
+) -> None:
+    claim = "This newspaper passage uses the phrase “airship”."
+    record = make_record(
+        tmp_path,
+        central_finding="An airship was seen over The Dalles.",
+        details={"verifier_claim": claim, "claim_fully_checked": True},
+    ).with_verdict("code_verified", "m", "whole claim checked exactly in code")
+    html = renderer.data_entry(record)
+    assert "CODE_VERIFIED" in html
+    assert "Verified claim" in html and "phrase “airship”" in html
+    assert "Not that what it reports happened" in html
+    assert "An airship was seen" not in html

@@ -20,6 +20,7 @@ from field_dossier.records import (
     LLM_VERIFIED,
     FieldDossier,
     TangibleRecord,
+    public_claim,
 )
 from field_dossier.titles import bracket
 
@@ -185,16 +186,17 @@ def summary(beat: Beat, dossier: FieldDossier) -> str:
     first = (
         f"This edition of the {_e(beat.title)} desk holds {len(records)} locked "
         f"record{'s' if len(records) != 1 else ''} from {len(live)} of "
-        f"{len(dossier.sources)} sources. {len(verified)} passed the local "
-        f"verifier and are promoted to Tangible Data; "
-        f"{len(records) - len(verified)} remain leads"
+        f"{len(dossier.sources)} sources. {len(verified)} are promoted to "
+        f"Tangible Data"
         + (
-            f", {len(dossier.code_verified)} of them checked in full in code but "
-            "not confirmed by the model"
+            f" ({len(dossier.llm_verified)} confirmed by the local verifier, "
+            f"{len(dossier.code_verified)} checked word for word in code, which "
+            "establishes what the source says, not that it happened)"
             if dossier.code_verified
             else ""
         )
-        + ". Each record carries the SHA-256 of every payload it rests on."
+        + f"; {len(records) - len(verified)} remain leads."
+        + " Each record carries the SHA-256 of every payload it rests on."
     )
     if not records:
         first = (
@@ -206,7 +208,10 @@ def summary(beat: Beat, dossier: FieldDossier) -> str:
     ranked = list(verified) or records
     if ranked:
         findings = " ".join(
-            _e(item.central_finding) for item in ranked[:SUMMARY_FINDINGS]
+            _e(public_claim(item.analysis_tier, item.central_finding, item.details))
+            if item in verified
+            else _e(item.central_finding)
+            for item in ranked[:SUMMARY_FINDINGS]
         )
         lead_in = "Verified findings" if verified else "Leading rule-based findings"
         paragraphs.append(f"{lead_in}: {findings}")
@@ -236,9 +241,21 @@ def data_entry(record: TangibleRecord) -> str:
         if record.location
         else ""
     )
+    scope = ""
+    if record.analysis_tier == CODE_VERIFIED:
+        claim = public_claim(
+            record.analysis_tier, record.central_finding, record.details
+        )
+        scope = (
+            f'<span class="label">Verified claim</span><span class="meta">{_e(claim)}</span>'
+            '<span class="label">Scope</span><span class="meta">What the sealed source '
+            "says, checked word for word in code. Not that what it reports happened."
+            "</span>"
+        )
     return f"""
 <article class="entry">
-  <h4>{_e(bracket(record.title))}</h4>
+  <h4>{_e(bracket(record.title))} {_tier_badge(record)}</h4>
+  {scope}
   <span class="label">Reference</span><span class="meta">{_e(record.reference)}</span>
   {location}
   <span class="label">Record date</span><span class="meta">{_e(record.record_date or "undated")}</span>
@@ -320,8 +337,8 @@ def sources_table(dossier: FieldDossier) -> str:
 def render(beat: Beat, dossier: FieldDossier) -> str:
     verified = dossier.verified
     data = "".join(data_entry(item) for item in verified) or (
-        '<article class="entry"><p>No record passed the local verifier this '
-        "edition. The leads opposite are rule-based only and are not promoted.</p>"
+        '<article class="entry"><p>No record was verified this edition. The '
+        "leads opposite are not promoted.</p>"
         "</article>"
     )
     leads = "".join(lead_card(item) for item in dossier.records) or (

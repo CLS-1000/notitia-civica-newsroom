@@ -305,3 +305,31 @@ def test_edge_trigger_refuses_an_unverified_edition(
     assert response.status_code == 422
     assert "analysis_tier must be llm_verified" in response.json()["detail"]
     assert edge_counts(edge_dsn) == (0, 0)
+
+
+def test_edge_recomputes_the_proof_over_the_same_sources_sign_off_used(
+    tmp_path: Path,
+) -> None:
+    """A code_verified record's own source is in the proof on both sides."""
+    from field_dossier.editions import Edition
+    from platform_api.edge_ingest import _verified_sources
+
+    def line(tier: str, source: str) -> dict[str, Any]:
+        return {"analysis_tier": tier, "evidence": [{"source_id": source}]}
+
+    lines = [
+        line("llm_verified", "S-1"),
+        line("code_verified", "S-2"),
+        line("llm_rejected", "S-3"),
+        line("rule_based", "S-4"),
+    ]
+    edition = Edition(
+        beat="uap_ancient",
+        dossier_id="DOSSIER-2026-11-30-UAP_ANCIENT",
+        run_id="abcdef123456",
+        edition_date="2026-11-30",
+        records=tuple(lines),
+        html_path=tmp_path / "edition.html",
+        html="",
+    )
+    assert _verified_sources(lines) == edition.verified_source_ids == ["S-1", "S-2"]
