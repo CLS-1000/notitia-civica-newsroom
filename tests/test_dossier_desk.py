@@ -116,7 +116,7 @@ def test_a_clean_verified_edition_passes_every_gate(tmp_path: Path) -> None:
     assert review["issues"] == []
     assert {g["gate"] for g in review["gates"]} == {
         "broadsheet_matches_ledger",
-        "verified_records",
+        "llm_verified_records",
         "custody",
         "live_sources",
         "quarantine_banner",
@@ -140,7 +140,7 @@ def test_fixture_records_cannot_be_published(tmp_path: Path) -> None:
 
 def test_unverified_edition_cannot_be_published(tmp_path: Path) -> None:
     dossier_dir = make_edition(tmp_path, supported=False)
-    assert "verified_records" in failed(dossier_dir, "geology_mining")
+    assert "llm_verified_records" in failed(dossier_dir, "geology_mining")
 
 
 def test_quarantine_banner_is_required(tmp_path: Path) -> None:
@@ -357,3 +357,25 @@ def test_sign_route_needs_same_origin_and_every_check(
     assert db.execute("SELECT status::text FROM field_dossier_editions").fetchone() == (
         "published",
     )
+
+
+def test_code_verified_records_cannot_carry_an_edition_alone() -> None:
+    from newsroom.dors_venabili.gatekeeper import dossier_gates
+
+    def gates(tiers: list[str]) -> dict[str, bool]:
+        records = [{"analysis_tier": tier, "is_fixture": False} for tier in tiers]
+        return {
+            g["gate"]: g["passed"]
+            for g in dossier_gates(
+                banner="",
+                redact_sensitive_coords=False,
+                records=records,
+                html="run-abcdef123456",
+                html_run_id="abcdef123456",
+                run_id="abcdef123456",
+                custody={},
+            )
+        }
+
+    assert gates(["code_verified"])["llm_verified_records"] is False
+    assert gates(["code_verified", "llm_verified"])["llm_verified_records"] is True
