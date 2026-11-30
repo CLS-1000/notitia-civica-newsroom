@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case File · The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948, 1896-11-25</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a printed broadsheet intelligence brief, sober and dense.
+   IDEA: an old newspaper page set by hand: masthead, rules, columns.
+   PICTURE: the masthead and the column grid are the picture.
+   COLOUR and TYPE: pearl #F7F4EC paper, ink #1C1A17 (operator's spec); Caslon body, Playfair heads.
+   LAYOUT: centered masthead, 3 columns with thin rules, boxes span when needed; no split paragraphs.
+   Same format as the World State Brief. Grey italic text marks what to fill in. */
+:root{--paper:#F7F4EC;--ink:#1C1A17;--rule:#1C1A17;--soft:#5b564e}
+*{box-sizing:border-box;min-width:0}
+html{background:#e9e4d8}
+body{margin:0 auto;max-width:1180px;background:var(--paper);color:var(--ink);font:10.5pt/1.5 "Libre Caslon Text",Georgia,serif;padding:28px clamp(16px,4vw,56px) 48px;overflow-x:clip}
+.mast{text-align:center;border-bottom:3px double var(--rule);padding-bottom:10px;margin-bottom:6px}
+.mast .org{font:700 13px/1 "Playfair Display",serif;letter-spacing:.32em;text-transform:uppercase}
+.mast h1{font:900 clamp(34px,6vw,64px)/1.02 "Playfair Display",serif;margin:.12em 0 .1em;letter-spacing:.02em;text-transform:uppercase}
+.mast .ed{font-size:12px;font-variant:small-caps;letter-spacing:.08em;margin:2px 0}
+.mast .verb{font:11px/1.45 "IBM Plex Mono",monospace;color:var(--soft);white-space:pre-wrap;margin-top:6px}
+.runhead{display:none}
+.cols{column-count:3;column-gap:28px;column-rule:1px solid var(--rule);margin-top:14px}
+.sec{margin:0 0 14px}
+h2{white-space:pre-wrap;font:700 12px/1.2 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-top:1px solid var(--rule);padding-top:6px;margin:10px 0 8px;break-after:avoid;column-span:none}
+h3.hed{font:900 19px/1.15 "Playfair Display",serif;margin:4px 0 6px;break-after:avoid;text-wrap:balance}
+h4.kicker{font:700 10.5px/1.2 "Playfair Display",serif;letter-spacing:.16em;margin:12px 0 4px;break-after:avoid;font-variant:small-caps}
+p{margin:0 0 .65em;text-align:justify;hyphens:auto;break-inside:avoid;orphans:3;widows:3}
+p.domains{font-size:10px;letter-spacing:.12em;color:var(--soft);text-align:left;margin-bottom:6px}
+.summary{border-bottom:1px solid var(--rule);margin-top:12px;padding-bottom:10px}
+.summary h2{border-top:0;text-align:center}
+.summary p.lede{font-size:12.5pt;line-height:1.5;column-count:2;column-gap:28px;column-rule:1px solid var(--rule)}
+.keep,.box,.lead,.feed,.watch{break-inside:avoid}
+.box{border:1px solid var(--rule);padding:8px 10px;margin:8px 0 12px}
+.box .boxh{font:700 10px/1 "Playfair Display",serif;letter-spacing:.16em;border-bottom:1px solid var(--rule);padding-bottom:5px;margin-bottom:6px}
+.box p{font-size:9.8pt;text-align:left;margin:0 0 .4em}
+.lead h3{font:700 13px/1.25 "Playfair Display",serif;letter-spacing:.06em;margin:10px 0 4px;border-top:1px solid var(--rule);padding-top:6px}
+.lead p.meta{text-align:left;font-size:9.8pt;margin:0 0 .3em}
+pre.feed{font:8.6pt/1.45 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#efe9dc;border-left:2px solid var(--rule);padding:8px 10px;margin:6px 0 12px}
+ul.watch{list-style:none;padding:0;margin:0}
+ul.watch li{padding:5px 0;border-bottom:1px dotted var(--soft)}
+ul.watch li:first-child{padding-top:0}
+footer{border-top:3px double var(--rule);margin-top:18px;padding-top:8px;font:10px/1.5 "IBM Plex Mono",monospace;white-space:pre-line;text-align:center;color:var(--soft)}
+.f{color:var(--soft);font-style:italic}
+@media (max-width:900px){.cols{column-count:2}}
+@media (max-width:600px){.cols,.summary p.lede{column-count:1}body{padding:18px 14px 36px}}
+@media print{
+  @page{size:letter;margin:.6in .55in .55in}
+  html{background:none} body{max-width:none;padding:0}
+  .runhead{display:block;position:fixed;top:-.38in;left:0;right:0;font:9px/1 "Playfair Display",serif;letter-spacing:.14em;text-transform:uppercase;border-bottom:.5px solid var(--rule);padding-bottom:3px}
+}
+
+.tag{display:inline-block;font:8.5px/1 "IBM Plex Mono",monospace;letter-spacing:.08em;
+  text-transform:uppercase;padding:2px 5px;margin:0 0 6px;border:1px solid var(--rule)}
+.tag.m{background:var(--ink);color:var(--paper)}
+.tag.y{border-style:dashed}
+.todo{border:2px solid var(--rule);padding:10px 12px;margin:12px 0}
+.todo .boxh{font:700 11px/1 "Playfair Display",serif;letter-spacing:.16em;margin-bottom:8px}
+.todo ol{margin:0;padding-left:1.3em}
+.todo li{margin:0 0 .35em}
+.todo code{font:9pt "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.ok{font-weight:700}
+.bad{font-weight:700;text-decoration:underline}
+</style></head><body>
+<div class="runhead">Notitia Civica Newsroom · Case File · The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948, 1896-11-25</div>
+<header class="mast">
+  <div class="org">Notitia Civica Newsroom</div>
+  <h1>Case File</h1>
+  <div class="ed">The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948, 1896-11-25 · As of 30 November 2026 · Case ID CF-2026-11-30-UAP-ANCIENT-b6439a00 · v1 · Draft · not reviewed</div>
+  <div class="verb">SAN FRANCISCO WIRE DISPATCH IN THE DALLES CHRONICLE ATTRIBUTES 1896 AIRSHIP CALLS TO FIRE BALLOON AND PLANETARY MISIDENTIFICATION
+THE QUESTION · THE SUBJECTS · THE EVIDENCE · THE LEADS</div>
+</header>
+
+<div class="todo keep"><div class="boxh">HOW TO FINISH THIS CASE FILE</div>
+<p>Sections tagged <span class="tag m">MACHINE</span> were filled from the sealed record and
+should not be edited. Each grey italic line tagged <span class="tag y">NEEDS YOU</span> is a blank:
+replace the whole line with your own words. These are the 12 blanks:</p>
+<ol><li><strong>Masthead</strong>: A working headline, one line.</li><li><strong>Executive Summary</strong>: Three to five sentences, conclusion first, and how strong the case is.</li><li><strong>The Question</strong>: The one question this case file answers. The record&#x27;s open question is a starting point, not the answer.</li><li><strong>The Question</strong>: What must be true for the story to hold, and what would prove it wrong.</li><li><strong>Subjects and Seats</strong>: Who and what it is about. Officials as seats, never named people.</li><li><strong>What the Record Shows</strong>: Your findings, one sentence each, each tied to a source number.</li><li><strong>What the Record Shows</strong>: What the records do not settle, and what would close each gap.</li><li><strong>Needs Primary Source</strong>: Any claim resting on press alone, and the record that would confirm it.</li><li><strong>Chain of Custody</strong>: Who researched and drafted it.</li><li><strong>Chain of Custody</strong>: The date you checked the draft against its sources.</li><li><strong>Chain of Custody</strong>: The editor and date. Unsigned files stay on the desk.</li><li><strong>Next Steps</strong>: Published story, watch item or archive.</li></ol>
+<p>When every blank is filled, run:
+<code>python scripts/lead_to_case_file.py check drafts/case-files/cf-2026-11-30-uap-ancient-b6439a00.html</code>.
+It refuses the file while any blank is left, or if a sealed source no longer matches its hash.</p>
+</div>
+
+<div class="summary"><section class="sec"><h2>E X E C U T I V E   S U M M A R Y</h2>
+<span class="tag y">NEEDS YOU · by hand</span>
+<p class="lede">The November 25, 1896 edition of The Dalles Daily Chronicle carried a November 24 San Francisco wire dispatch reporting that crowds mistook Jupiter, the moon, and an evening fire balloon for a “mysterious airship.” The evidentiary value of S-01 is high as a primary sociological record of the November 1896 West Coast airship panic, and zero as evidence of an anomalous craft. The immediately following item in the sealed excerpt (“Doubted at Washington”) is an unrelated diplomatic wire concerning State Department inquiries into the Competitor prisoners in Havana. Because S-01 is a syndicated press reprint rather than a primary eyewitness or municipal record, the case rests on historical press telemetry alone.</p>
+<div class="box keep"><div class="boxh">WHAT THE MACHINE HAS</div>
+<span class="tag m">MACHINE · from sealed record</span>
+<p><strong>The record's claim:</strong> A page of The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948 printed 1896-11-25 uses the phrase “mysterious airship”.</p>
+<p><strong>Status:</strong> code_verified · model llama3.2:latest</p>
+<p><strong>Verifier note:</strong> whole claim checked exactly in code; model did not confirm: SOURCE does not attribute the discovery of the airship to the newspapers</p>
+</div>
+</section></div>
+
+<main class="cols">
+
+<section class="sec"><h2>T H E   Q U E S T I O N</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<h4 class="kicker">WHERE THE LEAD CAME FROM</h4>
+<p>Field Dossier, beat uap_ancient, producer field_chronam_anomaly.
+Record b6439a00f31d755c8188b140, edition 2026-11-29, run 03783bd833ef.
+Signal ARCHIVAL_PRESS, score 55.0.</p>
+<p><strong>The record's open question:</strong> Which wire story did this page carry, and what did later issues report once the sighting was explained or dropped?</p>
+<span class="tag y">NEEDS YOU · by hand</span>
+<h4 class="kicker">THE LEAD</h4>
+<h3 class="hed">Did the November 25, 1896 Dalles Daily Chronicle dispatch report an unexplained local sighting in Oregon, or reprint a San Francisco wire account attributing the “mysterious airship” reports to a fire balloon and celestial misidentification?</h3>
+<h4 class="kicker">SUB-QUESTIONS</h4>
+<p>For a physical anomaly claim to hold, independent primary logs or contemporaneous local observations unattributable to the San Francisco fire balloon or Jupiter/lunar sightings would be required; the sealed text itself refutes a local Oregon sighting by datelining the event to San Francisco on November 24, 1896 and identifying the evening object as a fire balloon.</p>
+</section>
+
+<section class="sec"><h2>S U B J E C T S   A N D   S E A T S</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<p><strong>Reference:</strong> LCCN sn85042448 · 1896-11-25</p>
+<p><strong>Location:</strong> The Dalles, Or.</p>
+<span class="tag y">NEEDS YOU · by hand</span>
+<p>The Dalles Daily Chronicle (LCCN sn85042448, The Dalles, Oregon); unnamed San Francisco wire correspondent; San Francisco municipal newspapers and downtown crowds (San Francisco, California); U.S. Department of State (named only in the adjacent, unrelated Havana Competitor wire item).</p>
+</section>
+
+<section class="sec"><h2>E V I D E N C E   R E G I S T E R</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<div class="box keep"><div class="boxh">SEALED SOURCES</div><p><strong>S-01</strong> · tier_2_institutional · chronam_page_text · https://tile.loc.gov/text-services/word-coordinates-service?segment=%2Fservice%2Fndnp%2Foru%2Fbatch_oru_ibis_ver01%2Fdata%2Fsn85042448%2F00200298810%2F1896112501%2F0509.xml&amp;format=alto_xml&amp;full_text=1 · sealed 2026-11-29T12:08:17.976414+00:00 · <span class="ok">seal matches</span></p></div>
+<pre class="feed">S-01  sha256:c64338df55ab431a97154c20babe2dd3e22f362cbd7acd342f853c87809e9735  S-900000529</pre>
+</section>
+
+<section class="sec"><h2>T I M E L I N E</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<ul class="watch keep"><li>▸ <strong>1896-11-25</strong> Date the record itself carries (S-01).</li><li>▸ <strong>2026-11-29</strong> S-01 sealed from chronam_page_text.</li></ul>
+<ul class="watch keep"><li>▸ <strong>1896-11-24</strong> San Francisco wire dispatch datelined from San Francisco reporting evening fire balloon and Jupiter/lunar misidentifications (S-01).</li></ul>
+</section>
+
+<section class="sec"><h2>W H A T   T H E   R E C O R D   S H O W S</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<h4 class="kicker">EXCERPT FROM THE SEAL</h4>
+<pre class="feed">e newspapers were overwhelmed by telephone mes sages from people in various parts of the city who thought they bad discovered the mysterious airship. Doubted at Washington. Washington. Nov. 24. The state de partment lias received absolutely no in formation from Havana or elsewh</pre>
+<span class="tag y">NEEDS YOU · by hand</span>
+<p>1. On November 25, 1896, The Dalles Daily Chronicle published a November 24 wire dispatch titled “San Francisco’s Latest Sensation” describing widespread public sky-watching for an alleged flying machine (S-01). 2. The dispatch states that downtown San Francisco spectators mistook Jupiter and the moon for an airship (S-01). 3. San Francisco newspapers received a surge of telephone calls after an evening fire balloon drifted over the city and was mistaken for the “mysterious airship” (S-01). 4. The adjacent “Doubted at Washington” wire item in the same column concerns State Department inquiries into Spanish proceedings against Competitor prisoners in Havana, not aviation or airship reports (S-01).</p>
+<h4 class="kicker">WHAT REMAINS UNCERTAIN</h4>
+<p>S-01 does not identify the wire syndicate (e.g., Associated Press or United Press) that transmitted the November 24 San Francisco dispatch, nor whether later issues of The Dalles Daily Chronicle printed local Wasco County sightings; pulling the full page image (sp=1) and neighboring November–December 1896 issues of LCCN sn85042448 will close both gaps.</p>
+</section>
+
+<section class="sec"><h2>L E A D S   A N D   P I V O T S</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<div class="lead keep"><h3>Request: https://www.loc.gov/resource/sn85042448/1896-11-25/ed-1/?sp=1</h3><p class="meta">Named by the record as a record to pull.</p></div><div class="lead keep"><h3>Request: Neighbouring issues of The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948 for follow-up coverage</h3><p class="meta">Named by the record as a record to pull.</p></div>
+</section>
+
+<section class="sec"><h2>N E E D S   P R I M A R Y   S O U R C E</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<p>Not primary records: S-01 (tier_2_institutional).</p>
+<span class="tag y">NEEDS YOU · by hand</span>
+<p>Every claim in this file rests on syndicated newspaper reporting in S-01; contemporaneous San Francisco Chronicle or San Francisco Examiner issues from November 24–25, 1896 and local municipal/weather records would confirm the launch of the evening fire balloon and the origin of the wire text.</p>
+</section>
+
+<section class="sec"><h2>C H A I N   O F   C U S T O D Y</h2>
+<div class="box keep"><div class="boxh">FROM LEAD TO CASE FILE</div>
+<span class="tag m">MACHINE · from sealed record</span>
+<p>1. Harvested by the Field Dossier, edition 2026-11-29, run 03783bd833ef.</p>
+<p>2. Sealed: 1 source(s); all match their hashes as of 30 November 2026.</p>
+<p style="overflow-wrap:anywhere">3. Content hash a8962f3f6777e393afff987375eb18eab6746ec46edd133f98e980859bd3d8fd.</p>
+<p>4. Verifier: code_verified.</p>
+<p>5. Case file draft made 2026-11-30T03:08Z by lead_to_case_file.</p>
+<span class="tag y">NEEDS YOU · by hand</span>
+<p>6. Researched and drafted by Matthew J. Lakamp (Notitia Civica Newsroom)</p>
+<p>7. Checked against its sealed sources on 2026-11-30 against S-01 (sha256:c64338df55ab431a97154c20babe2dd3e22f362cbd7acd342f853c87809e9735)</p>
+<p>8. Signed by Matthew J. Lakamp · 2026-11-30</p>
+</div>
+</section>
+
+<section class="sec"><h2>N E X T   S T E P S</h2>
+<span class="tag m">MACHINE · from sealed record</span>
+<ul class="watch keep"><li>▸ The phrase is in the sealed page, checked word for word, but the model would not confirm the claim. Read the page and decide what the passage actually describes.</li>
+<li>▸ Pull https://www.loc.gov/resource/sn85042448/1896-11-25/ed-1/?sp=1.</li><li>▸ Pull Neighbouring issues of The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948 for follow-up coverage.</li></ul>
+<span class="tag y">NEEDS YOU · by hand</span>
+<p>Archive — Sociological & Historical Press Telemetry (quarantined from physical-event claims)</p>
+</section>
+
+</main>
+<script type="application/json" id="case-evidence">[{"n": 1, "archive_path": "/home/mjlak/projects/notitia-civica/generated/field_dossiers/archive/S-900000529_20261129T120817976414Z_c64338df55ab.blob", "sha256": "c64338df55ab431a97154c20babe2dd3e22f362cbd7acd342f853c87809e9735"}]</script>
+<footer>CASE FILE is an internal working file of the Notitia Civica Newsroom
+operated by Matthew J. Lakamp · Portland OR
+CASE FILE // The Dalles Daily Chronicle (The Dalles, Or.) 1890-1948, 1896-11-25 // AS OF 30 NOVEMBER 2026 // NOT FOR PUBLICATION UNTIL SIGNED</footer>
+</body></html>
