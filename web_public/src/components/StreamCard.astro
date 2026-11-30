@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../lib/titles";
 // One signed article in the stream: series kicker, display headline, two-line
 // dek, place · date, source count and tier, and the provenance drawer (open by
 // default in the Executive theme).
@@ -50,7 +51,7 @@ const tier1 = primaryCount(article);
   )}
 
   <h2>
-    <a href={articleUrl(article.slug)}>{article.headline}</a>
+    <a href={articleUrl(article.slug)}>{bracketTitle(article.headline)}</a>
   </h2>
 
   <p class="card-deck">{article.deck ?? firstParagraph(article)}</p>

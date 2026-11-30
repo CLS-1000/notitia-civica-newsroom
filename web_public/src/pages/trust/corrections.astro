@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../../lib/titles";
 import Base from "../../layouts/Base.astro";
 import CorrectionsDiff from "../../components/CorrectionsDiff.astro";
 import { articleUrl, corrections, formatDate, retractedArticles, withBase } from "../../lib/data";
@@ -38,7 +39,7 @@ import { articleUrl, corrections, formatDate, retractedArticles, withBase } from
       <ul class="retraction-list">
         {retractedArticles.map((article) => (
           <li>
-            <a href={articleUrl(article.slug)}>[RETRACTED] {article.headline}</a>
+            <a href={articleUrl(article.slug)}>[RETRACTED] {bracketTitle(article.headline)}</a>
             <p class="meta">
               Retracted {formatDate(article.retraction?.retracted_at ?? article.published_at)}
             </p>

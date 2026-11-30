@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../../lib/titles";
 import Base from "../../layouts/Base.astro";
 import ArticleCorrections from "../../components/ArticleCorrections.astro";
 import EditorialProofHeader from "../../components/EditorialProofHeader.astro";
@@ -39,7 +40,7 @@ interface Props {
 
 const { article } = Astro.props;
 const retracted = article.status === "retracted";
-const headline = retracted ? `[RETRACTED] ${article.headline}` : article.headline;
+const headline = retracted ? `[RETRACTED] ${bracketTitle(article.headline)}` : bracketTitle(article.headline);
 const blocks = parseBody(article);
 const corrections = correctionsFor(article.slug);
 const meta = presentationFor(article.slug);

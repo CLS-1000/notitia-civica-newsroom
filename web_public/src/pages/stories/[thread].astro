@@ -1,4 +1,5 @@
 ---
+import { bracketTitle } from "../../lib/titles";
 import Base from "../../layouts/Base.astro";
 import {
   SERIES_MAP,
@@ -63,7 +64,7 @@ const { item } = Astro.props;
               {stage && <span class="stage-name">{stage}</span>}
             </p>
             <h2>
-              <a href={articleUrl(article.slug)}>{article.headline}</a>
+              <a href={articleUrl(article.slug)}>{bracketTitle(article.headline)}</a>
             </h2>
             {article.deck && <p class="card-deck">{article.deck}</p>}
             <p class="meta">
