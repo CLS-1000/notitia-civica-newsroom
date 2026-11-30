@@ -18,6 +18,7 @@ from field_dossier.case_file import (
     candidate_leads,
     check_case_file,
     load_record,
+    unmark_case_file,
     write_case_file,
 )
 from scripts.lead_to_case_file import main
@@ -176,3 +177,30 @@ def test_cli_make_then_check(
     draft.write_text(fill_all(draft.read_text(encoding="utf-8")), encoding="utf-8")
     assert main(["check", str(draft)]) == 0
     assert main(["--ledger", str(tmp_path / "none.jsonl"), "list"]) == 2
+
+
+def test_text_written_inside_a_blank_is_kept_and_unmarked(tmp_path: Path) -> None:
+    html = build_case_file(row(tmp_path), now=NOW)
+    needs = next(b.needs for b in BLANKS if b.key == "summary")
+    marked = f'<span class="f" data-fill="summary">{needs}</span>'
+    assert marked in html
+    written = html.replace(
+        marked, '<span class="f" data-fill="summary">The page reports lights.</span>'
+    )
+    problems = check_case_file(written)
+    assert len(problems) == len(BLANKS)
+    assert [p for p in problems if p.startswith("written but still marked")] == [
+        (
+            "written but still marked as a blank: Executive Summary — "
+            f"{needs} (run: lead_to_case_file.py unmark <file>)"
+        )
+    ]
+
+    fixed, keys = unmark_case_file(written)
+    assert keys == ["summary"]
+    assert "The page reports lights." in fixed
+    assert 'data-fill="summary"' not in fixed
+    # the other eleven are still blanks, and still reported as blanks
+    assert len(check_case_file(fixed)) == len(BLANKS) - 1
+    assert all(p.startswith("blank left:") for p in check_case_file(fixed))
+    assert unmark_case_file(html) == (html, [])

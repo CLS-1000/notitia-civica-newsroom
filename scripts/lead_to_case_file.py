@@ -4,6 +4,7 @@
     python scripts/lead_to_case_file.py list            # leads, code_verified first
     python scripts/lead_to_case_file.py make <record_id> # write a draft
     python scripts/lead_to_case_file.py check <file>     # what is still missing
+    python scripts/lead_to_case_file.py unmark <file>    # keep text written in a blank
 
 `make` reads generated/field_dossiers/field_dossiers.jsonl and writes
 drafts/case-files/cf-<date>-<beat>-<id>.html. It never overwrites a file.
@@ -28,6 +29,7 @@ from field_dossier.case_file import (
     candidate_leads,
     check_case_file,
     load_record,
+    unmark_case_file,
     write_case_file,
 )
 from field_dossier.store import LEDGER_NAME, OUTPUT_DIR, read_ledger
@@ -45,9 +47,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     make.add_argument("--out-dir", type=Path, default=DRAFTS_DIR)
     check = sub.add_parser("check", help="list what a draft still needs")
     check.add_argument("file", type=Path)
+    unmark = sub.add_parser(
+        "unmark", help="drop the blank marker from blanks you wrote inside"
+    )
+    unmark.add_argument("file", type=Path)
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "unmark":
+            fixed, keys = unmark_case_file(args.file.read_text(encoding="utf-8"))
+            if keys:
+                args.file.write_text(fixed, encoding="utf-8")
+            print(f"unmarked {len(keys)} blank(s): {', '.join(keys) or 'none'}")
+            return 0
+
         if args.command == "check":
             problems = check_case_file(args.file.read_text(encoding="utf-8"))
             for line in problems:
