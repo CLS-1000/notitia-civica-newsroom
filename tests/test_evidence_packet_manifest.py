@@ -366,6 +366,67 @@ def test_rejects_empty_deterministic_gates() -> None:
     rejected(doc)
 
 
+UPSTREAM_TIMESTAMP = "2026-12-10T18:09:41Z"
+
+
+@pytest.mark.parametrize(
+    ("upstream", "trust", "valid"),
+    [
+        (None, "unverified_header", False),
+        (None, "signed_source", False),
+        (None, "none", True),
+        (UPSTREAM_TIMESTAMP, "none", False),
+        (UPSTREAM_TIMESTAMP, "unverified_header", True),
+        (UPSTREAM_TIMESTAMP, "signed_source", True),
+    ],
+)
+def test_upstream_timestamp_trust_matches_timestamp(
+    upstream: str | None, trust: str, valid: bool
+) -> None:
+    doc = manifest()
+    doc["observation"]["upstream_timestamp_utc"] = upstream
+    doc["observation"]["upstream_timestamp_trust"] = trust
+    if valid:
+        validate_manifest_v1(doc)
+    else:
+        assert any("upstream_timestamp_trust" in issue for issue in rejected(doc))
+
+
+def initial_capture() -> dict[str, Any]:
+    doc = manifest()
+    doc["delta"].update(
+        change_type="initial_capture",
+        previous_raw_bytes_sha256=None,
+        changed_fields=[],
+    )
+    doc["observation"]["last_verified_prior_state_utc"] = None
+    return doc
+
+
+def test_accepts_initial_capture_without_previous_hash() -> None:
+    validate_manifest_v1(initial_capture())
+
+
+def test_rejects_initial_capture_with_previous_hash() -> None:
+    doc = initial_capture()
+    doc["delta"]["previous_raw_bytes_sha256"] = HASH_B
+    assert any("previous_raw_bytes_sha256" in issue for issue in rejected(doc))
+
+
+@pytest.mark.parametrize("change_type", ["content_modified", "metadata_only"])
+def test_rejects_change_without_previous_hash(change_type: str) -> None:
+    doc = manifest()
+    doc["delta"]["change_type"] = change_type
+    doc["delta"]["previous_raw_bytes_sha256"] = None
+    assert any("previous_raw_bytes_sha256" in issue for issue in rejected(doc))
+
+
+def test_accepts_metadata_only_with_previous_hash() -> None:
+    doc = manifest()
+    doc["delta"]["change_type"] = "metadata_only"
+    validate_manifest_v1(doc)
+
+
 def test_issues_list_every_problem() -> None:
     doc = manifest()
     doc["packet_id"] = UUIDV4
