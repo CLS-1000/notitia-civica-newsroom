@@ -30,6 +30,10 @@ DRAFTS_DIR: Final = REPO_ROOT / "drafts" / "case-files"
 # A blank the reporter must fill. The checker counts these; filling one in
 # means replacing the whole span with your own text.
 _BLANK: Final = re.compile(r'<span class="f" data-fill="([^"]+)">')
+# A blank with what is written in it: the text inside the marker, up to its own close.
+_MARKED: Final = re.compile(
+    r'<span class="f" data-fill="([^"]+)">((?:(?!<span).)*?)</span>', re.DOTALL
+)
 _EVIDENCE: Final = re.compile(
     r'<script type="application/json" id="case-evidence">(.*?)</script>', re.DOTALL
 )
@@ -429,14 +433,49 @@ def write_case_file(
 # --- checking a draft ----------------------------------------------------------------
 
 
+def _still_instruction(key: str, inner: str) -> bool:
+    """The blank still holds only its own instruction: nothing has been written in it."""
+    if key not in _NEEDS:
+        return True
+    return " ".join(inner.split()) == _e(_NEEDS[key].needs)
+
+
+def unmark_case_file(html: str) -> tuple[str, list[str]]:
+    """Remove the blank marker from every blank whose text was replaced in place.
+
+    Writing inside the grey line keeps the marker, so the check still counts it as a
+    blank. This keeps what was written and drops only the marker. Blanks that still
+    hold their instruction are left as they are.
+    """
+    unmarked: list[str] = []
+
+    def drop(found: re.Match[str]) -> str:
+        key, inner = found.group(1), found.group(2)
+        if _still_instruction(key, inner):
+            return found.group(0)
+        unmarked.append(key)
+        return inner
+
+    return _MARKED.sub(drop, html), unmarked
+
+
 def check_case_file(html: str) -> list[str]:
     """Every reason this case file cannot leave the desk. Empty means it passes."""
-    problems = [
-        f"blank left: {_NEEDS[key].section} — {_NEEDS[key].needs}"
-        if key in _NEEDS
-        else f"blank left: {key}"
-        for key in _BLANK.findall(html)
-    ]
+    written = {
+        found.start(): not _still_instruction(found.group(1), found.group(2))
+        for found in _MARKED.finditer(html)
+    }
+    problems = []
+    for found in _BLANK.finditer(html):
+        key = found.group(1)
+        where = f"{_NEEDS[key].section} — {_NEEDS[key].needs}" if key in _NEEDS else key
+        if written.get(found.start()):
+            problems.append(
+                f"written but still marked as a blank: {where} "
+                "(run: lead_to_case_file.py unmark <file>)"
+            )
+        else:
+            problems.append(f"blank left: {where}")
     found = _EVIDENCE.search(html)
     if not found:
         return [*problems, "evidence list missing: the draft was not made by this tool"]
