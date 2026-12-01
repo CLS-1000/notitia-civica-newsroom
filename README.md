@@ -1,104 +1,266 @@
-# Notitia Civica newsroom
+# [Notitia Civica Newsroom]
 
-The engine behind Notitia Civica, a nonpartisan civic-records publication. It takes
-leads from public-record sources, seals every source it relies on, runs drafts through
-deterministic gates, and publishes only what a human editor signs off. The public
-reader site is built from the signed-off articles alone.
+The newsroom is the engine behind **Notitia Civica**, a nonpartisan publication built
+on public records.
 
-## How it fits together
+In plain words: it **collects** tips and records from public sources, **saves an exact
+copy** of every source it uses, **checks** every draft with fixed rules, and **publishes
+only what a human editor signs.** No computer model gets to decide what is true or
+what goes live.
 
-1. **Intake** (`spec1_bridge/`). `mycroft_triage` runs leads from the adapters
-   (`spec1_bridge/adapters/`) and from the spec-1, pdx-1i and proc_track importers
-   through four gates (deduplication, authority, corroboration, freshness/anomaly) and
-   writes the ones that pass to `triage_records`. A local Ollama model adds notes for
-   the editor but never decides whether a lead passes. `moby_runner` registers a
-   spec-1 harvest after checking each file against disk.
-2. **Custody** (`newsroom/harlan_eternity/custody.py`). Each source is fetched once and
-   its exact bytes are sealed under `archive/warc/`, with a SHA-256 hash in
-   `source_registry`.
-3. **Gates** (`newsroom/dors_venabili/gatekeeper.py`). Headline, loaded-language,
-   quote and grounding, PII and defamation, and source-diversity checks. They call no
-   model, so the same draft always gets the same verdict, and any issue blocks
-   publication.
-4. **Penfield Desk** (`newsroom/penfield_desk/`). A local editorial workstation on
-   `127.0.0.1:8000` for one editor on one machine. It can ask Claude for a first draft
-   from the sealed sources; the draft decides nothing.
-5. **Sign-off** (`newsroom/harlan_eternity/signoff.py`). The only code path that
-   publishes. It re-runs every check inside the publishing transaction, and a database
-   trigger is the final barrier.
-6. **Public site** (`web_public/`). An Astro site. `web_public/scripts/export_verified.py`
-   is the only bridge from the ledger: it exports published or retracted articles that
-   are `llm_verified` and human-approved, recomputes each proof hash, and fails the run
-   if an article changed after sign-off.
+Live site: https://cls-1000.github.io/notitia-civica-ux/
 
-The ledger schema is in `migrations/` (PostgreSQL 18 with pgvector).
+---
 
-## Requirements
+## [The Big Picture]
 
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- PostgreSQL 18 with the `vector` and `pgcrypto` extensions
-- Node 24 for `web_public/`
-- Optional: a local [Ollama](https://ollama.com/) server for triage notes, and an
-  Anthropic API key for the desk's drafter
-
-## Run it
-
-```bash
-uv sync
-for f in migrations/*.sql; do psql -d radiant_ledger -f "$f"; done
-
-# Triage leads into the ledger (DSN defaults to $DATABASE_URL, else radiant_ledger)
-uv run python -m spec1_bridge.mycroft_triage --help
-uv run python -m spec1_bridge.mycroft_triage --pdx1-store path/to/pdx1_signals.jsonl
-
-# Open the editorial desk at http://127.0.0.1:8000
-uv run python -m newsroom.penfield_desk.app
-
-# Export signed-off articles and build the public site
-uv run python web_public/scripts/export_verified.py --out web_public/src/data
-cd web_public && npm ci && npm run build
+```
+  Public sources            The newsroom (this repo)                    Readers
+  ──────────────            ─────────────────────────                   ───────
+  spec-1                ┐
+  pdx-1i                │   1. Intake     sort and score the leads
+  proc_track            │   2. Custody    save exact copies (SHA-256)
+  gatepost              ├─► 3. Desk       editor reviews and drafts   ─► Public site
+  lead_hunter           │   4. Gates      fixed rule checks              (GitHub Pages)
+  threat-signal-console │   5. Sign-off   a human signs, or nothing
+  11 subject engines    ┘                 is published
 ```
 
-### Master Control Cockpit
+Every step can stop a story. None of them can push one through on its own.
 
-The desk at http://127.0.0.1:8000 has five tabs: Fleet Control, Triage Queue,
-Editorial Desk, Evidence Vault, and Publish & Deploy.
+---
 
-- **Fleet Control** runs a harvest for any engine whose inputs are available.
-  Engines that need files or keys read them from the desk's environment:
-  `OLIS_SESSION_KEY` (Ubik), `UBIK_SPECTRAL_REPORTS`, `PDX1_STORE_PATH`
-  (+ optional `PDX1_ORIGIN_SIDECAR_PATH`, pdx-1i's origin backfill, which fills
-  origin only for store records that have none), `SPEC1_STORE_PATH` (+ `SPEC1_VERDICTS_PATH`), `PROC_TRACK_PATH` +
-  `PROC_TRACK_SESSION`, `CLAIM_CACHE_PATH` or `GOOGLE_FACTCHECK_API_KEY`.
-  Valis, Trantor, Eschaton, Gnosis and Deckard need editor-supplied inputs and
-  show why instead of running. Runs are logged to `data/fleet_runs.jsonl`.
-- **Evidence Vault** reads sealed blobs relative to `NOTITIA_ARCHIVE_ROOT`
-  (default: the repo root) and re-hashes them on every view.
-- **Publish & Deploy** exports, runs `npx astro build --base /notitia-civica-ux`,
-  copies `web_public/dist` over `~/notitia-civica` (adding and replacing files,
-  never deleting, never touching `.git`), then commits only the copied files and
-  pushes, which deploys https://cls-1000.github.io/notitia-civica-ux/.
+## [The Five Steps]
 
-`npm run build:sample` builds the site from the labelled sample fixtures in
-`web_public/fixtures/` instead of the ledger.
+**1. Intake: sort the leads.**
+Tips come in from the other CLS-1000 tools and from the newsroom's own subject
+engines. Each one passes four checks in order: *is it a duplicate? is the source
+trustworthy? does anything back it up? is it fresh, or odd?* Leads that pass go into
+the database's triage queue. A local Ollama model may add notes for the editor, but it
+never decides whether a lead passes. Leads backed only by secondary sources go to a
+separate research queue marked "needs primary source."
 
-## Tests
+**2. Custody: save the evidence.**
+Every source is fetched once and its exact bytes are saved to disk with a SHA-256
+fingerprint. If anyone changes the file later, the fingerprint no longer matches and the
+desk shows it.
+
+**3. The Penfield Desk: where the editor works.**
+A private workstation that runs on the editor's own computer
+(`http://127.0.0.1:8000`). Claude can write a first draft from the saved sources. A
+draft is only a suggestion. It still has to clear every gate and the sign-off.
+
+**4. Gates: fixed rule checks.**
+Before anything can publish, code checks the headline, quotes against their sources,
+citations, loaded language, private personal information, and the mix of sources. No
+model is involved, so the same draft always gets the same answer. Any problem blocks
+publishing.
+
+**5. Sign-off: a human signs.**
+Publishing has exactly one door. The sign-off runs every check again at the moment of
+publishing, and the database itself refuses anything that wasn't properly signed.
+
+---
+
+## [What It Produces]
+
+| Output | What it is | Who reads it |
+|---|---|---|
+| **[World State Brief]** | A wide daily read across all engines: what's moving and why. | The editor. A weekly version can be drafted and signed like an article. |
+| **[Field Dossier]** | One subject per day, across six beats (below). Each record gets a code fact check, then a second check by a local Llama model. | Reviewed and signed at the desk. |
+| **[Case File]** | One question in depth. The machine fills in what the evidence proves; 12 blanks marked **NEEDS YOU** are written by the editor. | Internal until signed. |
+| **[Articles]** | Finished stories that cleared the gates and sign-off. | The public site. |
+
+**The six Field Dossier beats:** Geology, Gold Prospecting & Mines · Ghost Towns,
+Historical Hikes & Landmarks · Native American Sacred Sites & Cultural Heritage ·
+UFOs, Abductions & Ancient Ruins · Haunted Places, Folklore & Mystical Lore ·
+Astrology, Tarot & Human Design.
+
+Beats about stories people tell (folklore, UFO reports, astrology) are labeled as
+*telemetry* (a record of what people say), never as proof that something happened.
+
+---
+
+## [How Much to Trust a Record]
+
+Every record carries a trust level, called its **tier**:
+
+| Tier | Meaning | Can it be published as fact? |
+|---|---|---|
+| `rule_based` | Passed the automatic checks only. | No. It's a lead. |
+| `llm_rejected` | The checking model said no. | No. It's a lead. |
+| `code_verified` | The claim matched the source word for word in code. | Only as "the source says this," never as proof the event happened. |
+| `llm_verified` | The code check and the model agree. | Yes, after the gates and a human signature. |
+
+A tier is never relabeled as a different tier.
+
+---
+
+## [The Rules That Never Bend]
+
+- Nothing obtained by deception or hacking.
+- Nothing published unverified.
+- No allegation against a private person without a chance to reply (the desk keeps a
+  right-of-reply log).
+- Only the editor signs and publishes.
+- Fixed code checks always win over model output.
+
+---
+
+## [The Odd Names, Explained]
+
+Some parts of the code have nicknames. Here is what each one does:
+
+| Name in code | What it does |
+|---|---|
+| `penfield_desk` | The editor's workstation (Fleet Control, Triage Queue, Editorial Desk, Evidence Vault, Publish & Deploy). |
+| `harlan_eternity` | Custody (saving sources) and sign-off (publishing). |
+| `dors_venabili` | The gates (fixed pre-publication checks) and the bias audit. |
+| `spec1_bridge` | Intake: the importers and `mycroft_triage`, which runs the four lead checks. |
+| `story_builder` | Turns records into story candidates and builds the World State Brief. |
+| `field_dossier` | The Field Dossier beats, collectors and checker, plus Case File drafts. |
+| `last_night` | **[World News Last Night... Ever]**, the desk-only satire broadcast. |
+| `platform_api` | The read API. Runs as `desk` on the editor's machine or `edge` on the public server. |
+| `web_public` | The public website (Astro). |
+
+---
+
+## [Fleet Control: the Engines]
+
+The desk's Fleet Control tab lists every source of leads. An engine missing its inputs
+shows what it needs instead of running.
+
+- **11 subject engines:** Oregon Civic, Federal Civic, Supply Chain, Health and
+  Biomed, Finance and Markets, Defense Contracts, UAP Telemetry, Archaeology LiDAR,
+  Living Folklore, Prophecy Calendar, Esoteric Philosophy.
+- **CT Mapper:** reads a moby-dork harvest and watches certificate records.
+- **Importers** (read the other repos' output files as data; they never run that
+  code): pdx-1i, proc_track, lead_hunter, threat-signal-console, gatepost (signature
+  checked), spec-1.
+- **Adapters:** Claim Matcher, Travel, Nature.
+
+Which settings each engine needs is listed in `.env.example`. Input file formats are in
+`docs/fleet-inputs.md`.
+
+---
+
+## [Get It Running]
+
+**You need:** Python 3.12+ with [uv](https://docs.astral.sh/uv/), PostgreSQL 18 with
+`vector` and `pgcrypto`, and Node 24 (for the website). Optional: a local
+[Ollama](https://ollama.com/) server, and an Anthropic API key for drafting.
+
+```bash
+# 1. Install
+uv sync
+
+# 2. Settings: copy the example and fill in what you use (blank = that part stays off)
+cp .env.example .env
+
+# 3. Create the database tables
+for f in migrations/*.sql; do psql -d radiant_ledger -f "$f"; done
+
+# 4. Open the desk at http://127.0.0.1:8000
+uv run python -m newsroom.penfield_desk.app
+```
+
+No API key? The desk still drafts: it writes the exact request to a file, you give it
+to Claude by hand, save the reply next to it, and click Draft again. The reply faces
+the same checks.
+
+---
+
+## [Everyday Commands]
+
+```bash
+# Sort leads into the triage queue (see all options)
+uv run python -m spec1_bridge.mycroft_triage --help
+
+# Story candidates and the weekly World State Brief
+uv run python -m newsroom.story_builder wsb --days 7
+
+# Field Dossiers: one beat, or all six
+uv run python scripts/run_field_dossiers.py --beat geology_mining
+uv run python scripts/run_field_dossiers.py --all
+
+# Case Files: list leads, make a draft, check what's still blank
+uv run python scripts/lead_to_case_file.py list
+uv run python scripts/lead_to_case_file.py make <record_id>
+uv run python scripts/lead_to_case_file.py check <file>
+
+# Satire broadcast (desk only)
+uv run python scripts/run_last_night.py
+
+# Read API on http://127.0.0.1:8001
+uv run python -m platform_api
+
+# Publish signed work to the public site (same steps as the desk's Publish & Deploy tab)
+uv run python -m newsroom.penfield_desk.publish_sync
+```
+
+---
+
+## [How Publishing Works]
+
+Publishing is one run, and any failed step stops it:
+
+1. **Preflight:** every published article must be `llm_verified`, approved, and signed.
+2. **Export:** only signed articles are written out. An article edited after signing
+   stops the run.
+3. **Build:** the Astro site is built and every internal link is checked.
+4. **Copy and push:** files go to the `CLS-1000/notitia-civica-ux` repo (branch
+   `main`), which GitHub Pages serves. Only the copied files are committed.
+
+Field Dossier editions sync to the public server (signed, HMAC-checked) but are not
+part of the Pages site. Full details: `docs/deploy.md`.
+
+---
+
+## [Where Things Live]
+
+```
+newsroom/          the desk, custody, sign-off, gates, story builder, satire desk
+spec1_bridge/      intake: importers, adapters, mycroft_triage
+field_dossier/     the six beats, collectors, checker, Case Files
+platform_api/      read API (desk or edge), desk-to-edge sync
+web_public/        the public Astro website
+migrations/        database tables (PostgreSQL)
+schemas/           record formats shared across CLS-1000 repos
+scripts/           runners for dossiers, case files, intake, publishing
+docs/              editorial policy, deploy guide, input formats, intake map
+drafts/            Case File and editorial drafts
+tests/             the test suite
+```
+
+---
+
+## [Tests]
 
 ```bash
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
-The tests start a throwaway PostgreSQL cluster, so they need the PostgreSQL 18 server
-binaries and pgvector. If pgvector isn't installed system-wide, run
-`scripts/bootstrap_test_pgvector.sh` once, or point `NOTITIA_TEST_DSN` at a server that
-has it. CI (`.github/workflows/ci_gates.yml`) checks the public site: CSS lint, type
-check, both builds, the 80 KB page budget, and pa11y.
+The tests start a temporary PostgreSQL database, so they need the PostgreSQL 18 server
+and pgvector. If pgvector isn't installed system-wide, run
+`scripts/bootstrap_test_pgvector.sh` once, or set `NOTITIA_TEST_DSN` to a server that
+has it. CI (`.github/workflows/ci_gates.yml`) runs the Python suite and the website
+checks: style lint, type check, color contrast, builds, link check, the 80 KB page
+budget, and accessibility (pa11y).
 
-## Ownership and rights
+---
 
-Notitia Civica — published by Matthew J. Lakamp, as stated on the site's
+## [Contributing]
+
+Work happens on `claude/*`, `agent/*` or `gemini/*` branches and lands through a pull
+request into `develop`. Nothing is pushed straight to `develop` or `main`. Issues and
+data corrections are welcome; outside pull requests are not accepted.
+
+---
+
+## [Ownership and Rights]
+
+Notitia Civica is published by Matthew J. Lakamp, as stated on the site's
 [ownership page](web_public/src/pages/trust/ownership.astro). Contact address: TODO.
 
-© Matthew J. Lakamp. All rights reserved. This is not open source. Issues and data
-corrections are welcome; outside pull requests are not accepted.
+© Matthew J. Lakamp. All rights reserved. This is not open source.
