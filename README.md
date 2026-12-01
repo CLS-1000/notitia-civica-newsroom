@@ -83,9 +83,7 @@ Beats about stories people tell (folklore, UFO reports, astrology) are labeled a
 
 ## [How Much to Trust a Record]
 
-Every record carries a trust level, called its **tier**:
-
-These tiers apply to Field Dossier records:
+Every Field Dossier record carries a trust level, called its **tier**:
 
 | Tier | Meaning | Can it be published as fact? |
 |---|---|---|
@@ -99,14 +97,6 @@ A record's tier is never relabeled as a different tier.
 Articles use `llm_verified` differently: it means only that the article passed the
 desk's checks and the editor signed it. No model verdict is needed. Signing is the only
 step that sets it. See `docs/editorial-policy.md`.
-
----|---|---|
-| `rule_based` | Passed the automatic checks only. | No. It's a lead. |
-| `llm_rejected` | The checking model said no. | No. It's a lead. |
-| `code_verified` | The claim matched the source word for word in code. | Only as "the source says this," never as proof the event happened. |
-| `llm_verified` | The code check and the model agree. | Yes, after the gates and a human signature. |
-
-A tier is never relabeled as a different tier.
 
 ---
 
