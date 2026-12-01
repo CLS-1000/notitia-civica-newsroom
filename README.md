@@ -85,8 +85,22 @@ Beats about stories people tell (folklore, UFO reports, astrology) are labeled a
 
 Every record carries a trust level, called its **tier**:
 
+These tiers apply to Field Dossier records:
+
 | Tier | Meaning | Can it be published as fact? |
 |---|---|---|
+| `rule_based` | Passed the automatic checks only. | No. It's a lead. |
+| `llm_rejected` | The checking model said no. | No. It's a lead. |
+| `code_verified` | The claim matched the source word for word in code. | Only as "the source says this," never as proof the event happened. |
+| `llm_verified` | The code check and the model agree. | Yes, after the gates and a human signature. |
+
+A record's tier is never relabeled as a different tier.
+
+Articles use `llm_verified` differently: it means only that the article passed the
+desk's checks and the editor signed it. No model verdict is needed. Signing is the only
+step that sets it. See `docs/editorial-policy.md`.
+
+---|---|---|
 | `rule_based` | Passed the automatic checks only. | No. It's a lead. |
 | `llm_rejected` | The checking model said no. | No. It's a lead. |
 | `code_verified` | The claim matched the source word for word in code. | Only as "the source says this," never as proof the event happened. |
@@ -151,11 +165,17 @@ Which settings each engine needs is listed in `.env.example`. Input file formats
 [Ollama](https://ollama.com/) server, and an Anthropic API key for drafting.
 
 ```bash
-# 1. Install
+# 1. Install Python and website dependencies
 uv sync
+(cd web_public && npm ci)
 
 # 2. Settings: copy the example and fill in what you use (blank = that part stays off)
 cp .env.example .env
+# The desk reads settings from the environment, not from .env itself, so export the
+# non-blank ones in the same terminal before running anything below
+set -a; source .env; set +a
+# The desk's database comes from DATABASE_URL (RADIANT_DSN is not used by the desk)
+export DATABASE_URL="dbname=radiant_ledger"
 
 # 3. Create the database tables
 for f in migrations/*.sql; do psql -d radiant_ledger -f "$f"; done
@@ -195,12 +215,19 @@ uv run python scripts/run_last_night.py
 uv run python -m platform_api
 
 # Publish signed work to the public site (same steps as the desk's Publish & Deploy tab)
+# Needs the live site checkout described under "How Publishing Works"
 uv run python -m newsroom.penfield_desk.publish_sync
+# Checkout somewhere else? Add: --target /path/to/notitia-civica-ux
 ```
 
 ---
 
 ## [How Publishing Works]
+
+Before the first publish, clone the live site repo (`CLS-1000/notitia-civica-ux`) to
+`~/notitia-civica`, with its `origin` pointing at that repo and the `main` branch checked
+out. Use `--target` to point at a checkout elsewhere. Publishing refuses any other
+target.
 
 Publishing is one run, and any failed step stops it:
 
