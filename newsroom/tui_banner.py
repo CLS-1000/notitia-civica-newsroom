@@ -19,8 +19,8 @@ import shutil
 import sys
 from typing import TextIO
 
-NAME = 'NEWSROOM'
-SUBTITLE = 'NOTITIA CIVICA NEWSROOM'
+NAME = "NEWSROOM"
+SUBTITLE = "NOTITIA CIVICA NEWSROOM"
 
 # Four-gate block: one cell, upper-left + lower-right quadrants.
 GLYPH = "\u259a"

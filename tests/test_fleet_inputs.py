@@ -47,6 +47,8 @@ def test_every_setting_fleet_reads_is_in_env_example() -> None:
     source = FLEET.read_text(encoding="utf-8")
     read = set(re.findall(r'env(?:\.get\(|\[)"([A-Z0-9_]+)"', source))
     read |= {name for engine in ENGINES for name in engine.requires}
-    documented = set(re.findall(r"^#? ?([A-Z0-9_]+)=", ENV_EXAMPLE.read_text(), re.MULTILINE))
+    documented = set(
+        re.findall(r"^#? ?([A-Z0-9_]+)=", ENV_EXAMPLE.read_text(), re.MULTILINE)
+    )
     assert read, "found no settings in fleet.py"
     assert sorted(read - documented) == []

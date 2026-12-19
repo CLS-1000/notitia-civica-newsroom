@@ -87,7 +87,11 @@ def test_parse_fdic_failures_and_verify_evidence_bar(tmp_path: Path) -> None:
         sha256_hash="a" * 64,
         raw_payload_path=str(blob),
         captured_at=now,
-        metadata={"kind": KIND_FDIC_FAILURE, "cert": "99999", "fail_date": "2026-10-10"},
+        metadata={
+            "kind": KIND_FDIC_FAILURE,
+            "cert": "99999",
+            "fail_date": "2026-10-10",
+        },
     )
     assert adapter.verify_evidence_bar([artifact]) is True
 
@@ -98,7 +102,11 @@ def test_parse_fdic_failures_and_verify_evidence_bar(tmp_path: Path) -> None:
         sha256_hash="a" * 64,
         raw_payload_path=str(blob),
         captured_at=now,
-        metadata={"kind": KIND_FDIC_FAILURE, "cert": "99999", "fail_date": "2026-10-10"},
+        metadata={
+            "kind": KIND_FDIC_FAILURE,
+            "cert": "99999",
+            "fail_date": "2026-10-10",
+        },
     )
     assert adapter.verify_evidence_bar([bad_host]) is False
     assert TREASURY_DEBT_URL.startswith("https://")
@@ -219,7 +227,9 @@ def test_sec_form4_baseline_and_insider_redaction(tmp_path: Path) -> None:
             **parsed_big,
             "accession_number": "0000320193-26-000099",
             "filing_date": "2026-10-15",
-            "url": sec_filing_url(entry.cik, "0000320193-26-000099", "xslF345X05/f4.xml"),
+            "url": sec_filing_url(
+                entry.cik, "0000320193-26-000099", "xslF345X05/f4.xml"
+            ),
         }
     )
     assert filings[-1]["url"].endswith("/f4.xml")
@@ -254,7 +264,11 @@ def test_sec_form4_baseline_and_insider_redaction(tmp_path: Path) -> None:
         sha256_hash="c" * 64,
         raw_payload_path=str(blob),
         captured_at=datetime(2026, 10, 20, tzinfo=UTC),
-        metadata={"kind": KIND_SEC_FORM4, "cik": entry.cik, "accession_number": sig["accession_number"]},
+        metadata={
+            "kind": KIND_SEC_FORM4,
+            "cik": entry.cik,
+            "accession_number": sig["accession_number"],
+        },
     )
     assert adapter.verify_evidence_bar([artifact]) is True
 
@@ -310,7 +324,9 @@ def test_skip_notes_and_headers_scoping(tmp_path: Path) -> None:
     assert no_ua.skip_notes() == ["SEC skipped: SEC_USER_AGENT not set"]
     assert all(not req.name.startswith("sec:") for req in no_ua.poll_requests())
 
-    no_wl = _finance_markets({"SEC_USER_AGENT": "NotitiaCivica/1.0 contact@example.org"})
+    no_wl = _finance_markets(
+        {"SEC_USER_AGENT": "NotitiaCivica/1.0 contact@example.org"}
+    )
     assert no_wl.skip_notes() == ["SEC skipped: no FINANCE_WATCHLIST_PATH"]
     assert all(not req.name.startswith("sec:") for req in no_wl.poll_requests())
 
@@ -319,7 +335,9 @@ def test_skip_notes_and_headers_scoping(tmp_path: Path) -> None:
     assert "COT: no rows for NO_SUCH_MARKET" in bad_cot.skip_notes()
 
     wl = tmp_path / "wl.jsonl"
-    wl.write_text('{"cik": "320193", "name": "Apple", "why_watched": "Test"}\n', encoding="utf-8")
+    wl.write_text(
+        '{"cik": "320193", "name": "Apple", "why_watched": "Test"}\n', encoding="utf-8"
+    )
     full = _finance_markets(
         {
             "SEC_USER_AGENT": "NotitiaCivica/1.0 contact@example.org",
@@ -328,9 +346,9 @@ def test_skip_notes_and_headers_scoping(tmp_path: Path) -> None:
         }
     )
     assert full.skip_notes() == []
-    assert full.seal_headers_for("https://data.sec.gov/submissions/CIK0000320193.json") == {
-        "User-Agent": "NotitiaCivica/1.0 contact@example.org"
-    }
+    assert full.seal_headers_for(
+        "https://data.sec.gov/submissions/CIK0000320193.json"
+    ) == {"User-Agent": "NotitiaCivica/1.0 contact@example.org"}
     assert full.seal_headers_for(FDIC_FAILURES_URL) == {}
 
     seen_headers: list[dict[str, str]] = []
@@ -356,7 +374,9 @@ def test_skip_notes_and_headers_scoping(tmp_path: Path) -> None:
         "tier_1_primary",
         archive_dir=tmp_path / "arch2",
         transport=transport,
-        headers=full.seal_headers_for("https://data.sec.gov/submissions/CIK0000320193.json"),
+        headers=full.seal_headers_for(
+            "https://data.sec.gov/submissions/CIK0000320193.json"
+        ),
     )
     assert seen_headers[-1].get("user-agent") == "NotitiaCivica/1.0 contact@example.org"
     assert "contact@example.org" not in json.dumps(rec_sec)
@@ -369,7 +389,9 @@ def test_skip_notes_and_headers_scoping(tmp_path: Path) -> None:
     )
     assert fed.seal_headers_for("https://api.congress.gov/v3/bill") == {}
     fed._seal(
-        EvidenceTarget(url="https://api.congress.gov/v3/bill", tier="tier_1_primary", kind="bill"),
+        EvidenceTarget(
+            url="https://api.congress.gov/v3/bill", tier="tier_1_primary", kind="bill"
+        ),
         lambda: "S-702",
     )
     assert "x-api-key" not in {k.lower() for k in seen_headers[-1]}
