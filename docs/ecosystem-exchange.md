@@ -137,8 +137,8 @@ file from one producer:
 from spec1_bridge.exchange_reader import read_envelope_file
 
 result = read_envelope_file(path, producer="proc_track", record_types={"chamber_flow"})
-result.envelopes   # validated, de-duplicated on (producer, record_id)
-result.refused     # {line number: reason}; each refusal is also logged
+result.envelopes  # validated, de-duplicated on (producer, record_id)
+result.refused  # {line number: reason}; each refusal is also logged
 ```
 
 A bad line never stops the read and is never dropped silently: it is counted

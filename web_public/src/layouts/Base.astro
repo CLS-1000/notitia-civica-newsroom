@@ -132,7 +132,7 @@ const current = (key: Props["section"]) => (section === key ? "page" : undefined
       sync();
       wide.addEventListener("change", sync);
       print.addEventListener("change", sync);
-    
+
       const root = document.documentElement;
       const toggle = document.getElementById("theme-toggle") as HTMLButtonElement | null;
       const applyTheme = (mode: string): void => {

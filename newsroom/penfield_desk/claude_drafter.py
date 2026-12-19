@@ -168,7 +168,9 @@ class ClaudeDrafter:
             )
         except model_config.PromptTooLong as error:
             logger.error("Refusing oversized Ollama draft prompt: %s", error)
-            raise DraftError(f"Ollama draft prompt exceeds context limit: {error}") from error
+            raise DraftError(
+                f"Ollama draft prompt exceeds context limit: {error}"
+            ) from error
         payload = {
             "model": model,
             "stream": False,

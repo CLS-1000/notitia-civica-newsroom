@@ -635,10 +635,19 @@ def test_world_state_brief_all_engines_family_first_and_caps(db: Conn) -> None:
     candidate = world_state_brief.build(db, datetime.now(UTC))
     assert candidate is not None
     candidate.validate()
-    assert set(candidate.source_ids) == {"S-101", "S-102", "S-103", "S-106", "S-107", "S-108"}
+    assert set(candidate.source_ids) == {
+        "S-101",
+        "S-102",
+        "S-103",
+        "S-106",
+        "S-107",
+        "S-108",
+    }
     assert "S-104" not in candidate.source_ids
     assert "S-105" not in candidate.source_ids
-    families = {n.key: n.value for n in candidate.numbers if n.key.startswith("family:")}
+    families = {
+        n.key: n.value for n in candidate.numbers if n.key.startswith("family:")
+    }
     assert families["family:economy"] == 3
     assert families["family:civic"] == 1
     assert families["family:health"] == 1
@@ -646,11 +655,20 @@ def test_world_state_brief_all_engines_family_first_and_caps(db: Conn) -> None:
 
 def test_world_state_brief_redacts_restricted_and_editor_only(db: Conn) -> None:
     add_engine_lead(
-        db, "S-201", "trantor_antiquity", "archaeological_antiquity", 85,
-        restricted=True, editor_only={"lat": 45.1234, "lon": -122.5678},
+        db,
+        "S-201",
+        "trantor_antiquity",
+        "archaeological_antiquity",
+        85,
+        restricted=True,
+        editor_only={"lat": 45.1234, "lon": -122.5678},
     )
     add_engine_lead(
-        db, "S-202", "finance_markets", "financial_markets", 80,
+        db,
+        "S-202",
+        "finance_markets",
+        "financial_markets",
+        80,
         editor_only={"insider_name": "Jane Private Executive", "officer_title": "CFO"},
     )
     candidate = world_state_brief.build(db, datetime.now(UTC))
@@ -660,13 +678,20 @@ def test_world_state_brief_redacts_restricted_and_editor_only(db: Conn) -> None:
     assert "url" not in by_src["S-201"].provenance
     assert by_src["S-201"].provenance["restricted"] is True
     assert by_src["S-202"].excerpt == "excerpt S-202"
-    serialized = json.dumps([{"label": r.label, "excerpt": r.excerpt, "prov": r.provenance} for r in candidate.records])
+    serialized = json.dumps(
+        [
+            {"label": r.label, "excerpt": r.excerpt, "prov": r.provenance}
+            for r in candidate.records
+        ]
+    )
     assert "Jane Private Executive" not in serialized
     assert "45.1234" not in serialized
     assert "editor_only" not in serialized
 
 
-def test_world_state_brief_excludes_research_leads_and_counts_telemetry(db: Conn) -> None:
+def test_world_state_brief_excludes_research_leads_and_counts_telemetry(
+    db: Conn,
+) -> None:
     add_engine_lead(db, "S-301", "seldon_civic", "federal_legislation", 75)
     add_engine_lead(db, "S-302", "finance_markets", "financial_markets", 70)
     db.execute(

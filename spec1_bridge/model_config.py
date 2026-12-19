@@ -38,10 +38,11 @@ DEFAULT_MIN_CTX: Final[int] = 4096
 DEFAULT_MAX_CTX: Final[int] = 16384
 CTX_STEP: Final[int] = 1024
 DEFAULT_KV_BYTES_PER_TOKEN: Final[int] = 65536  # conservative upper bound (64 KiB/tok)
-RAM_HEADROOM_FRACTION: Final[float] = 0.50      # reserve at least 50% of MemAvailable
+RAM_HEADROOM_FRACTION: Final[float] = 0.50  # reserve at least 50% of MemAvailable
 
 
 # ── Model Licensing & Exclusions ──────────────────────────────────────────────
+
 
 @dataclass(frozen=True, slots=True)
 class ModelLicense:
@@ -111,6 +112,7 @@ def is_model_allowed(model: str) -> bool:
 
 # ── Context Window & Truncation Guard ─────────────────────────────────────────
 
+
 class PromptTooLong(ValueError):
     """Raised when a prompt requires more context tokens than RAM or model limits allow."""
 
@@ -169,7 +171,9 @@ def compute_num_ctx(
         available_bytes = available_ram_bytes()
     if available_bytes is not None and available_bytes > 0 and kv_bytes_per_token > 0:
         usable_bytes = int(available_bytes * RAM_HEADROOM_FRACTION)
-        ram_cap_tokens = max(min_ctx, (usable_bytes // kv_bytes_per_token // CTX_STEP) * CTX_STEP)
+        ram_cap_tokens = max(
+            min_ctx, (usable_bytes // kv_bytes_per_token // CTX_STEP) * CTX_STEP
+        )
         effective_cap = min(effective_cap, ram_cap_tokens)
 
     if needed > effective_cap:
@@ -181,6 +185,7 @@ def compute_num_ctx(
 
 
 # ── .env Parsing & Normalization ──────────────────────────────────────────────
+
 
 def parse_dotenv(dotenv_path: Path) -> dict[str, str]:
     """Parse KEY=VALUE lines from *dotenv_path* without mutating os.environ."""
@@ -267,6 +272,7 @@ def _parse_positive_int(raw: str, default: int, label: str) -> int:
 
 # ── Loaded Settings Object ────────────────────────────────────────────────────
 
+
 @dataclass(frozen=True, slots=True)
 class ModelSettings:
     home: Path
@@ -288,7 +294,11 @@ class ModelSettings:
 
     def format_cycle_summary(self) -> str:
         """One-line summary logged at the start of each cycle."""
-        claude_state = "active" if self.anthropic_api_key_present else "inactive (no ANTHROPIC_API_KEY)"
+        claude_state = (
+            "active"
+            if self.anthropic_api_key_present
+            else "inactive (no ANTHROPIC_API_KEY)"
+        )
         return (
             f"LLM config: ollama_model={self.ollama_model} (source={self.ollama_model_source}, "
             f"{describe_model_license(self.ollama_model)}) | "
@@ -338,7 +348,9 @@ def load(home: Path | str, environ: dict[str, str] | None = None) -> ModelSettin
         DEFAULT_OLLAMA_MODEL,
     )
     if not is_model_allowed(ollama_model):
-        raise ValueError(f"Configured model {ollama_model!r} is excluded by licensing policy.")
+        raise ValueError(
+            f"Configured model {ollama_model!r} is excluded by licensing policy."
+        )
 
     ollama_chat_model, chat_model_source = _pick(
         ("SPEC1_OLLAMA_CHAT_MODEL", "OLLAMA_MODEL"),
@@ -347,7 +359,9 @@ def load(home: Path | str, environ: dict[str, str] | None = None) -> ModelSettin
         DEFAULT_OLLAMA_CHAT_MODEL,
     )
     if not is_model_allowed(ollama_chat_model):
-        raise ValueError(f"Configured chat model {ollama_chat_model!r} is excluded by licensing policy.")
+        raise ValueError(
+            f"Configured chat model {ollama_chat_model!r} is excluded by licensing policy."
+        )
 
     raw_call_timeout, _ = _pick(
         ("SPEC1_OLLAMA_TIMEOUT", "SPEC1_LOCAL_TIMEOUT"),
@@ -355,7 +369,9 @@ def load(home: Path | str, environ: dict[str, str] | None = None) -> ModelSettin
         env_vals,
         str(DEFAULT_CALL_TIMEOUT),
     )
-    call_timeout = _parse_positive_float(raw_call_timeout, DEFAULT_CALL_TIMEOUT, "SPEC1_OLLAMA_TIMEOUT")
+    call_timeout = _parse_positive_float(
+        raw_call_timeout, DEFAULT_CALL_TIMEOUT, "SPEC1_OLLAMA_TIMEOUT"
+    )
 
     raw_chat_timeout, _ = _pick(
         ("SPEC1_LOCAL_CHAT_TIMEOUT",),
@@ -363,7 +379,9 @@ def load(home: Path | str, environ: dict[str, str] | None = None) -> ModelSettin
         env_vals,
         str(DEFAULT_CHAT_TIMEOUT),
     )
-    chat_timeout = _parse_positive_float(raw_chat_timeout, DEFAULT_CHAT_TIMEOUT, "SPEC1_LOCAL_CHAT_TIMEOUT")
+    chat_timeout = _parse_positive_float(
+        raw_chat_timeout, DEFAULT_CHAT_TIMEOUT, "SPEC1_LOCAL_CHAT_TIMEOUT"
+    )
 
     claude_model, claude_source = _pick(
         ("SPEC1_LLM_CLAUDE_MODEL",),
@@ -397,7 +415,9 @@ def load(home: Path | str, environ: dict[str, str] | None = None) -> ModelSettin
         DEFAULT_LLM_LOG_RELPATH,
     )
     log_candidate = Path(raw_log_path)
-    llm_log_path = log_candidate if log_candidate.is_absolute() else (home_path / log_candidate)
+    llm_log_path = (
+        log_candidate if log_candidate.is_absolute() else (home_path / log_candidate)
+    )
 
     return ModelSettings(
         home=home_path,

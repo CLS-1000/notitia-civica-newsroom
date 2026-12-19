@@ -73,7 +73,9 @@ def ensure_live_branch(
         sw = runner(["git", "switch", LIVE_BRANCH], target)
         if sw.returncode != 0:
             raise RuntimeError(f"git switch {LIVE_BRANCH} failed: {sw.stderr.strip()}")
-        notes.append(f"Switched {target} from {current or '(detached)'} to {LIVE_BRANCH}.")
+        notes.append(
+            f"Switched {target} from {current or '(detached)'} to {LIVE_BRANCH}."
+        )
 
     if pull:
         pl = runner(["git", "pull", "--ff-only", "origin", LIVE_BRANCH], target)
@@ -90,7 +92,9 @@ def run_edge_sync(*, dsn: str, dry_run: bool = False) -> int:
 
     settings = Settings.from_env()
     if settings.edge_sync_url is None or settings.sync_ingest_token is None:
-        print("Edge sync skipped: EDGE_SYNC_URL and SYNC_INGEST_TOKEN are not both set.")
+        print(
+            "Edge sync skipped: EDGE_SYNC_URL and SYNC_INGEST_TOKEN are not both set."
+        )
         return 0
     result = edge_sync.push(
         dsn=dsn,
@@ -102,13 +106,17 @@ def run_edge_sync(*, dsn: str, dry_run: bool = False) -> int:
         ledger=GatewayLedger(settings.ledger_path),
         dry_run=dry_run,
     )
-    verb = "Sent" if result["sent"] else ("Would send" if dry_run else "Nothing new for")
+    verb = (
+        "Sent" if result["sent"] else ("Would send" if dry_run else "Nothing new for")
+    )
     print(
         f"{verb} the edge: {len(result['articles'])} articles, "
         f"{len(result['editions'])} dossier editions, {result['blobs']} payloads."
     )
     if result["blobs_not_sent"]:
-        print(f"  Payloads not sent (missing, changed or too large): {', '.join(result['blobs_not_sent'])}")
+        print(
+            f"  Payloads not sent (missing, changed or too large): {', '.join(result['blobs_not_sent'])}"
+        )
     if result.get("edge"):
         print(f"  Edge inserted: {result['edge']['inserted']}")
     return 0
@@ -149,7 +157,9 @@ def run_publish_sync(
             for problem in problems:
                 print(f"  - {problem}", file=sys.stderr)
             return 1
-        print("Dry-run preflight passed: target branch clean and all public articles signed.")
+        print(
+            "Dry-run preflight passed: target branch clean and all public articles signed."
+        )
         return run_edge_sync(dsn=dsn, dry_run=True) if edge_sync else 0
 
     config = DeployConfig(dsn=dsn, target=target, push=push)
