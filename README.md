@@ -1,5 +1,10 @@
 # [Notitia Civica Newsroom]
 
+[![CI gates](https://github.com/CLS-1000/notitia-civica-newsroom/actions/workflows/ci_gates.yml/badge.svg?branch=develop)](https://github.com/CLS-1000/notitia-civica-newsroom/actions/workflows/ci_gates.yml)
+[![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)](LICENSE)
+[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)](CHANGELOG.md)
+[![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
+
 ## [Public Records, With the Evidence Attached]
 
 **Notitia Civica** is a nonpartisan publication built on what public records actually
@@ -50,7 +55,7 @@ yourself.
   signed with Ed25519, so anyone can verify them offline.
 - **Right of reply.** No allegation against a private person runs without a chance to
   respond, and the desk logs every request and answer.
-- **1,300+ automated tests** guard the gates, custody and sign-off.
+- **2,000+ automated tests** guard the gates, custody and sign-off.
 
 ---
 
@@ -125,6 +130,83 @@ runs their code.
 
 ---
 
+### [Architecture]
+
+| Path | What it is |
+|---|---|
+| `spec1_bridge/` | Intake. Importers for the other CLS-1000 tools, the subject-engine adapters in `adapters/`, the Exchange v1 envelope (`exchange.py`), and Mycroft triage (`mycroft_triage.py`), which runs leads through the four gates and into the ledger. |
+| `newsroom/harlan_eternity/` | Custody and sign-off. `custody.py` fetches a source once and seals its exact bytes. `signoff.py` is the only code path that publishes an article or a Field Dossier edition. |
+| `newsroom/dors_venabili/` | The deterministic publication gates (`gatekeeper.py`) and the monthly bias and sourcing scorecard (`bias_audit.py`). |
+| `newsroom/penfield_desk/` | The Penfield Desk: the editor's local workstation (FastAPI, `127.0.0.1:8000`) with Fleet Control, story candidates, drafting, right of reply and publish sync. |
+| `newsroom/story_builder/` | Turns groups of records into story candidates (Oregon sessions, Washington PDC, World State Brief). |
+| `field_dossier/` | Subject-beat broadsheets and case files from the Field Research Desk. |
+| `platform_api/` | One read API over the stores (`127.0.0.1:8001`). `desk` role on the laptop; `edge` role on the VM behind Caddy (`deploy/hetzner/`). |
+| `web_public/` | The public site (Astro), built only from signed records. |
+| `migrations/` | The PostgreSQL 18 ledger schema, applied in order by `make db`. |
+| `schemas/` | JSON Schemas for Exchange v1 and signed evidence packets. |
+
+More: [Operator Guide](docs/operator-guide.md) ·
+[editorial policy](docs/editorial-policy.md) ·
+[engine inputs](docs/fleet-inputs.md) ·
+[how CLS-1000 repos exchange records](docs/ecosystem-exchange.md) ·
+[deploying the site](docs/deploy.md)
+
+---
+
+### [Quick Start]
+
+**You need:** Python 3.12+ with [uv](https://docs.astral.sh/uv/), PostgreSQL 18 with
+the `vector` and `pgcrypto` extensions (`postgresql-18-pgvector`), Node 24 for the
+website, and `make`.
+
+```bash
+git clone https://github.com/CLS-1000/notitia-civica-newsroom.git
+cd notitia-civica-newsroom
+make setup   # uv sync --locked, npm ci, and .env from .env.example
+make db      # create the ledger in DATABASE_URL and apply migrations/
+make run     # the Penfield Desk at http://127.0.0.1:8000
+```
+
+`make help` lists every command. A sample public site with mock data:
+`make site`.
+
+---
+
+### [Configuration]
+
+Settings live in `.env` (gitignored), copied from [`.env.example`](.env.example), which
+documents every key. `make` loads it for you; it is parsed as `KEY=VALUE` and never
+executed. A blank value turns that part off.
+
+| Group | Keys | Needed for |
+|---|---|---|
+| Ledger | `DATABASE_URL` (`RADIANT_DSN` optional for `platform_api`) | Everything |
+| Desk | `PENFIELD_PORT` | Moving the desk off port 8000 |
+| Gateway | `PLATFORM_ROLE`, `PLATFORM_DESK_TOKEN`, `PUBLIC_API_URL`, `CORS_ORIGINS` | `make api` |
+| Edge sync | `SYNC_INGEST_TOKEN`, `EDGE_SYNC_URL` | Pushing signed items to the VM |
+| Drafting | `ANTHROPIC_API_KEY` (optional) | Claude first drafts; without it the desk writes the request to a file for you to relay |
+| Engines and importers | `OLIS_SESSION_KEY`, `PDX1_*`, `PROC_TRACK_*`, `SPEC1_*`, `GATEPOST_*`, … | Each Fleet Control engine; see [engine inputs](docs/fleet-inputs.md) |
+
+---
+
+### [Running Tests]
+
+```bash
+make check   # ruff, mypy strict, pytest
+make test    # pytest only
+```
+
+The tests need PostgreSQL 18 with pgvector. By default they start a private cluster
+for the run (as a normal user, not root). To use a server you already have, point
+`NOTITIA_TEST_DSN` at it; it must be UTF8. If pgvector isn't installed system-wide, run
+`scripts/bootstrap_test_pgvector.sh` once.
+
+CI runs the same checks on Python 3.12 and 3.13, a fresh-clone install, the public
+site checks (lint, types, contrast, links, page budget, accessibility), CodeQL and a
+secret scan.
+
+---
+
 ### [Verification Tiers]
 
 | Tier | Meaning | Can it publish? |
@@ -139,6 +221,22 @@ signed it. See [`docs/editorial-policy.md`](docs/editorial-policy.md).
 
 ---
 
+### [Roadmap]
+
+Open work that the code itself points to:
+
+- **Reader tiers and billing.** `platform_api/billing` defines the tiers; Stripe
+  Checkout and webhooks are Phase 5 (test mode only).
+- **More primary sources.** The Field Dossier lists a loc.gov collection search as a
+  producer still to add.
+- **A public contact address** for the ownership page and this README.
+- **Security results on the Security tab** if the repository goes public (CodeQL
+  already runs; see [SECURITY.md](SECURITY.md)).
+
+Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
 ### [Get Involved]
 
 - **Follow along.** Star and watch this repo, and follow
@@ -147,37 +245,19 @@ signed it. See [`docs/editorial-policy.md`](docs/editorial-policy.md).
   published, never made silently.
 - **Know a record we should read?** Open an issue with the source. Primary records
   (filings, votes, dockets) are the most useful.
-- **Found a security problem?** Use GitHub's private vulnerability reporting, not a
-  public issue.
+- **Found a security problem?** Follow [SECURITY.md](SECURITY.md), not a public issue.
 - Please never post credentials, private material or evidence files in issues.
 
-Issues and data corrections are welcome; outside pull requests are not accepted.
+Issues and data corrections are welcome; outside pull requests are not accepted. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-### [Run the Newsroom]
-
-Setup, everyday commands, publishing and tests are in the
-**[Operator Guide](docs/operator-guide.md)**. Quick start:
-
-```bash
-make setup   # uv sync --locked, npm ci, and .env from .env.example
-make db      # create the ledger in DATABASE_URL (PostgreSQL 18 + pgvector) and migrate
-make run     # the desk at http://127.0.0.1:8000
-```
-
-More: [deploying the site](docs/deploy.md) · [editorial policy](docs/editorial-policy.md)
-· [engine inputs](docs/fleet-inputs.md) · [how CLS-1000 repos exchange records](docs/ecosystem-exchange.md)
-
----
-
-### [Ownership and Rights]
+### [License and Ownership]
 
 Notitia Civica is published by **Matthew J. Lakamp**, as stated on the site's
 [ownership page](https://cls-1000.github.io/notitia-civica-ux/trust/ownership/).
 Contact address: TODO.
 
-© Matthew J. Lakamp. All rights reserved. This is not open source.
-
-Suggested topics: `osint` · `public-records` · `civic-tech` · `journalism` ·
-`legislative-intelligence` · `human-in-the-loop` · `evidence-integrity` · `audit-trail`
+© Matthew J. Lakamp. All rights reserved. This is not open source; see
+[LICENSE](LICENSE).

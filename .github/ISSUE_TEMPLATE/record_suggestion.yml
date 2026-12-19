@@ -1,0 +1,35 @@
+name: "[Record Suggestion]"
+description: A public record the newsroom should read.
+title: "[Record] "
+labels: ["record-suggestion"]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link to the record
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of record is it?
+      options:
+        - Filing or disclosure
+        - Vote or bill
+        - Court docket
+        - Contract or grant
+        - Agency data
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue contains no credentials, private personal information or evidence files.
+          required: true
