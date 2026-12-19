@@ -34,7 +34,7 @@ lint: ## Ruff lint
 	uv run ruff check .
 
 typecheck: ## mypy strict
-	uv run mypy newsroom platform_api spec1_bridge field_dossier
+	uv run mypy
 
 check: lint typecheck test ## Everything CI runs for Python
 
