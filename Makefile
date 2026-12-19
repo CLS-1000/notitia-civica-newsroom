@@ -6,7 +6,7 @@ SHELL := /bin/bash
 # Load .env into every recipe without executing it as a script.
 LOAD_ENV := set -a; [ -f .env ] && source .env; set +a;
 
-.PHONY: help setup env db run api test lint typecheck check site secrets
+.PHONY: help setup env db run api test lint format typecheck check site demo secrets
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -30,8 +30,13 @@ api: env ## Start the platform_api gateway at http://127.0.0.1:8001
 test: ## Run the Python test suite (needs PostgreSQL 18 + pgvector, see docs)
 	uv run pytest -q
 
-lint: ## Ruff lint
+lint: ## Ruff lint and format check
 	uv run ruff check .
+	uv run ruff format --check .
+
+format: ## Apply ruff fixes and formatting
+	uv run ruff check --fix .
+	uv run ruff format .
 
 typecheck: ## mypy strict
 	uv run mypy
@@ -40,6 +45,10 @@ check: lint typecheck test ## Everything CI runs for Python
 
 site: ## Build the public site with sample data
 	cd web_public && npm run build:sample
+
+demo: site ## Serve the site built from mock data at http://127.0.0.1:4321
+	@echo "Mock data from web_public/fixtures; nothing here is a published record."
+	cd web_public && npm run preview
 
 secrets: ## Scan tracked files for secrets not in .secrets.baseline
 	uvx detect-secrets==1.5.0 scan --exclude-files '(^|/)(\.venv|node_modules|\.pgdev)/|package-lock\.json$$|uv\.lock$$|^\.secrets\.baseline$$' > .secrets.scan.json

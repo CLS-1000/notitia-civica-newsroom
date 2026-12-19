@@ -8,13 +8,14 @@ Notable changes to the newsroom. The format follows
 
 ### [Added]
 - `Makefile` with `setup`, `db`, `run`, `api`, `test`, `lint`, `typecheck`, `check`,
-  `site` and `secrets`.
+  `site`, `demo`, `format` and `secrets`.
 - `scripts/setup_db.py`: creates the ledger from `DATABASE_URL` and applies the
   migrations once.
 - CI: mypy strict, Python 3.12 and 3.13, a fresh-clone install job, runs on `develop`.
 - CodeQL, a detect-secrets scan with `.secrets.baseline`, and Dependabot for Python.
 - `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` (all rights reserved), issue and pull
-  request templates and `CODEOWNERS`.
+  request templates, `CODEOWNERS`, `.editorconfig` and pre-commit hooks (ruff, secret
+  scan, whitespace, YAML/TOML/JSON, private keys). CI checks `ruff format`.
 
 ### [Changed]
 - `.env.example` names `DATABASE_URL`, which the desk reads; `RADIANT_DSN` is an

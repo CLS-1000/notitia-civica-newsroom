@@ -1,0 +1,10 @@
+name: newsroom CodeQL config
+# Captured third-party pages (test fixtures), sealed sample data and vendored
+# minified code are not ours to fix; scanning them only buries real findings.
+paths-ignore:
+  - tests/fixtures
+  - field_dossier/fixtures
+  - web_public/fixtures
+  - web_public/src/data
+  - drafts
+  - "**/*.min.js"

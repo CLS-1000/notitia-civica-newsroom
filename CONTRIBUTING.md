@@ -26,7 +26,8 @@ agents alike.
   and open a pull request into `develop`. Nothing is pushed straight to `develop` or
   `main`, and nothing is force-pushed. A human merges every pull request.
 - **Before you push:** `make check` (ruff, mypy strict, pytest) and, for site changes,
-  the `web_public` checks CI runs.
+  the `web_public` checks CI runs. `uvx pre-commit install` runs the formatters and
+  the secret scan on every commit.
 - **Never commit secrets** or local paths. `.env` is gitignored; `make secrets` checks
   the tree against `.secrets.baseline`.
 - **Nothing publishes without sign-off.** Don't add a path around

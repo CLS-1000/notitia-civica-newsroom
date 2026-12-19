@@ -1,0 +1,39 @@
+# Run once per checkout:  uvx pre-commit install
+# Then the hooks run on every commit; run all files with: uvx pre-commit run --all-files
+#
+# Captured source pages, sealed evidence and generated data are left byte for byte.
+exclude: (\.min\.(js|css)$|^tests/fixtures/|field_dossier/fixtures/|web_public/fixtures/|web_public/src/data/|drafts/|uv\.lock$|web_public/package-lock\.json$|\.secrets\.baseline$)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
+  # Ruff from the locked dev environment, so hooks and CI use the same version.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
+      - id: detect-secrets
+        name: secret scan (against .secrets.baseline)
+        entry: make secrets
+        language: system
+        pass_filenames: false
