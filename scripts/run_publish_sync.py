@@ -28,7 +28,12 @@ from platform_api.settings import REPO_ROOT, Settings
 
 EDGE_SYNC_STATE = REPO_ROOT / "data" / "edge_sync_state.json"
 
-DEFAULT_DSN = os.environ.get("RADIANT_DSN", "dbname=radiant_ledger")
+# DATABASE_URL like the rest of the desk; RADIANT_DSN still works for older setups.
+DEFAULT_DSN = (
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("RADIANT_DSN")
+    or "dbname=radiant_ledger"
+)
 CommandFn = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 
 

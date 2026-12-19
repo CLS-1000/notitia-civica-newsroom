@@ -3,12 +3,12 @@ set -euo pipefail
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-REPO_DIR="/home/mjlak/projects/notitia-civica-wt-develop"
-LOG_DIR="/var/log/notitia-civica"
+REPO_DIR="${NC_REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+LOG_DIR="${NC_LOG_DIR:-/var/log/notitia-civica}"
 LOCK_FILE="/tmp/notitia-civica-pdx1-intake.lock"
 
-export PDX1_STORE_PATH="/var/lib/notitia-civica/intake/pdx1_signals.jsonl"
-export PDX1_ORIGIN_SIDECAR_PATH="/var/lib/notitia-civica/intake/pdx1_origin_backfill.jsonl"
+export PDX1_STORE_PATH="${PDX1_STORE_PATH:-/var/lib/notitia-civica/intake/pdx1_signals.jsonl}"
+export PDX1_ORIGIN_SIDECAR_PATH="${PDX1_ORIGIN_SIDECAR_PATH:-/var/lib/notitia-civica/intake/pdx1_origin_backfill.jsonl}"
 
 mkdir -p "$LOG_DIR"
 cd "$REPO_DIR"

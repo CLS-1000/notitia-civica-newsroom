@@ -161,11 +161,9 @@ Setup, everyday commands, publishing and tests are in the
 **[Operator Guide](docs/operator-guide.md)**. Quick start:
 
 ```bash
-uv sync
-(cd web_public && npm ci)
-cp .env.example .env                           # fill in what you use
-export $(grep -v '^#' .env | grep '=' | xargs)  # the desk reads the shell environment
-uv run python -m newsroom.penfield_desk.app   # the desk at http://127.0.0.1:8000
+make setup   # uv sync --locked, npm ci, and .env from .env.example
+make db      # create the ledger in DATABASE_URL (PostgreSQL 18 + pgvector) and migrate
+make run     # the desk at http://127.0.0.1:8000
 ```
 
 More: [deploying the site](docs/deploy.md) · [editorial policy](docs/editorial-policy.md)
