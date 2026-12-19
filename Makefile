@@ -6,7 +6,7 @@ SHELL := /bin/bash
 # Load .env into every recipe without executing it as a script.
 LOAD_ENV := set -a; [ -f .env ] && source .env; set +a;
 
-.PHONY: help setup env db run api test lint typecheck check site
+.PHONY: help setup env db run api test lint typecheck check site secrets
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -40,3 +40,7 @@ check: lint typecheck test ## Everything CI runs for Python
 
 site: ## Build the public site with sample data
 	cd web_public && npm run build:sample
+
+secrets: ## Scan tracked files for secrets not in .secrets.baseline
+	uvx detect-secrets==1.5.0 scan --exclude-files '(^|/)(\.venv|node_modules|\.pgdev)/|package-lock\.json$$|uv\.lock$$|^\.secrets\.baseline$$' > .secrets.scan.json
+	python3 scripts/check_secrets.py .secrets.scan.json; status=$$?; rm -f .secrets.scan.json; exit $$status
