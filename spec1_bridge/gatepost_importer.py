@@ -461,7 +461,7 @@ def to_envelope(
             "hash": record.hash,
             "sealed": sealed,
             "evidence": record.evidence,
-            "verification": {"status": status, "problems": problems},
+            "verification": {"status": status, "problems": [str(p) for p in problems]},
         },
     )
 

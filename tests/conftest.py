@@ -25,7 +25,8 @@ from psycopg.conninfo import make_conninfo
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MIGRATIONS = sorted((REPO_ROOT / "migrations").glob("*.sql"))
 LOCAL_PGVECTOR = REPO_ROOT / ".pgdev" / "pgvector"
-PG_BIN = Path("/usr/lib/postgresql/18/bin")
+# PostgreSQL 18 binaries; NOTITIA_PG_BIN overrides the Debian/Ubuntu default.
+PG_BIN = Path(os.environ.get("NOTITIA_PG_BIN", "/usr/lib/postgresql/18/bin"))
 
 Conn = psycopg.Connection[tuple[Any, ...]]
 
@@ -138,6 +139,14 @@ def server_dsn() -> Iterator[str]:
     """Yield a superuser DSN: the configured server, or a private cluster."""
     configured = os.environ.get("NOTITIA_TEST_DSN")
     if configured:
+        with psycopg.connect(configured, autocommit=True) as probe:
+            row = probe.execute("SHOW server_encoding").fetchone()
+        if row is None or row[0] != "UTF8":
+            pytest.fail(
+                f"NOTITIA_TEST_DSN server encoding is {row[0] if row else '?'}; "
+                "the suite needs UTF8 (text comes back as bytes otherwise). "
+                "Create the cluster with --encoding UTF8."
+            )
         yield configured
         return
 
@@ -148,7 +157,7 @@ def server_dsn() -> Iterator[str]:
         data_dir = Path(workdir) / "data"
         password_file = Path(workdir) / "password"
         password_file.write_text(password)
-        subprocess.run(
+        initdb = subprocess.run(
             [
                 _pg_tool("initdb"),
                 "--pgdata",
@@ -163,9 +172,15 @@ def server_dsn() -> Iterator[str]:
                 "UTF8",
                 "--no-sync",
             ],
-            check=True,
+            check=False,
             capture_output=True,
+            text=True,
         )
+        if initdb.returncode != 0:
+            pytest.fail(
+                "initdb failed (it refuses to run as root; use a normal user or "
+                f"set NOTITIA_TEST_DSN):\n{initdb.stderr}"
+            )
         options = [
             "-c listen_addresses=127.0.0.1",
             f"-c port={port}",
