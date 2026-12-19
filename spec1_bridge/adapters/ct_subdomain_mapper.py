@@ -299,11 +299,7 @@ def load_watched_domains(value: str) -> list[str]:
             for line in lines
             if line.strip() and not line.strip().startswith("#")
         ]
-    return [
-        part.strip().lower()
-        for part in re.split(r"[\s,]+", value)
-        if part.strip()
-    ]
+    return [part.strip().lower() for part in re.split(r"[\s,]+", value) if part.strip()]
 
 
 def run_ct_mapper(
@@ -335,7 +331,7 @@ def run_ct_mapper(
             write_observation(
                 conn,
                 domain=DOMAIN_FAKE_NEWS,
-                narrative_label=f"ct_cluster:{cluster.kind}:{cluster.key}",
+                narrative_label=f"ct_cluster:{cluster.signal}:{cluster.key}",
                 observed_text=cluster.receipt.finding,
                 receipt=cluster.receipt,
                 observed_at=latest,
