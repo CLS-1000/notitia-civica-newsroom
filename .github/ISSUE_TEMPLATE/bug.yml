@@ -1,0 +1,28 @@
+name: "[Bug]"
+description: The desk, the site or an importer did something wrong.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands, page, or engine. Paste error output in full.
+      render: text
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or branch
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue contains no credentials, private personal information or evidence files.
+          required: true

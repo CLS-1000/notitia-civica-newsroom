@@ -1,0 +1,32 @@
+name: "[Correction]"
+description: Something we published is wrong or missing context.
+title: "[Correction] "
+labels: ["correction"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where was it published?
+      description: Link to the page or article.
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: What does it say?
+    validations:
+      required: true
+  - type: textarea
+    id: record
+    attributes:
+      label: What does the record actually say?
+      description: Link the primary record (filing, vote, docket). Quote the relevant part.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue contains no credentials, private personal information or evidence files.
+          required: true
