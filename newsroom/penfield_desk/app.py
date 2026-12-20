@@ -54,7 +54,7 @@ from newsroom.harlan_eternity.signoff import (
     sign_and_promote_article,
 )
 from newsroom.penfield_desk import candidates as candidates_tab
-from newsroom.penfield_desk import cockpit, dossier_desk
+from newsroom.penfield_desk import cockpit, dossier_desk, guide
 from newsroom.penfield_desk.claude_drafter import (
     ClaudeDrafter,
     DraftError,
@@ -355,6 +355,7 @@ def create_app(
         archive_root=archive_root
         or Path(os.environ.get("NOTITIA_ARCHIVE_ROOT", REPO_ROOT)),
     )
+    guide.register(app, templates)
     candidates_tab.register(
         app,
         templates,

@@ -6,5 +6,6 @@
     <a href="{{ href }}" class="tab{% if tab == key %} on{% endif %}"{% if tab == key %} aria-current="page"{% endif %}>[{{ label | upper }}]</a>
     {% endfor %}
   </nav>
+  <button type="button" class="tab guide-open" hx-get="/guide" hx-target="#guide-body" hx-swap="innerHTML" aria-haspopup="dialog" aria-controls="guide-panel">[GUIDE]</button>
   {% include "_status.html" %}
 </header>
