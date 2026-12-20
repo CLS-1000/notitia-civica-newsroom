@@ -26,10 +26,13 @@ from newsroom.penfield_desk.app import create_app, steelman_paragraphs
 from newsroom.penfield_desk.cockpit import raw_view, status_badge
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import (
+    DOMAIN_FAMILIES,
     ENGINE_BY_KEY,
     ENGINES,
+    FAMILIES,
     Fleet,
     RunOutcome,
+    _report,
     family_of,
 )
 
@@ -401,6 +404,35 @@ def test_run_harvest_now_records_the_outcome(
     assert record["engine"] == "delos_econ"
     assert record["status"] == "ok"
     assert record["written"] == 3
+    assert record["research"] == 0
+
+
+def test_pass_rate_counts_research_queue_leads_as_screened(
+    ledger_dsn: str, db: Conn, tmp_path: Path, archive: Path
+) -> None:
+    def runner(_conn: psycopg.Connection[Any]) -> RunOutcome:
+        return RunOutcome(written=2, rejected=1, research=1)
+
+    with make_client(
+        ledger_dsn, tmp_path, archive, runners={"lead_hunter_importer": runner}
+    ) as client:
+        card = client.post("/fleet/lead_hunter_importer/run").text
+        assert "50%" in card
+        assert "(2/4 last run, 1 to research)" in card
+
+    record = json.loads((tmp_path / "runs.jsonl").read_text().splitlines()[-1])
+    assert record["research"] == 1
+
+
+def test_importer_report_carries_its_research_count() -> None:
+    from spec1_bridge.mycroft_triage import TriageRejection, TriageReport
+
+    report = TriageReport(
+        written=["a", "b"],
+        rejected=[TriageRejection("c", "authority", "no source")],
+        research=["d", "e"],
+    )
+    assert _report(report) == RunOutcome(2, 1, research=2)
 
 
 def test_failed_run_shows_error_status(
@@ -455,6 +487,8 @@ def test_run_log_skips_corrupt_lines(tmp_path: Path) -> None:
     log.write_text("not json\n" + json.dumps(good) + "\n{}\n")
     runs = Fleet("", log).last_runs()
     assert list(runs) == ["delos_econ"]
+    # Lines written before the research count existed read as zero.
+    assert runs["delos_econ"].research == 0
 
 
 def test_run_harvest_buttons_are_origin_guarded(cockpit: TestClient) -> None:
@@ -485,6 +519,24 @@ def test_triage_filters_by_domain_and_score(cockpit: TestClient, db: Conn) -> No
     high = cockpit.get("/triage?min_score=80").text
     assert high.count('class="lead-row"') == 2
     assert "klein_biomed" not in high
+
+
+def test_triage_filters_investigations_and_cyber(cockpit: TestClient, db: Conn) -> None:
+    add_lead(db, adapter="lead_hunter_importer", domain="investigations")
+    add_lead(db, adapter="threat_signal_importer", domain="cyber_threat")
+    add_lead(db, adapter="delos_econ", domain="supply_chain")
+
+    page = cockpit.get("/triage").text
+    assert '<option value="Investigations">Investigations</option>' in page
+    assert '<option value="Cyber">Cyber</option>' in page
+
+    investigations = cockpit.get("/triage?family=Investigations").text
+    assert investigations.count('class="lead-row"') == 1
+    assert "lead_hunter_importer" in investigations
+
+    cyber = cockpit.get("/triage?family=Cyber").text
+    assert cyber.count('class="lead-row"') == 1
+    assert "threat_signal_importer" in cyber
 
 
 def test_triage_partial_swaps_only_the_rows(cockpit: TestClient, db: Conn) -> None:
@@ -990,6 +1042,11 @@ def test_family_mapping_covers_every_adapter_domain() -> None:
     assert family_of("supply_chain") == "Economy"
     assert family_of("narrative_integrity") == "Disinfo"
     assert family_of("brand_new_domain") == "Brand New Domain"
+
+
+def test_every_mapped_family_is_a_triage_filter_option() -> None:
+    assert set(DOMAIN_FAMILIES.values()) <= set(FAMILIES)
+    assert {engine.family for engine in ENGINES} <= set(FAMILIES)
 
 
 @pytest.mark.parametrize(
