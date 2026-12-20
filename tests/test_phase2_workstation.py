@@ -361,11 +361,59 @@ def test_fact_brief_may_cite_one_primary_document_repeatedly() -> None:
     assert issues == []
 
 
-def test_fact_brief_with_two_sources_keeps_the_ceiling() -> None:
-    both_primary = PRIMARY | {"S-2": "tier_1_primary"}
-    assert check_source_diversity(
-        ["S-1", "S-2"], {}, badge_type="FACT BRIEF", source_tiers=both_primary
+ALL_PRIMARY = {"S-1": "tier_1_primary", "S-2": "tier_1_primary"}
+SAME_ROLE = {"S-1": "government_record", "S-2": "government_record"}
+
+
+@pytest.mark.parametrize("badge", ["FACT BRIEF", "[FACT BRIEF]", "fact_brief"])
+def test_records_only_fact_brief_skips_the_ceiling(badge: str) -> None:
+    issues = check_source_diversity(
+        ["S-1", "S-2", "S-2"],
+        SAME_ROLE,
+        badge_type=badge,
+        source_tiers=ALL_PRIMARY,
     )
+    assert issues == []
+
+
+def test_records_only_fact_brief_still_needs_every_role() -> None:
+    issues = check_source_diversity(
+        ["S-1", "S-2"],
+        {"S-1": "government_record"},
+        badge_type="FACT BRIEF",
+        source_tiers=ALL_PRIMARY,
+    )
+    assert issues == ["no role assigned to S-2"]
+
+
+def test_fact_brief_with_two_unassigned_primary_sources_fails() -> None:
+    assert check_source_diversity(
+        ["S-1", "S-2"], {}, badge_type="FACT BRIEF", source_tiers=ALL_PRIMARY
+    )
+
+
+def test_fact_brief_citing_below_tier_one_keeps_the_ceiling() -> None:
+    issues = check_source_diversity(
+        ["S-1", "S-2"], SAME_ROLE, badge_type="FACT BRIEF", source_tiers=PRIMARY
+    )
+    assert issues == ["role 'government_record' is 100% of citations, limit is 60%"]
+
+
+def test_fact_brief_with_an_unknown_tier_keeps_the_ceiling() -> None:
+    assert check_source_diversity(
+        ["S-1", "S-2"],
+        SAME_ROLE,
+        badge_type="FACT BRIEF",
+        source_tiers={"S-1": "tier_1_primary"},
+    )
+
+
+@pytest.mark.parametrize("badge", ["ANALYSIS", "DEEP EXPLAINER", "INVESTIGATION", ""])
+def test_other_badges_on_primary_records_keep_the_ceiling(badge: str) -> None:
+    issues = check_source_diversity(
+        ["S-1", "S-2"], SAME_ROLE, badge_type=badge, source_tiers=ALL_PRIMARY
+    )
+    assert issues == ["role 'government_record' is 100% of citations, limit is 60%"]
 
 
 def test_fact_brief_with_no_citations_fails() -> None:
@@ -784,6 +832,23 @@ def test_sign_off_publishes_with_the_exact_hash(db: Conn) -> None:
     assert result["editorial_proof_hash"] == expected
     assert article_row(db) == ("published", "llm_verified", True, expected)
     assert result["published_at"] is not None
+
+
+RECORD_ROLES = json.dumps(SAME_ROLE)
+
+
+def test_records_only_fact_brief_signs_with_one_role(db: Conn) -> None:
+    seed(db, roles=RECORD_ROLES)
+    db.execute("UPDATE articles SET badge_type = 'FACT BRIEF' WHERE slug = %s", (SLUG,))
+    sign(db)
+    assert article_row(db)[:3] == ("published", "llm_verified", True)
+
+
+def test_records_only_analysis_still_meets_the_ceiling(db: Conn) -> None:
+    seed(db, roles=RECORD_ROLES)
+    with pytest.raises(SignOffError, match="limit is 60%"):
+        sign(db)
+    assert article_row(db)[0] == "drafting"
 
 
 def test_stored_row_can_reproduce_the_proof(db: Conn) -> None:

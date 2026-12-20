@@ -255,24 +255,31 @@ def check_source_diversity(
 ) -> list[str]:
     """Require that no role category exceeds 60% of citations.
 
-    The one exception is a FACT BRIEF that cites a single Tier 1 primary document,
-    however many times it cites it. Every other badge, including DEEP EXPLAINER and
-    INVESTIGATION, is held to the ceiling however few citations it has.
+    A FACT BRIEF whose every citation is a Tier 1 primary document is the one
+    exception. Citing a single such document, however many times, passes outright.
+    Citing several still needs a role for each, but no role ceiling applies: a
+    records-only brief cites records, and its honest roles are all the same. Every
+    other badge, including ANALYSIS, DEEP EXPLAINER and INVESTIGATION, is held to
+    the ceiling however few citations it has, and so is a FACT BRIEF that cites
+    anything below Tier 1.
     """
     if not citations:
         return ["no citations to assess"]
-    if (
-        len(set(citations)) == 1
-        and normalize_badge(badge_type) == SINGLE_SOURCE_BADGE
-        and (source_tiers or {}).get(citations[0]) == PRIMARY_TIER
-    ):
+    tiers = source_tiers or {}
+    cited = set(citations)
+    records_only_brief = normalize_badge(badge_type) == SINGLE_SOURCE_BADGE and all(
+        tiers.get(source_id) == PRIMARY_TIER for source_id in cited
+    )
+    if records_only_brief and len(cited) == 1:
         return []
 
     issues = sorted(
         f"no role assigned to {source_id}"
-        for source_id in set(citations)
+        for source_id in cited
         if not roles.get(source_id)
     )
+    if records_only_brief:
+        return issues
     counts = Counter(roles.get(source_id) or "unassigned" for source_id in citations)
     total = len(citations)
     issues.extend(
