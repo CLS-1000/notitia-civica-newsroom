@@ -15,6 +15,13 @@ from typing import Any
 
 import psycopg
 
+from pathlib import Path
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
 from newsroom.penfield_desk.deploy import (
     DEFAULT_TARGET,
     LIVE_BRANCH,
