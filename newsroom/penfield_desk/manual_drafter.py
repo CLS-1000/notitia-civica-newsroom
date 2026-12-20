@@ -20,6 +20,7 @@ from typing import Final
 from pydantic import ValidationError
 
 from newsroom.penfield_desk.claude_drafter import (
+    EDITORIAL_SYSTEM_PROMPT,
     OUTPUT_SCHEMA,
     SYSTEM_PROMPT,
     ClaudeDrafter,
@@ -40,14 +41,47 @@ def has_api_key() -> bool:
     return bool(key) and not key.endswith("...")
 
 
-def request_id(lead_prompt: str, sources: list[DraftSource]) -> str:
+REPORT: Final = "report"
+EDITORIAL: Final = "editorial"
+SYSTEM_PROMPTS: Final = {REPORT: SYSTEM_PROMPT, EDITORIAL: EDITORIAL_SYSTEM_PROMPT}
+
+
+class ManualDraftPending(DraftError):
+    """The prompt is written and waits for the editor to bring back Claude's reply.
+
+    A DraftError, so the desk shows it as before; the drafting agent tells it
+    apart from a real failure.
+    """
+
+    def __init__(self, prompt_path: Path, reply_path: Path) -> None:
+        super().__init__(
+            f"Manual mode: give {prompt_path} to Claude, save its JSON reply as "
+            f"{reply_path}, then click Draft again."
+        )
+        self.prompt_path = prompt_path
+        self.reply_path = reply_path
+
+
+def request_id(lead_prompt: str, sources: list[DraftSource], kind: str = REPORT) -> str:
+    """Name a request by what it sends. A report keeps the name it always had."""
     material = build_user_message(lead_prompt, sources)
+    if kind != REPORT:
+        material = f"{kind}\n{material}"
     return hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]
 
 
-def render_prompt(lead_prompt: str, sources: list[DraftSource]) -> str:
+def file_stem(lead_prompt: str, sources: list[DraftSource], kind: str = REPORT) -> str:
+    rid = request_id(lead_prompt, sources, kind)
+    return rid if kind == REPORT else f"{kind}-{rid}"
+
+
+def render_prompt(
+    lead_prompt: str,
+    sources: list[DraftSource],
+    system_prompt: str = SYSTEM_PROMPT,
+) -> str:
     return (
-        f"{SYSTEM_PROMPT}\n\n"
+        f"{system_prompt}\n\n"
         "Reply with only one JSON object matching this schema: no prose before or "
         "after it, and no code fence.\n\n"
         f"{json.dumps(OUTPUT_SCHEMA, indent=2)}\n\n"
@@ -56,18 +90,29 @@ def render_prompt(lead_prompt: str, sources: list[DraftSource]) -> str:
 
 
 class ManualDrafter(ClaudeDrafter):
-    def __init__(self, root: Path = MANUAL_DIR) -> None:
-        super().__init__()
+    def __init__(self, root: Path = MANUAL_DIR, *, kind: str = REPORT) -> None:
+        if kind not in SYSTEM_PROMPTS:
+            raise ValueError(f"unknown draft kind {kind!r}")
+        super().__init__(system_prompt=SYSTEM_PROMPTS[kind])
         self._root = root
+        self.kind = kind
+
+    def paths(self, lead_prompt: str, sources: list[DraftSource]) -> tuple[Path, Path]:
+        stem = file_stem(lead_prompt, sources, self.kind)
+        return (
+            (self._root / f"{stem}.prompt.md").resolve(),
+            (self._root / f"{stem}.reply.json").resolve(),
+        )
 
     def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
-        """Return the editor-supplied draft, or write the prompt and raise DraftError."""
+        """Return the editor-supplied draft, or write the prompt and raise.
+
+        With no reply yet, this writes the prompt and raises ManualDraftPending.
+        """
         if not sources:
             raise DraftError("a draft needs at least one source")
-        rid = request_id(lead_prompt, sources)
         self._root.mkdir(parents=True, exist_ok=True)
-        prompt_path = (self._root / f"{rid}.prompt.md").resolve()
-        reply_path = (self._root / f"{rid}.reply.json").resolve()
+        prompt_path, reply_path = self.paths(lead_prompt, sources)
 
         raw = (
             reply_path.read_text(encoding="utf-8").strip()
@@ -76,13 +121,11 @@ class ManualDrafter(ClaudeDrafter):
         )
         if not raw:
             prompt_path.write_text(
-                render_prompt(lead_prompt, sources), encoding="utf-8"
+                render_prompt(lead_prompt, sources, self.system_prompt),
+                encoding="utf-8",
             )
             print(f"[manual draft] prompt ready: {prompt_path}", flush=True)
-            raise DraftError(
-                f"Manual mode: give {prompt_path} to Claude, save its JSON reply as "
-                f"{reply_path}, then click Draft again."
-            )
+            raise ManualDraftPending(prompt_path, reply_path)
 
         try:
             draft = DraftResult.model_validate_json(_FENCE.sub("", raw))
@@ -99,4 +142,13 @@ class ManualDrafter(ClaudeDrafter):
 
 def default_drafter() -> ClaudeDrafter:
     """The API drafter when a real key is set, the manual one otherwise."""
-    return ClaudeDrafter() if has_api_key() else ManualDrafter()
+    return drafter_for(REPORT)
+
+
+def drafter_for(kind: str) -> ClaudeDrafter:
+    """The drafter for a report or an editorial: API with a real key, else manual."""
+    if kind not in SYSTEM_PROMPTS:
+        raise ValueError(f"unknown draft kind {kind!r}")
+    if has_api_key():
+        return ClaudeDrafter(system_prompt=SYSTEM_PROMPTS[kind])
+    return ManualDrafter(kind=kind)

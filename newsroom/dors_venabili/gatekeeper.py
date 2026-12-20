@@ -70,6 +70,15 @@ _ADDRESS_CONTEXT_CHARS: Final = 40
 _MAX_ROLE_SHARE: Final = 0.60
 PRIMARY_TIER: Final = "tier_1_primary"
 SINGLE_SOURCE_BADGE: Final = "FACT BRIEF"
+EDITORIAL_BADGE: Final = "EDITORIAL"
+# Badges whose records-only form may cite several Tier 1 records without the role
+# ceiling. Each source still needs a role.
+RECORDS_ONLY_BADGES: Final = frozenset({SINGLE_SOURCE_BADGE, EDITORIAL_BADGE})
+EDITORIAL_LABEL: Final = "Editorial:"
+EDITORIAL_SOURCE_TIERS: Final = frozenset({PRIMARY_TIER, "tier_2_institutional"})
+STEELMAN_LEAD: Final = re.compile(
+    r"^\s*(?:\*\*steelman:\*\*|\*\*steelman\*\*:|steelman:)\s*", re.IGNORECASE
+)
 
 
 def _contains_term(text: str, term: str) -> bool:
@@ -255,22 +264,26 @@ def check_source_diversity(
 ) -> list[str]:
     """Require that no role category exceeds 60% of citations.
 
-    A FACT BRIEF whose every citation is a Tier 1 primary document is the one
+    A FACT BRIEF whose every citation is a Tier 1 primary document is one
     exception. Citing a single such document, however many times, passes outright.
     Citing several still needs a role for each, but no role ceiling applies: a
-    records-only brief cites records, and its honest roles are all the same. Every
-    other badge, including ANALYSIS, DEEP EXPLAINER and INVESTIGATION, is held to
-    the ceiling however few citations it has, and so is a FACT BRIEF that cites
-    anything below Tier 1.
+    records-only brief cites records, and its honest roles are all the same. An
+    EDITORIAL whose every citation is a Tier 1 primary document is the other: each
+    source needs a role and no ceiling applies, because its balance comes from the
+    Steelman paragraph the editorial gate requires; a one-record editorial gets no
+    outright pass. Every other badge, including ANALYSIS, DEEP EXPLAINER and
+    INVESTIGATION, is held to the ceiling however few citations it has, and so is a
+    FACT BRIEF or EDITORIAL that cites anything below Tier 1.
     """
     if not citations:
         return ["no citations to assess"]
     tiers = source_tiers or {}
     cited = set(citations)
-    records_only_brief = normalize_badge(badge_type) == SINGLE_SOURCE_BADGE and all(
+    badge = normalize_badge(badge_type)
+    records_only_brief = badge in RECORDS_ONLY_BADGES and all(
         tiers.get(source_id) == PRIMARY_TIER for source_id in cited
     )
-    if records_only_brief and len(cited) == 1:
+    if records_only_brief and badge == SINGLE_SOURCE_BADGE and len(cited) == 1:
         return []
 
     issues = sorted(
@@ -287,6 +300,57 @@ def check_source_diversity(
         f"{_MAX_ROLE_SHARE:.0%}"
         for role, count in counts.most_common()
         if count / total > _MAX_ROLE_SHARE
+    )
+    return issues
+
+
+def is_editorial(badge_type: str) -> bool:
+    return normalize_badge(badge_type) == EDITORIAL_BADGE
+
+
+def has_editorial_label(headline: str) -> bool:
+    return headline.strip().casefold().startswith(EDITORIAL_LABEL.casefold())
+
+
+def is_steelman(paragraph: str) -> bool:
+    """A paragraph the writer marked as the strongest case against the piece."""
+    return STEELMAN_LEAD.match(paragraph) is not None
+
+
+def audit_editorial(
+    headline: str,
+    body: str,
+    *,
+    badge_type: str,
+    source_tiers: dict[str, str] | None = None,
+) -> list[str]:
+    """Hold an EDITORIAL to the rules that keep opinion honest. Other badges pass.
+
+    Opinion is labeled where every reader sees it, in the headline. It argues
+    from records: every cited source is Tier 1 or Tier 2, and the grounding gate
+    already needs a citation in every paragraph, arguments included. It gives the
+    other side its best case in a Steelman paragraph. Nothing here judges whether
+    the view is right; the editor does that at sign-off.
+    """
+    if not is_editorial(badge_type):
+        return []
+    issues: list[str] = []
+    if not has_editorial_label(headline):
+        issues.append(
+            f"an editorial headline must start with {EDITORIAL_LABEL!r}, so readers "
+            "know it is opinion"
+        )
+    if not any(is_steelman(paragraph) for paragraph in split_paragraphs(body)):
+        issues.append(
+            "an editorial needs a paragraph that starts with 'Steelman:' and makes "
+            "the strongest case against its view"
+        )
+    tiers = source_tiers or {}
+    issues.extend(
+        f"an editorial argues from records: {source_id} is {tiers[source_id]}, "
+        "only Tier 1 and Tier 2 sources may be cited"
+        for source_id in sorted(set(extract_citations(body)))
+        if source_id in tiers and tiers[source_id] not in EDITORIAL_SOURCE_TIERS
     )
     return issues
 
@@ -478,8 +542,11 @@ def run_all_gates(
     badge_type: str = "",
     source_tiers: dict[str, str] | None = None,
 ) -> list[GateResult]:
-    """Run the five gates. Both the desk and the sign-off call this."""
-    return [
+    """Run the five gates, and the editorial gate for an EDITORIAL.
+
+    Both the desk and the sign-off call this.
+    """
+    gates = [
         GateResult("headline", "Headline standards", audit_headline(headline)),
         GateResult("language", "Loaded language", audit_loaded_language(body)),
         GateResult(
@@ -503,6 +570,17 @@ def run_all_gates(
             ),
         ),
     ]
+    if is_editorial(badge_type):
+        gates.append(
+            GateResult(
+                "editorial",
+                "Editorial labeling",
+                audit_editorial(
+                    headline, body, badge_type=badge_type, source_tiers=source_tiers
+                ),
+            )
+        )
+    return gates
 
 
 # --- Field Dossier editions -------------------------------------------------------

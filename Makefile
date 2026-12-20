@@ -6,7 +6,7 @@ SHELL := /bin/bash
 # Load .env into every recipe without executing it as a script.
 LOAD_ENV := set -a; [ -f .env ] && source .env; set +a;
 
-.PHONY: help setup env db run api test lint format typecheck check site demo secrets
+.PHONY: help setup env db run drafts api test lint format typecheck check site demo secrets
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -23,6 +23,9 @@ db: env ## Create the ledger database from DATABASE_URL and apply migrations/
 
 run: env ## Start the Penfield Desk (http://127.0.0.1:8000 unless PENFIELD_PORT is set)
 	@$(LOAD_ENV) uv run python -m newsroom.penfield_desk.app
+
+drafts: env ## Drafting agent: report and editorial drafts (KIND=report|editorial|both LIMIT=5)
+	@$(LOAD_ENV) uv run python -m newsroom.penfield_desk.drafting_agent --kind $(or $(KIND),report) --limit $(or $(LIMIT),5) $(ARGS)
 
 api: env ## Start the platform_api gateway at http://127.0.0.1:8001
 	@$(LOAD_ENV) uv run python -m platform_api
