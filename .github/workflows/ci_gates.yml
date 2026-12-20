@@ -2,11 +2,17 @@ name: CI gates
 
 on:
   push:
-    branches: [main, master]
+    branches: [develop, main, master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   public-site:
@@ -15,8 +21,8 @@ jobs:
       run:
         working-directory: web_public
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -45,7 +51,13 @@ jobs:
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
 
   python:
+    name: python (${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # pyproject: requires-python >= 3.12
+        python: ["3.12", "3.13"]
     services:
       postgres:
         # The suite needs PostgreSQL 18 with pgvector (tests/conftest.py).
@@ -63,11 +75,64 @@ jobs:
       # conftest creates throwaway databases on this server and drops them.
       NOTITIA_TEST_DSN: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          python-version: ${{ matrix.python }}
       - name: Install (locked)
         run: uv sync --locked
       - name: Ruff
-        run: uv run ruff check .
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Mypy (strict)
+        run: uv run mypy
       - name: Pytest
         run: uv run pytest -q
+
+  fresh-clone:
+    # A newcomer's path from the README: make setup, make db, make run.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web_public/package-lock.json
+      - name: make setup
+        run: make setup
+      - name: Point .env at the service database
+        run: |
+          sed -i 's|^DATABASE_URL=.*|DATABASE_URL=postgresql://postgres:postgres@localhost:5432/radiant_ledger|' .env
+      - name: make db (twice; the second run must change nothing)
+        run: |
+          make db
+          make db | grep -q "nothing to do"
+      - name: make run, then the desk answers
+        run: |
+          make run > desk.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf -o /dev/null http://127.0.0.1:8000/ && break
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8000/ || { cat desk.log; exit 1; }
+          curl -sf -o /dev/null http://127.0.0.1:8000/fleet || { cat desk.log; exit 1; }

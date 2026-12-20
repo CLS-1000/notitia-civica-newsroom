@@ -61,9 +61,12 @@ def test_archaeology_lidar_runner_requires_survey_areas(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert ENGINE_BY_KEY["trantor_antiquity"].blocker(
-        {"ARCHAEOLOGY_SURVEY_AREAS": str(areas_file)}
-    ) is None
+    assert (
+        ENGINE_BY_KEY["trantor_antiquity"].blocker(
+            {"ARCHAEOLOGY_SURVEY_AREAS": str(areas_file)}
+        )
+        is None
+    )
     adapter = _archaeology_lidar({"ARCHAEOLOGY_SURVEY_AREAS": str(areas_file)})
     assert list(adapter._areas) == ["43.2500,-118.8500"]
 
@@ -90,9 +93,12 @@ def test_esoteric_philosophy_runner_requires_movements(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert ENGINE_BY_KEY["gnosis_mystic"].blocker(
-        {"ESOTERIC_MOVEMENTS_PATH": str(movements_file)}
-    ) is None
+    assert (
+        ENGINE_BY_KEY["gnosis_mystic"].blocker(
+            {"ESOTERIC_MOVEMENTS_PATH": str(movements_file)}
+        )
+        is None
+    )
     adapter = _esoteric_philosophy({"ESOTERIC_MOVEMENTS_PATH": str(movements_file)})
     assert list(adapter._movements) == ["OR:cascadia-study-circle"]
 
@@ -122,12 +128,19 @@ def test_uap_telemetry_runner_requires_reports_and_tle(
         + "\n",
         encoding="utf-8",
     )
+
     def _tle_line(body: str) -> str:
-        total = sum(int(c) if c.isdigit() else (1 if c == "-" else 0) for c in body[:68])
+        total = sum(
+            int(c) if c.isdigit() else (1 if c == "-" else 0) for c in body[:68]
+        )
         return f"{body[:68]}{total % 10}"
 
-    line1 = _tle_line("1 99999U 26001A   26274.20833333  .00000000  00000-0  00000-0 0  999")
-    line2 = _tle_line("2 99999   0.0000   0.0000 0001000   0.0000   0.0000 15.50000000    0")
+    line1 = _tle_line(
+        "1 99999U 26001A   26274.20833333  .00000000  00000-0  00000-0 0  999"
+    )
+    line2 = _tle_line(
+        "2 99999   0.0000   0.0000 0001000   0.0000   0.0000 15.50000000    0"
+    )
     tle_file = tmp_path / "gp.txt"
     tle_file.write_text(f"EQUATORIAL-SAT\n{line1}\n{line2}\n", encoding="utf-8")
 
@@ -196,8 +209,7 @@ def test_ct_mapper_runner_requires_manifest_and_domains(
         ct_subdomain_mapper,
         "fingerprint_sites",
         lambda hosts, transport=None: [
-            ct_subdomain_mapper.SiteFingerprint(h, frozenset(), None, ())
-            for h in hosts
+            ct_subdomain_mapper.SiteFingerprint(h, frozenset(), None, ()) for h in hosts
         ],
     )
     assert isinstance(
@@ -221,3 +233,50 @@ def test_finance_markets_runner_and_domain_family() -> None:
     assert engine.blocker({}) is None
     assert DOMAIN_FAMILIES["financial_markets"] == "Economy"
     assert _finance_markets({}).subject_domain == "financial_markets"
+
+
+def test_ct_mapper_logs_a_shared_adsense_cluster(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    """Two media-styled hosts sharing one AdSense ID log one cluster observation."""
+    from spec1_bridge.adapters import ct_subdomain_mapper
+
+    manifest = tmp_path / "harvest_manifest.jsonl"
+    manifest.write_text(
+        "".join(
+            json.dumps(
+                {
+                    "domain": host,
+                    "retrieved_at_utc": "2026-11-26T10:00:00Z",
+                    "analysis_tier": "rule_based",
+                    "sha256": "b" * 64,
+                    "file": f"blobs/{host}.json",
+                }
+            )
+            + "\n"
+            for host in ("valleyherald.wpengine.com", "ridgegazette.wpengine.com")
+        ),
+        encoding="utf-8",
+    )
+    logged: list[str] = []
+
+    def _fake_write(_conn: Any, **kwargs: Any) -> str:
+        logged.append(kwargs["narrative_label"])
+        return "obs-ct"
+
+    monkeypatch.setattr(ct_subdomain_mapper, "write_observation", _fake_write)
+    monkeypatch.setattr(
+        ct_subdomain_mapper,
+        "fingerprint_sites",
+        lambda hosts, transport=None: [
+            ct_subdomain_mapper.SiteFingerprint(h, frozenset({"pub-1"}), None, ())
+            for h in hosts
+        ],
+    )
+    written, rejected = ct_subdomain_mapper.run_ct_mapper(
+        manifest,
+        object(),
+        watched_apexes=["wpengine.com"],  # type: ignore[arg-type]
+    )
+    assert (written, rejected) == (3, 0)  # two subdomains + one cluster
+    assert "ct_cluster:adsense:pub-1" in logged

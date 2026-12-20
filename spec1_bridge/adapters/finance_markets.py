@@ -52,8 +52,7 @@ TREASURY_DEBT_URL: Final = (
     "v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=30"
 )
 FDIC_FAILURES_URL: Final = (
-    "https://banks.data.fdic.gov/api/failures"
-    "?sort_by=FAILDATE&sort_order=DESC&limit=10"
+    "https://banks.data.fdic.gov/api/failures?sort_by=FAILDATE&sort_order=DESC&limit=10"
 )
 SEC_SUBMISSIONS_BASE: Final = "https://data.sec.gov/submissions"
 SEC_ARCHIVES_BASE: Final = "https://www.sec.gov/Archives/edgar/data"
@@ -116,7 +115,9 @@ def normalize_cik(raw: str | int) -> str:
 def load_watchlist_jsonl(path: Path) -> list[WatchlistEntry]:
     """Load SEC watchlist entries (cik, name, why_watched) from a JSONL file."""
     entries: list[WatchlistEntry] = []
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for lineno, line in enumerate(
+        path.read_text(encoding="utf-8").splitlines(), start=1
+    ):
         stripped = line.strip()
         if not stripped:
             continue
@@ -346,7 +347,9 @@ def parse_form4_xml(xml_text: str) -> dict[str, Any] | None:
     tx_codes: list[str] = []
     for tx in root.findall("nonDerivativeTable/nonDerivativeTransaction"):
         code = _xml_text(tx, "transactionCoding/transactionCode").upper()
-        shares = _float(_xml_text(tx, "transactionAmounts/transactionShares/value")) or 0.0
+        shares = (
+            _float(_xml_text(tx, "transactionAmounts/transactionShares/value")) or 0.0
+        )
         price = _float(
             _xml_text(tx, "transactionAmounts/transactionPricePerShare/value")
         )
@@ -449,9 +452,10 @@ def analyze_cftc_cot(
 
     best: dict[str, Any] | None = None
     for category, idx in (("noncommercial", 1), ("commercial", 2)):
+        series = [(point[0], point[1] if idx == 1 else point[2]) for point in points]
         deltas = [
-            (curr[0], curr[idx] - prev[idx], curr[idx])
-            for prev, curr in itertools.pairwise(points)
+            (curr[0], curr[1] - prev[1], curr[1])
+            for prev, curr in itertools.pairwise(series)
             if curr[0] > prev[0]
         ]
         if not deltas:
@@ -574,9 +578,7 @@ class FinanceMarketsAdapter(BaseAdapter):
         if self._sec_user_agent and self._watchlist:
             for entry in self._watchlist:
                 requests.append(
-                    PollRequest(
-                        f"sec:sub:{entry.cik}", sec_submissions_url(entry.cik)
-                    )
+                    PollRequest(f"sec:sub:{entry.cik}", sec_submissions_url(entry.cik))
                 )
         return requests
 
@@ -660,16 +662,12 @@ class FinanceMarketsAdapter(BaseAdapter):
                 if not sub_rows:
                     continue
                 payload = sub_rows[0]
-                records.extend(
-                    extract_sec_8k_signals(payload, entry, as_of=as_of)
-                )
+                records.extend(extract_sec_8k_signals(payload, entry, as_of=as_of))
                 form4_rows = self._form4_by_cik.get(entry.cik)
                 if form4_rows is None:
                     form4_rows = self._fetch_form4_filings(payload, entry)
                     self._form4_by_cik[entry.cik] = form4_rows
-                records.extend(
-                    analyze_form4_filings(form4_rows, entry, as_of=as_of)
-                )
+                records.extend(analyze_form4_filings(form4_rows, entry, as_of=as_of))
         return records
 
     def enrich_record(self, raw_record: dict[str, Any]) -> dict[str, Any]:
@@ -817,10 +815,9 @@ class FinanceMarketsAdapter(BaseAdapter):
                 [r for r in rows if isinstance(r, dict)],
                 str(artifact.metadata.get("market") or ""),
             )
-            return (
-                signal is not None
-                and signal["report_date"] == artifact.metadata.get("report_date")
-            )
+            return signal is not None and signal[
+                "report_date"
+            ] == artifact.metadata.get("report_date")
 
         if not isinstance(payload, dict):
             return False
@@ -838,7 +835,8 @@ class FinanceMarketsAdapter(BaseAdapter):
             ):
                 if form in ("8-K", "8-K/A") and row_acc == acc:
                     return any(
-                        item in SEC_8K_MATERIAL_ITEMS for item in _parse_items(raw_items)
+                        item in SEC_8K_MATERIAL_ITEMS
+                        for item in _parse_items(raw_items)
                     )
             return False
 
@@ -848,10 +846,9 @@ class FinanceMarketsAdapter(BaseAdapter):
 
         if kind == KIND_TREASURY_DEBT and host == TREASURY_HOST:
             signal = analyze_treasury_debt([r for r in rows if isinstance(r, dict)])
-            return (
-                signal is not None
-                and signal["record_date"] == artifact.metadata.get("record_date")
-            )
+            return signal is not None and signal[
+                "record_date"
+            ] == artifact.metadata.get("record_date")
         if kind == KIND_FDIC_FAILURE and host == FDIC_HOST:
             cert = artifact.metadata.get("cert")
             fail_date = artifact.metadata.get("fail_date")

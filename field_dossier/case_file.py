@@ -478,10 +478,10 @@ def check_case_file(html: str) -> list[str]:
             )
         else:
             problems.append(f"blank left: {where}")
-    found = _EVIDENCE.search(html)
-    if not found:
+    evidence = _EVIDENCE.search(html)
+    if not evidence:
         return [*problems, "evidence list missing: the draft was not made by this tool"]
-    for item in json.loads(found.group(1)):
+    for item in json.loads(evidence.group(1)):
         state = seal_state(item)
         if state != "matches":
             problems.append(

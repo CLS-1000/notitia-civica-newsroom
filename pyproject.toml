@@ -42,6 +42,7 @@ testpaths = ["tests"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+files = ["newsroom", "platform_api", "spec1_bridge", "field_dossier"]
 
 [[tool.mypy.overrides]]
 module = ["scipy.*", "skyfield.*", "swisseph"]

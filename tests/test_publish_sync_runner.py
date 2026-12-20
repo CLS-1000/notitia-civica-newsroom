@@ -11,8 +11,12 @@ from newsroom.penfield_desk.deploy import DeployConfig, DeployRun, Step
 from scripts.run_publish_sync import ensure_live_branch, run_publish_sync
 
 
-def _proc(rc: int = 0, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(args=["git"], returncode=rc, stdout=stdout, stderr=stderr)
+def _proc(
+    rc: int = 0, stdout: str = "", stderr: str = ""
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(
+        args=["git"], returncode=rc, stdout=stdout, stderr=stderr
+    )
 
 
 def test_ensure_live_branch_fixes_wrong_branch_when_clean(tmp_path: Path) -> None:
@@ -67,7 +71,12 @@ def test_run_publish_sync_invokes_deployer(tmp_path: Path) -> None:
             self.current = DeployRun(
                 started_at="2026-11-27T00:00:00Z",
                 finished_at="2026-11-27T00:00:05Z",
-                steps=[Step("Export", "ok"), Step("Build", "ok"), Step("Copy", "ok"), Step("Publish", "ok")],
+                steps=[
+                    Step("Export", "ok"),
+                    Step("Build", "ok"),
+                    Step("Copy", "ok"),
+                    Step("Publish", "ok"),
+                ],
             )
             return True
 

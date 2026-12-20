@@ -155,24 +155,21 @@ Which settings each engine needs is listed in `.env.example`. Input file formats
 [Ollama](https://ollama.com/) server, and an Anthropic API key for drafting.
 
 ```bash
-# 1. Install Python and website dependencies
-uv sync
-(cd web_public && npm ci)
+# 1. Install Python (locked) and website dependencies; creates .env from .env.example
+make setup
 
-# 2. Settings: copy the example and fill in what you use (blank = that part stays off)
-cp .env.example .env
-# The desk reads settings from the environment, not from .env itself, so export the
-# non-blank ones in the same terminal before running anything below
-set -a; source .env; set +a
-# The desk's database comes from DATABASE_URL (RADIANT_DSN is not used by the desk)
-export DATABASE_URL="dbname=radiant_ledger"
+# 2. Settings: fill in what you use in .env (blank = that part stays off).
+#    The desk's database is DATABASE_URL. make loads .env for every command.
 
-# 3. Create the database tables
-for f in migrations/*.sql; do psql -d radiant_ledger -f "$f"; done
+# 3. Create the ledger database and its tables (once; it stops if they exist)
+make db
 
 # 4. Open the desk at http://127.0.0.1:8000
-uv run python -m newsroom.penfield_desk.app
+make run
 ```
+
+Running a command by hand instead of through `make`? Load the settings in that
+terminal first with `set -a; source .env; set +a`.
 
 No API key? The desk still drafts: it writes the exact request to a file, you give it
 to Claude by hand, save the reply next to it, and click Draft again. The reply faces
@@ -254,16 +251,21 @@ tests/             the test suite
 ## [Tests]
 
 ```bash
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
+make check   # ruff, mypy strict, pytest
+make test    # pytest only
 ```
 
-The tests start a temporary PostgreSQL database, so they need the PostgreSQL 18 server
-and pgvector. If pgvector isn't installed system-wide, run
-`scripts/bootstrap_test_pgvector.sh` once, or set `NOTITIA_TEST_DSN` to a server that
-has it. CI (`.github/workflows/ci_gates.yml`) runs the Python suite and the website
+The tests start a temporary PostgreSQL 18 cluster for the run, so they need the
+PostgreSQL 18 server binaries (`NOTITIA_PG_BIN` if they aren't in
+`/usr/lib/postgresql/18/bin`) and pgvector, and must run as a normal user, not root.
+If pgvector isn't installed system-wide, run `scripts/bootstrap_test_pgvector.sh`
+once. Or set `NOTITIA_TEST_DSN` to a UTF8 server that has pgvector; the tests create
+and drop their own databases there.
+
+CI (`.github/workflows/ci_gates.yml`) runs ruff, mypy and the suite on Python 3.12 and
+3.13, a fresh-clone install (`make setup`, `make db`, `make run`), and the website
 checks: style lint, type check, color contrast, builds, link check, the 80 KB page
-budget, and accessibility (pa11y).
+budget, and accessibility (pa11y). CodeQL and a secret scan run alongside.
 
 ---
 
@@ -271,7 +273,8 @@ budget, and accessibility (pa11y).
 
 Work happens on `claude/*`, `agent/*` or `gemini/*` branches and lands through a pull
 request into `develop`. Nothing is pushed straight to `develop` or `main`. Issues and
-data corrections are welcome; outside pull requests are not accepted.
+data corrections are welcome; outside pull requests are not accepted. Details:
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---
 

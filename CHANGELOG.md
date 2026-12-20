@@ -1,0 +1,45 @@
+# [Changelog]
+
+Notable changes to the newsroom. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+`pyproject.toml`. There are no tagged releases yet.
+
+## [Unreleased]
+
+### [Added]
+- `Makefile` with `setup`, `db`, `run`, `api`, `test`, `lint`, `typecheck`, `check`,
+  `site`, `demo`, `format` and `secrets`.
+- `scripts/setup_db.py`: creates the ledger from `DATABASE_URL` and applies the
+  migrations once.
+- CI: mypy strict, Python 3.12 and 3.13, a fresh-clone install job, runs on `develop`.
+- CodeQL, a detect-secrets scan with `.secrets.baseline`, and Dependabot for Python.
+- `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` (all rights reserved), issue and pull
+  request templates, `CODEOWNERS`, `.editorconfig` and pre-commit hooks (ruff, secret
+  scan, whitespace, YAML/TOML/JSON, private keys). CI checks `ruff format`.
+
+### [Changed]
+- `.env.example` names `DATABASE_URL`, which the desk reads; `RADIANT_DSN` is an
+  optional override for `platform_api`. `run_publish_sync.py` reads `DATABASE_URL`
+  first.
+- `run_pdx1_intake.sh` finds the repository from its own location (`NC_REPO_DIR`
+  overrides) instead of a fixed home-directory path.
+- GitHub Actions pinned to commit SHAs. Dependabot skips TypeScript major versions
+  until `@astrojs/check` supports 7.
+- README rewritten from the code.
+
+### [Fixed]
+- The CT subdomain mapper crashed (`AttributeError: kind`) whenever look-alike media
+  sites formed a cluster.
+- mypy strict errors in `finance_markets`, `gatepost_importer` and `case_file`.
+- Test setup now says why it failed when `initdb` refuses to run as root or the test
+  server isn't UTF8.
+
+### [Security]
+- `npm audit fix` in `web_public` (non-breaking): 1 high and 10 moderate advisories
+  reduced to 9 moderate.
+
+## [0.1.0]
+
+The newsroom as built through pull request #96 (2026-12-17): intake and triage,
+custody, publication gates, human sign-off, the Penfield Desk, Field Dossier,
+`platform_api` and the public site.
