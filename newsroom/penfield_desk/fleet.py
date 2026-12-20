@@ -32,11 +32,17 @@ Group = Literal["engine", "importer", "adapter"]
 
 @dataclass(frozen=True, slots=True)
 class RunOutcome:
-    """What one harvest did: leads written, leads rejected by triage, errors."""
+    """What one harvest did: leads written, rejected, sent to research, errors.
+
+    research counts leads that failed only for want of a primary source and went
+    to research_leads instead of being dropped (spec-1, lead_hunter, and
+    threat-signal-console importers).
+    """
 
     written: int
     rejected: int
     errors: tuple[str, ...] = ()
+    research: int = 0
 
 
 Runner = Callable[[psycopg.Connection[Any]], RunOutcome]
@@ -74,7 +80,11 @@ class Engine:
 
 
 def _report(report: Any) -> RunOutcome:
-    return RunOutcome(len(report.written), len(report.rejected))
+    return RunOutcome(
+        len(report.written),
+        len(report.rejected),
+        research=len(report.research),
+    )
 
 
 def _enricher() -> Any:
@@ -539,6 +549,8 @@ FAMILIES: Final = (
     "Disinfo",
     "Travel",
     "Nature",
+    "Investigations",
+    "Cyber",
 )
 
 
@@ -562,6 +574,8 @@ class RunRecord:
     written: int = 0
     rejected: int = 0
     errors: list[str] = field(default_factory=list)
+    # Older log lines have no research count; they read as zero.
+    research: int = 0
 
 
 def _now() -> str:
@@ -633,6 +647,7 @@ class Fleet:
                 outcome.written,
                 outcome.rejected,
                 list(outcome.errors[:5]),
+                outcome.research,
             )
         except Exception as error:  # noqa: BLE001 - every failure must be logged
             last = traceback.format_exception_only(error)[-1].strip()
@@ -692,7 +707,11 @@ def card(
 ) -> dict[str, Any]:
     run = fleet.last_runs().get(engine.key)
     stats = counts.get(engine.key, {})
-    total = (run.written + run.rejected) if run else 0
+    # Pass rate is written over every lead the run screened. Leads sent to the
+    # research queue count as screened but not passed: they never reached
+    # triage_records. The card names them separately so they aren't mistaken
+    # for rejections.
+    total = (run.written + run.rejected + run.research) if run else 0
     if fleet.is_active(engine.key):
         status = "ACTIVE"
     elif run is not None and run.status == "error":
@@ -707,6 +726,7 @@ def card(
         "last_poll": run.finished_at if run else None,
         "latest_lead": latest.isoformat(timespec="seconds") if latest else None,
         "pass_rate": (f"{100 * run.written / total:.0f}%" if run and total else None),
+        "screened": total,
         "run": run,
         "blocker": fleet.blocker(engine),
     }
