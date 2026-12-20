@@ -26,6 +26,12 @@ Notable changes to the newsroom. The format follows
 - GitHub Actions pinned to commit SHAs. Dependabot skips TypeScript major versions
   until `@astrojs/check` supports 7.
 - README rewritten from the code.
+- Source diversity gate: a [Fact Brief] whose every citation is a Tier 1 primary
+  record no longer has to keep any one source role under 60%. Each source still needs
+  a role. Before this, a story built from several official records could never be
+  signed, because their honest roles are all the same. A one-record [Fact Brief] still
+  passes as before; [Analysis], [Deep Explainer] and [Investigation] keep the limit,
+  and so does a [Fact Brief] that cites anything below Tier 1.
 
 ### [Fixed]
 - Penfield Desk Triage Queue: the Domain filter now offers Investigations (lead_hunter)
