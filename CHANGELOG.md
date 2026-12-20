@@ -28,6 +28,11 @@ Notable changes to the newsroom. The format follows
 - README rewritten from the code.
 
 ### [Fixed]
+- Penfield Desk Triage Queue: the Domain filter now offers Investigations (lead_hunter)
+  and Cyber (threat-signal-console), so their leads can be filtered.
+- Penfield Desk Fleet Control: a run's leads that went to the research queue are
+  recorded in the run log and counted in the triage pass rate as screened but not
+  passed; the card names them separately ("1 to research").
 - The CT subdomain mapper crashed (`AttributeError: kind`) whenever look-alike media
   sites formed a cluster.
 - mypy strict errors in `finance_markets`, `gatepost_importer` and `case_file`.

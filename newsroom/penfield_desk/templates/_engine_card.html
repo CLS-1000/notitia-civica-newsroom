@@ -9,7 +9,7 @@
   <dl class="stats">
     <dt>Last poll</dt><dd>{{ c.last_poll or "—" }}</dd>
     <dt>Leads produced</dt><dd>{{ c.leads }}{% if e.ledger == "telemetry" %} <span class="muted">observations</span>{% endif %}</dd>
-    <dt>Triage pass rate</dt><dd>{{ c.pass_rate or "—" }}{% if c.run and c.run.status == "ok" %} <span class="muted">({{ c.run.written }}/{{ c.run.written + c.run.rejected }} last run)</span>{% endif %}</dd>
+    <dt>Triage pass rate</dt><dd>{{ c.pass_rate or "—" }}{% if c.run and c.run.status == "ok" %} <span class="muted">({{ c.run.written }}/{{ c.screened }} last run{% if c.run.research %}, {{ c.run.research }} to research{% endif %})</span>{% endif %}</dd>
     <dt>Newest lead</dt><dd>{{ c.latest_lead or "—" }}</dd>
   </dl>
   {% if c.status == "ERROR" and c.run %}<p class="err">{{ c.run.errors | join("; ") }}</p>{% endif %}
