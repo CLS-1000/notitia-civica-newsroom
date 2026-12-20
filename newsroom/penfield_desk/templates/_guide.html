@@ -1,0 +1,86 @@
+<div class="guide-head">
+  <h1>[Guide]</h1>
+  <button type="button" class="secondary" data-close-modal>Close</button>
+</div>
+<p class="muted guide-note">Read-only. This panel never signs, publishes or changes a record.</p>
+
+<section class="guide-section" aria-labelledby="guide-where">
+  <h2 id="guide-where">[Where Stories Are]</h2>
+  {% if not guide.db_ok %}
+  <p class="guide-warn">The desk database is offline, so stories can't be counted right now.</p>
+  {% else %}
+  <ol class="guide-stages">
+    {% for stage in stages %}
+    <li class="guide-stage">
+      <span class="guide-stage-name">{{ stage_labels[stage] }}</span>
+      <b class="guide-count" data-stage="{{ stage }}">{{ guide.counts[stage] }}</b>
+      {% if guide.stuck[stage] %}
+      <ul class="guide-stuck">
+        {% for item in guide.stuck[stage] %}
+        <li><a href="{% if stage in ('signed', 'exported') %}/publish{% else %}/?article={{ item.slug }}{% endif %}">{{ item.headline or item.slug }}</a>
+          <span class="guide-reason reason-{{ item.reason }}">{{ reason_labels[item.reason] }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if guide.research_stuck %}
+  <p class="guide-before">Stuck before a draft: <a href="/triage/research"><b>{{ guide.research_stuck }}</b> {{ "lead" if guide.research_stuck == 1 else "leads" }}</a>
+    <span class="guide-reason reason-needs_primary_source">{{ reason_labels["needs_primary_source"] }}</span></p>
+  {% endif %}
+  {% if not guide.live_known %}
+  <p class="guide-warn">The live site checkout couldn't be read, so no story is counted as [Live on Site] yet.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="guide-section" aria-labelledby="guide-next">
+  <h2 id="guide-next">[What To Do Next]</h2>
+  {% if guide.todo %}
+  <ul class="guide-todo">
+    {% for item in guide.todo %}
+    <li><span class="guide-kind">{{ item.kind }}</span> <a href="{{ item.href }}">{{ item.text }}</a>
+      {% if item.since %}<span class="muted">{{ item.since.strftime("%b %-d") }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing is waiting on you.</p>
+  {% endif %}
+</section>
+
+<section class="guide-section" aria-labelledby="guide-how">
+  <h2 id="guide-how">[How Publishing Works]</h2>
+  <ol class="guide-steps">
+    <li><b>[Harvest]</b> The engines on [Fleet Control] collect public records and seal an exact copy of each source, so anyone can check it later.</li>
+    <li><b>[Triage]</b> Every record passes four checks: not a duplicate, a trustworthy source, corroborated, and recent. Records that pass become leads on the [Triage Queue]. Leads with only secondary sources go to the research queue until you find a primary source.</li>
+    <li><b>[Draft]</b> You start a draft from a lead or a story candidate. Until it is signed, a draft is rule_based: nothing about it is confirmed, and it can't be published.</li>
+    <li><b>[Gates]</b> The desk checks the draft as you write: every claim cites a sealed source, quotes match their source word for word, the source mix is sound, the language is neutral, private information stays out, open questions are disclosed, and anyone the story makes an allegation against has had a chance to reply. When every gate passes, the story is [Sign-Ready].</li>
+    <li><b>[Sign-Off]</b> Only you can sign. You tick the human checks and add your name, and the desk seals the text, its sources and your signature together. Signing is what publishes the story in the desk's records. The database itself refuses to publish anything unsigned.</li>
+    <li><b>[Export]</b> [Publish &amp; Deploy] exports signed stories, and nothing else, for the public site.</li>
+    <li><b>[Live on Site]</b> The same run builds the site, checks its links, and pushes it to the public Notitia Civica site. A story is live once that push has landed.</li>
+    <li><b>[Corrections]</b> A signed story is never edited. Fixes are added as corrections, which publish alongside it.</li>
+  </ol>
+</section>
+
+<section class="guide-section" aria-labelledby="guide-controls">
+  <h2 id="guide-controls">[Desk Controls]</h2>
+  <dl class="guide-controls">
+    <dt>[Fleet Control]</dt>
+    <dd>One card per engine, with what it covers and when it last ran. <b>Run Harvest Now</b> starts that engine and seals what it collects. It never drafts or publishes anything.</dd>
+    <dt>[Triage Queue]</dt>
+    <dd>Leads that passed triage, newest first. Filters narrow the list. Opening a lead shows its sources and why it passed, and <b>Draft on desk</b> starts a draft from it. The research queue holds leads that need a primary source. <b>Dismiss</b> sets one aside, but it stays on record.</dd>
+    <dt>[Candidates]</dt>
+    <dd>Story ideas built from two or more records. <b>Promote to Desk</b> lets you draft one. Hold and kill set it aside. A candidate is never published by itself.</dd>
+    <dt>[Editorial Desk]</dt>
+    <dd>Leads on the left, your draft in the middle, gates and sign-off on the right. The gates update as you type. <b>Save draft</b> keeps your text. <b>Log right of reply</b> records who you asked and what they said. Sign-off is enabled only when every gate passes and every human check is ticked. <b>Hold</b> and <b>Release hold</b> pause or resume a draft. <b>Record correction</b> adds a correction to a signed story.</dd>
+    <dt>[Evidence Vault]</dt>
+    <dd>Every sealed source, searchable, with the exact stored copy and its fingerprint.</dd>
+    <dt>[Publish &amp; Deploy]</dt>
+    <dd>Lists the signed stories. <b>Build &amp; Sync to Public Site</b> runs the steps in order (check signatures, export, build, copy, push) and stops at the first failure, so a broken build never reaches the site.</dd>
+    <dt>[Field Dossiers]</dt>
+    <dd>One beat per day. Review the edition, then <b>Sign &amp; publish edition</b>. Signed editions go to the reader service, not to the public site.</dd>
+    <dt>[Guide]</dt>
+    <dd>This panel. It reads the desk and changes nothing.</dd>
+  </dl>
+</section>

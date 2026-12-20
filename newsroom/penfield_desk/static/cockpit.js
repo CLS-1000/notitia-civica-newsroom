@@ -3,6 +3,12 @@
   "use strict";
 
   document.addEventListener("htmx:afterSwap", function (event) {
+    if (event.detail.target.id === "guide-body") {
+      const panel = document.getElementById("guide-panel");
+      if (panel && !panel.open) {
+        panel.showModal();
+      }
+    }
     if (event.detail.target.id === "raw-body") {
       const modal = document.getElementById("raw-modal");
       if (modal && !modal.open) {

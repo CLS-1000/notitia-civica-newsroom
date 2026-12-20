@@ -201,3 +201,26 @@ pre.bytes { max-height: 55vh; overflow: auto; padding: var(--pf-space-3); backgr
 .candidates .notice { padding: var(--pf-space-2); border-left: 3px solid var(--pf-accent); background: var(--pf-bg-raised); }
 .candidates a.button.publish, .receipt a.button { display: inline-block; padding: 2px 10px; border-radius: var(--pf-radius); background: var(--nc-brand-orange-dark); color: var(--nc-on-fill); font-weight: 600; text-decoration: none; }
 .candidate-row .actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-1); }
+
+/* [Guide] panel: a read-only slide-over opened from the app bar. */
+.guide-open { border: 1px solid var(--nc-brand-orange); color: var(--pf-text); background: transparent; cursor: pointer; font: inherit; }
+.guide-panel { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(560px, 100vw); padding: var(--pf-space-4); border: 0; border-left: 3px solid var(--nc-brand-orange); background: var(--pf-bg-pane); color: var(--pf-text); overflow-y: auto; }
+.guide-panel::backdrop { background: rgb(0 0 0 / 0.45); }
+.guide-head { display: flex; align-items: center; justify-content: space-between; }
+.guide-head h1 { font-size: 15px; margin: 0; }
+.guide-note { margin: var(--pf-space-1) 0 var(--pf-space-3); }
+.guide-section { border-top: 1px solid var(--pf-border); padding-top: var(--pf-space-3); margin-top: var(--pf-space-3); }
+.guide-section h2 { font-size: 13px; color: var(--pf-accent); margin: 0 0 var(--pf-space-2); }
+.guide-stages, .guide-stuck, .guide-todo { list-style: none; margin: 0; padding: 0; }
+.guide-stage { display: grid; grid-template-columns: 1fr auto; gap: var(--pf-space-1) var(--pf-space-2); padding: var(--pf-space-1) 0; border-bottom: 1px dotted var(--pf-border); }
+.guide-count { font-variant-numeric: tabular-nums; }
+.guide-stuck { grid-column: 1 / -1; padding-left: var(--pf-space-3); }
+.guide-stuck li, .guide-todo li { padding: 2px 0; }
+.guide-reason { margin-left: var(--pf-space-2); padding: 0 var(--pf-space-1); border: 1px solid var(--pf-warn); border-radius: var(--pf-radius); color: var(--pf-warn); font-size: 11px; }
+.guide-reason.reason-sync_failed { border-color: var(--pf-fail); color: var(--pf-fail); }
+.guide-kind { color: var(--pf-accent); font-family: var(--pf-font-mono); font-size: 11px; }
+.guide-warn { color: var(--pf-warn); }
+.guide-steps { padding-left: var(--pf-space-4); }
+.guide-steps li { margin-bottom: var(--pf-space-2); }
+.guide-controls dt { color: var(--pf-text); font-weight: 600; margin-top: var(--pf-space-2); }
+.guide-controls dd { margin: 2px 0 0; color: var(--pf-text-muted); }
