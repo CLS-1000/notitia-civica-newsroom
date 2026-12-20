@@ -65,6 +65,91 @@ def records_by_number(candidate: dict[str, Any]) -> list[dict[str, Any]]:
     return groups
 
 
+def sources_for(conn: psycopg.Connection[Any], ids: list[str]) -> list[dict[str, Any]]:
+    with conn.cursor(row_factory=dict_row) as cursor:
+        return cursor.execute(
+            """
+            SELECT source_id, url, domain, tier::text AS tier, raw_sha256,
+                   archive_path, retrieved_at
+            FROM source_registry WHERE source_id = ANY(%s) ORDER BY source_id
+            """,
+            (ids,),
+        ).fetchall()
+
+
+class CandidateDraftRefused(Exception):
+    """The candidate cannot be drafted as it stands."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def draft_candidate(
+    conn: psycopg.Connection[Any],
+    candidate: dict[str, Any],
+    drafter: ClaudeDrafter,
+    presentation_path: Path,
+) -> str:
+    """Draft a promoted candidate onto the desk and return the article's slug.
+
+    The desk's Draft button and the drafting agent both come through here. A
+    candidate that already has a draft returns that draft. A drafter failure
+    raises DraftError and writes nothing.
+    """
+    if candidate["article_slug"]:
+        return str(candidate["article_slug"])
+    if candidate["decision"] != "promoted":
+        raise CandidateDraftRefused(409, "promote the candidate before drafting it")
+    candidate_id = candidate["candidate_id"]
+    sources = sources_for(conn, list(candidate["source_ids"]))
+    if {s["source_id"] for s in sources} != set(candidate["source_ids"]):
+        raise CandidateDraftRefused(
+            409, "a source of this candidate is not in the ledger"
+        )
+    draft_sources = drafting.draft_sources(candidate, sources)
+    result = drafter.draft(drafting.lead_prompt(candidate), draft_sources)
+
+    slug = _slug_for(result.headline, candidate_id)
+    badge = "FACT BRIEF" if len(sources) == 1 else "ANALYSIS"
+    with conn.transaction():
+        row = conn.execute(
+            """
+            INSERT INTO articles
+                (slug, section, badge_type, headline, deck, body_markdown,
+                 source_ids, verified_claims, uncertainty_disclosures,
+                 public_question, public_interest_reason)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING article_id
+            """,
+            (
+                slug,
+                drafting.BUILDER_SECTIONS.get(
+                    candidate["builder"], candidate["builder"]
+                ),
+                badge,
+                result.headline,
+                result.deck,
+                result.body_markdown,
+                [s.source_id for s in draft_sources],
+                Jsonb([claim.model_dump() for claim in result.verified_claims]),
+                Jsonb(
+                    drafting.merged_disclosures(
+                        candidate, result.uncertainty_disclosures
+                    )
+                ),
+                drafting.public_question(candidate),
+                candidate["why_news"],
+            ),
+        ).fetchone()
+        assert row is not None
+        store.link_article(conn, candidate_id, row[0])
+    save_presentation_entry(
+        presentation_path, slug, drafting.presentation_entry(candidate)
+    )
+    return slug
+
+
 def register(
     app: FastAPI,
     templates: Jinja2Templates,
@@ -83,19 +168,6 @@ def register(
 
     def connect() -> psycopg.Connection[Any]:
         return psycopg.connect(app.state.dsn, autocommit=True)
-
-    def sources_for(
-        conn: psycopg.Connection[Any], ids: list[str]
-    ) -> list[dict[str, Any]]:
-        with conn.cursor(row_factory=dict_row) as cursor:
-            return cursor.execute(
-                """
-                SELECT source_id, url, domain, tier::text AS tier, raw_sha256,
-                       archive_path, retrieved_at
-                FROM source_registry WHERE source_id = ANY(%s) ORDER BY source_id
-                """,
-                (ids,),
-            ).fetchall()
 
     def rows_context(show_killed: bool, notice: str = "") -> dict[str, Any]:
         with connect() as conn:
@@ -160,60 +232,14 @@ def register(
             candidate = store.get_candidate(conn, candidate_id)
             if candidate is None:
                 raise HTTPException(404, "no such candidate")
-            if candidate["article_slug"]:
-                return _go_to(candidate["article_slug"])
-            if candidate["decision"] != "promoted":
-                raise HTTPException(409, "promote the candidate before drafting it")
-            sources = sources_for(conn, list(candidate["source_ids"]))
-            if {s["source_id"] for s in sources} != set(candidate["source_ids"]):
-                raise HTTPException(
-                    409, "a source of this candidate is not in the ledger"
-                )
-            draft_sources = drafting.draft_sources(candidate, sources)
             try:
-                result = drafter_factory().draft(
-                    drafting.lead_prompt(candidate), draft_sources
+                slug = draft_candidate(
+                    conn, candidate, drafter_factory(), presentation_path
                 )
+            except CandidateDraftRefused as refusal:
+                raise HTTPException(refusal.status, str(refusal)) from refusal
             except DraftError as error:
                 raise HTTPException(502, str(error)) from error
-
-            slug = _slug_for(result.headline, candidate_id)
-            badge = "FACT BRIEF" if len(sources) == 1 else "ANALYSIS"
-            with conn.transaction():
-                row = conn.execute(
-                    """
-                    INSERT INTO articles
-                        (slug, section, badge_type, headline, deck, body_markdown,
-                         source_ids, verified_claims, uncertainty_disclosures,
-                         public_question, public_interest_reason)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING article_id
-                    """,
-                    (
-                        slug,
-                        drafting.BUILDER_SECTIONS.get(
-                            candidate["builder"], candidate["builder"]
-                        ),
-                        badge,
-                        result.headline,
-                        result.deck,
-                        result.body_markdown,
-                        [s.source_id for s in draft_sources],
-                        Jsonb([claim.model_dump() for claim in result.verified_claims]),
-                        Jsonb(
-                            drafting.merged_disclosures(
-                                candidate, result.uncertainty_disclosures
-                            )
-                        ),
-                        drafting.public_question(candidate),
-                        candidate["why_news"],
-                    ),
-                ).fetchone()
-                assert row is not None
-                store.link_article(conn, candidate_id, row[0])
-        save_presentation_entry(
-            presentation_path, slug, drafting.presentation_entry(candidate)
-        )
         return _go_to(slug)
 
     def _go_to(slug: str) -> Response:

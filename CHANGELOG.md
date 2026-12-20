@@ -7,6 +7,17 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- Penfield Desk drafting agent (`make drafts`, `python -m newsroom.penfield_desk.drafting_agent`):
+  drafts reports and editorials in batches from triage leads that have none, highest
+  anomaly score first, and reports from promoted story candidates (`--candidates`).
+  It uses the desk's own drafter and insert, so every draft is an unsigned `drafting`
+  article; it never signs or publishes. With no API key it writes hand-mode prompts
+  and drafts each once its reply is saved; `--limit` caps how many prompts wait at once.
+- [Editorial] story type (badge `EDITORIAL`) with its own gate: the headline starts with
+  "Editorial:", one paragraph starts with "Steelman:", and only Tier 1 and Tier 2 sources
+  may be cited. A records-only editorial needs a role for each source but has no 60%
+  role limit. The drafter has an editorial prompt; hand-mode editorial prompts are named
+  `editorial-<id>.prompt.md`.
 - `Makefile` with `setup`, `db`, `run`, `api`, `test`, `lint`, `typecheck`, `check`,
   `site`, `demo`, `format` and `secrets`.
 - `scripts/setup_db.py`: creates the ledger from `DATABASE_URL` and applies the

@@ -6,7 +6,6 @@ and Origin checks stop other websites reaching it through the editor's browser.
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 import uuid
@@ -30,9 +29,11 @@ from newsroom.dors_venabili.gatekeeper import (
     REPLY_CONTACT_METHODS,
     REPLY_STATUSES,
     REPLY_SUBJECT_TYPES,
+    STEELMAN_LEAD,
     GateResult,
     extract_citations,
     has_reply_record,
+    is_steelman,
     normalize_text,
     run_all_gates,
     source_review_warnings,
@@ -54,12 +55,8 @@ from newsroom.harlan_eternity.signoff import (
     sign_and_promote_article,
 )
 from newsroom.penfield_desk import candidates as candidates_tab
-from newsroom.penfield_desk import cockpit, dossier_desk, guide
-from newsroom.penfield_desk.claude_drafter import (
-    ClaudeDrafter,
-    DraftError,
-    DraftSource,
-)
+from newsroom.penfield_desk import cockpit, dossier_desk, guide, lead_drafts
+from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
 from newsroom.penfield_desk.cockpit import (
     SERIES_CODES,
     SERIES_OPTIONS,
@@ -96,7 +93,13 @@ SOURCE_ROLES: Final = (
     "industry",
     "advocacy",
 )
-BADGES: Final = ("ANALYSIS", "FACT BRIEF", "DEEP EXPLAINER", "INVESTIGATION")
+BADGES: Final = (
+    "ANALYSIS",
+    "FACT BRIEF",
+    "DEEP EXPLAINER",
+    "INVESTIGATION",
+    "EDITORIAL",
+)
 EDITABLE_STATUSES: Final = (
     "harvested",
     "triaged",
@@ -217,17 +220,12 @@ def _preview_paragraphs(
     return results
 
 
-_STEELMAN: Final = re.compile(
-    r"^\s*(?:\*\*steelman:\*\*|\*\*steelman\*\*:|steelman:)\s*", re.IGNORECASE
-)
-
-
 def steelman_paragraphs(body: str) -> list[str]:
     """Paragraphs the editor marked as the strongest opposing case."""
     return [
-        _STEELMAN.sub("", paragraph, count=1).strip()
+        STEELMAN_LEAD.sub("", paragraph, count=1).strip()
         for paragraph in split_paragraphs(body)
-        if _STEELMAN.match(paragraph)
+        if is_steelman(paragraph)
     ]
 
 
@@ -312,12 +310,6 @@ def presentation_from_form(form: dict[str, Any]) -> dict[str, Any] | None:
 
 def checks_from_form(form: dict[str, Any]) -> dict[str, bool]:
     return {name: form.get(f"check__{name}") == "on" for name in REQUIRED_CHECKS}
-
-
-def _slug_for(headline: str, record_id: str) -> str:
-    stem = re.sub(r"[^a-z0-9]+", "-", headline.lower()).strip("-")[:60].strip("-")
-    digest = hashlib.sha256(record_id.encode()).hexdigest()[:8]
-    return f"{stem or 'draft'}-{digest}"
 
 
 def create_app(
@@ -604,51 +596,20 @@ def create_app(
         record_id: uuid.UUID,
         conn: DbConn,
     ) -> Response:
-        with conn.cursor(row_factory=dict_row) as cursor:
-            lead = cursor.execute(
-                "SELECT * FROM triage_records WHERE record_id = %s", (record_id,)
-            ).fetchone()
-            if lead is None:
-                raise HTTPException(404, "no such lead")
-            existing = cursor.execute(
-                "SELECT slug FROM articles WHERE triage_record_id = %s", (record_id,)
-            ).fetchone()
+        lead = lead_drafts.fetch_lead(conn, record_id)
+        if lead is None:
+            raise HTTPException(404, "no such lead")
+        existing = lead_drafts.existing_report(conn, record_id)
         if existing is not None:
-            return _go_to(existing["slug"])
+            return _go_to(existing)
 
-        sources = [
-            DraftSource(item["source_id"], item["tier"], item["url"], item["text"])
-            for item in fetch_sources(conn, lead["source_ids"])
-        ]
+        sources = lead_drafts.lead_sources(conn, lead["source_ids"])
         try:
             draft = drafter_factory().draft(lead["paste_ready_prompt"], sources)
         except DraftError as error:
             raise HTTPException(502, str(error)) from error
 
-        slug = _slug_for(draft.headline, str(record_id))
-        conn.execute(
-            """
-            INSERT INTO articles
-                (slug, section, badge_type, headline, deck, body_markdown,
-                 triage_record_id, source_ids, verified_claims,
-                 uncertainty_disclosures, public_question, public_interest_reason)
-            VALUES (%s, %s, 'ANALYSIS', %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                slug,
-                lead["subject_domain"],
-                draft.headline,
-                draft.deck,
-                draft.body_markdown,
-                record_id,
-                [source.source_id for source in sources],
-                Jsonb([claim.model_dump() for claim in draft.verified_claims]),
-                Jsonb(draft.uncertainty_disclosures),
-                lead["public_question"],
-                lead["public_interest_reason"],
-            ),
-        )
-        return _go_to(slug)
+        return _go_to(lead_drafts.insert_report(conn, lead, sources, draft))
 
     def _go_to(slug: str) -> Response:
         return RedirectResponse(

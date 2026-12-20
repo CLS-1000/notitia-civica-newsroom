@@ -48,3 +48,17 @@ Nothing auto-publishes. No rule-based output is published as reporting.
 - **Name people as the public record names them.** Campaign-finance stories keep individual contributor names as filed. They never include home addresses; the PDC query the builder seals has no address columns.
 - **Disclose the method.** Each candidate's method notes and caveats (definitions, exclusions, the baseline used, known gaps) go into the article's uncertainty disclosures, where the editor keeps or rewrites them.
 - **Stay nonpartisan.** Rankings and comparisons cover the whole dataset, with the same rule applied to every party, committee and race.
+
+## [Editorials]
+
+An editorial is the paper's own argued view on a public question. It is analysis with a position, so it follows every rule above, goes through the same desk and gates, and runs only with the editor's sign-off. It carries the **EDITORIAL** badge, and four more rules apply. The editorial gate checks the first three, so any of them blocks sign-off:
+
+- **Labeled as opinion.** The headline starts with "Editorial:", so readers know it is opinion wherever the headline appears.
+- **Argued from records.** Every paragraph cites a source, arguments included, and every cited source is Tier 1 or Tier 2. An editorial whose every source is a Tier 1 record needs a role for each source, but no single role is limited to 60%, because its records are all government records and its balance comes from the next rule.
+- **The other side's best case.** One paragraph starts with "Steelman:" and makes the strongest case against the editorial's view, with citations.
+- **No new accusations, no endorsements.** An editorial argues about policy, process and the use of public money and power. It makes no claim of crime, wrongdoing or motive that the records do not state, and it endorses or opposes no candidate or party. Adverse terms in the body still require a logged right-of-reply request, as for any article.
+
+## [The Drafting Agent]
+
+`newsroom/penfield_desk/drafting_agent.py` (`make drafts`) drafts reports and editorials in batches from leads that have none yet, highest anomaly score first, and reports from story candidates the editor promoted. It uses the desk's own drafter and insert, so its drafts are ordinary `drafting`, `rule_based` articles. It never signs, approves, exports or publishes, and it never drafts from research leads, which have no primary source. Without an API key it writes hand-mode prompts to `data/manual_drafts` and drafts each one once its reply is saved beside it.
+

@@ -186,6 +186,13 @@ uv run python -m spec1_bridge.mycroft_triage --help
 # Story candidates and the weekly World State Brief
 uv run python -m newsroom.story_builder wsb --days 7
 
+# Drafting agent: report and editorial drafts from undrafted leads, best first.
+# It drafts only; every draft waits on the desk for your review and signature.
+make drafts                       # 5 reports
+make drafts KIND=both LIMIT=10    # 10 reports and 10 editorials
+make drafts ARGS="--candidates"   # also reports from candidates you promoted
+make drafts ARGS="--dry-run"      # list what it would draft
+
 # Field Dossiers: one beat, or all six
 uv run python scripts/run_field_dossiers.py --beat geology_mining
 uv run python scripts/run_field_dossiers.py --all
