@@ -23,6 +23,11 @@ Steps, each stopping the run if it fails:
    to publish if any copied path matches the checkout's .gitignore, so ignored
    working files (owc/, intake/raw/private/ and the like) cannot be published.
    Files that are tracked but now ignored are listed as a warning.
+
+Every finished run adds one row to deploy_log (migrations/012_deploy_log.sql):
+its times, result, the signed articles it set out to publish and a short error.
+The [Guide] reads that table, so a failed deploy is still known after a restart.
+Writing the row never changes the run's result.
 """
 
 from __future__ import annotations
@@ -52,6 +57,8 @@ PUBLIC_URL: Final = "https://cls-1000.github.io/notitia-civica-ux/"
 LIVE_REPO: Final = "cls-1000/notitia-civica-ux"
 LIVE_BRANCH: Final = "main"
 STEP_NAMES: Final = ("Export", "Build", "Copy", "Publish")
+#: deploy_log.error holds at most this many characters.
+ERROR_LIMIT: Final = 500
 _GIT_ADD_BATCH: Final = 200
 
 StepState = Literal["pending", "running", "ok", "failed", "skipped"]
@@ -89,6 +96,8 @@ class DeployRun:
     finished_at: str | None = None
     commit: str | None = None
     copied: list[str] = field(default_factory=list)
+    #: Articles signed when the run started: the set it set out to publish.
+    article_ids: list[str] = field(default_factory=list)
 
     @property
     def running(self) -> bool:
@@ -97,6 +106,30 @@ class DeployRun:
     @property
     def succeeded(self) -> bool:
         return not self.running and all(step.state == "ok" for step in self.steps)
+
+    @property
+    def result(self) -> Literal["ok", "failed", "skipped"]:
+        """How a finished run ended, as deploy_log records it."""
+        if any(step.state == "failed" for step in self.steps):
+            return "failed"
+        if self.succeeded:
+            return "ok"
+        return "skipped"
+
+    @property
+    def error(self) -> str:
+        """The failed step's own message, cut to fit deploy_log."""
+        for step in self.steps:
+            if step.state != "failed":
+                continue
+            message = next(
+                (line for line in reversed(step.lines) if line.startswith("FAILED:")),
+                "failed",
+            )
+            return f"{step.name}: {message.removeprefix('FAILED:').strip()}"[
+                :ERROR_LIMIT
+            ]
+        return ""
 
 
 class DeployError(RuntimeError):
@@ -143,6 +176,37 @@ def signoff_problems(conn: psycopg.Connection[Any]) -> list[str]:
     return problems
 
 
+def signed_article_ids(conn: psycopg.Connection[Any]) -> list[str]:
+    """Articles that are signed and published: the ones a deploy exports."""
+    rows = conn.execute(
+        """
+        SELECT article_id::text FROM articles
+        WHERE status = 'published' AND editorial_proof_hash IS NOT NULL
+        ORDER BY article_id
+        """
+    ).fetchall()
+    return [str(row[0]) for row in rows]
+
+
+def write_deploy_log(conn: psycopg.Connection[Any], run: DeployRun) -> None:
+    """Add the one deploy_log row for a finished run."""
+    conn.execute(
+        """
+        INSERT INTO deploy_log
+            (started_at, finished_at, result, article_ids, commit_sha, error)
+        VALUES (%s, %s, %s, %s::uuid[], %s, %s)
+        """,
+        (
+            run.started_at,
+            run.finished_at,
+            run.result,
+            run.article_ids,
+            run.commit,
+            run.error,
+        ),
+    )
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -186,6 +250,7 @@ class Deployer:
             lambda step: self._copy(step, run),
             lambda step: self._publish(step, run),
         ]
+        run.article_ids = self._signed_ids()
         failed = False
         for step, action in zip(run.steps, actions, strict=True):
             if failed:
@@ -202,6 +267,32 @@ class Deployer:
                 if step.state == "running":
                     step.state = "ok"
         run.finished_at = _now()
+        self._log(run)
+
+    def _signed_ids(self) -> list[str]:
+        """Read the signed articles at the start; an unreadable ledger gives none.
+
+        The sign-off preflight reads the same ledger and stops the run if it is
+        down, so an empty list here never hides a deploy that went out.
+        """
+        try:
+            with psycopg.connect(self.config.dsn, connect_timeout=3) as conn:
+                return signed_article_ids(conn)
+        except psycopg.Error:
+            return []
+
+    def _log(self, run: DeployRun) -> None:
+        """Write the run's deploy_log row. A failure is noted, never raised."""
+        try:
+            with psycopg.connect(
+                self.config.dsn, autocommit=True, connect_timeout=3
+            ) as conn:
+                write_deploy_log(conn, run)
+        except psycopg.Error as error:
+            first = str(error).strip().splitlines()[0] if str(error).strip() else ""
+            run.steps[-1].lines.append(
+                f"WARNING: this run was not written to the deploy log: {first}"
+            )
 
     def _check(self, step: Step, argv: Sequence[str], cwd: Path) -> str:
         step.lines.append("$ " + " ".join(argv))

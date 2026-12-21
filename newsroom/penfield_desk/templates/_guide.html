@@ -32,6 +32,9 @@
   {% if not guide.live_known %}
   <p class="guide-warn">The live site checkout couldn't be read, so no story is counted as [Live on Site] yet.</p>
   {% endif %}
+  {% if not guide.deploy_log_known %}
+  <p class="guide-warn">The desk's deploy history isn't set up yet, so no story can be marked sync failed.</p>
+  {% endif %}
   {% endif %}
 </section>
 

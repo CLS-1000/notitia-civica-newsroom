@@ -13,9 +13,11 @@ Stages, furthest first (each story is counted once, at the furthest it reached):
     sign-ready    unsigned, and every gate passes on the saved draft
     draft         unsigned, and at least one gate fails (or the draft is held)
 
-"Sync failed" is inferred, not read from a log: no per-story failure record
-exists. A signed or exported story counts as stuck that way once a deploy has
-finished after it was signed and it is still not live.
+"Sync failed" comes from the deploy log (deploy_log), not from memory, so it
+survives a desk restart. A signed or exported story that is not live is stuck
+that way when a logged deploy that included it failed, or when a successful
+deploy finished after it was signed. A run with pushing turned off counts as
+neither.
 """
 
 from __future__ import annotations
@@ -42,7 +44,7 @@ from newsroom.dors_venabili.gatekeeper import (
     verify_uncertainty_disclosures,
 )
 from newsroom.harlan_eternity.signoff import load_reply_log, load_sources
-from newsroom.penfield_desk.deploy import LIVE_BRANCH, DeployRun, run_command
+from newsroom.penfield_desk.deploy import LIVE_BRANCH, run_command
 
 STAGES: Final = ("draft", "sign_ready", "signed", "exported", "live")
 STAGE_LABELS: Final = {
@@ -74,6 +76,14 @@ class StoryState:
     since: datetime | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class DeployHistory:
+    """What the deploy log says, reduced to what "sync failed" needs."""
+
+    failed_ids: frozenset[str] = frozenset()
+    last_ok_finished_at: datetime | None = None
+
+
 @dataclass(slots=True)
 class Guide:
     counts: dict[str, int]
@@ -82,6 +92,7 @@ class Guide:
     todo: list[dict[str, Any]]
     live_known: bool = True
     db_ok: bool = True
+    deploy_log_known: bool = True
     notes: list[str] = field(default_factory=list)
 
 
@@ -101,15 +112,21 @@ def _moment(value: Any) -> datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-def deploy_finished_after(run: DeployRun | None, signed_at: Any) -> bool:
-    """True when a deploy started after the signature and has since finished."""
-    if run is None or run.running:
+def sync_failed(article_id: Any, signed_at: Any, history: DeployHistory | None) -> bool:
+    """True when the deploy log shows this signed story should be live by now.
+
+    Either a logged deploy that included it failed, or a successful deploy
+    finished after it was signed. The caller has already ruled out "live".
+    """
+    if history is None:
         return False
-    started = _moment(run.started_at)
+    if article_id is not None and str(article_id) in history.failed_ids:
+        return True
     signed = _moment(signed_at)
-    if started is None or signed is None:
+    finished = history.last_ok_finished_at
+    if signed is None or finished is None:
         return False
-    return started >= signed
+    return finished >= signed
 
 
 def classify(
@@ -118,7 +135,7 @@ def classify(
     gates_pass: bool,
     exported: set[str],
     live: set[str],
-    last_deploy: DeployRun | None,
+    history: DeployHistory | None,
 ) -> StoryState | None:
     """Place one article in its furthest stage. Retracted articles are left out."""
     status = str(article["status"])
@@ -134,7 +151,7 @@ def classify(
         stage = "exported" if slug in exported else "signed"
         reason = (
             "sync_failed"
-            if deploy_finished_after(last_deploy, article.get("signed_at"))
+            if sync_failed(article.get("article_id"), article.get("signed_at"), history)
             else None
         )
         return StoryState(slug, headline, stage, reason, since)
@@ -273,6 +290,33 @@ _ARTICLES_SQL: Final = """
 """
 
 
+_DEPLOY_LOG_SQL: Final = """
+    SELECT
+        (SELECT coalesce(array_agg(DISTINCT id::text), '{}')
+         FROM deploy_log, unnest(article_ids) AS id
+         WHERE result = 'failed') AS failed_ids,
+        (SELECT max(finished_at) FROM deploy_log WHERE result = 'ok')
+            AS last_ok_finished_at
+"""
+
+
+def read_deploy_history(conn: psycopg.Connection[Any]) -> DeployHistory | None:
+    """Read the deploy log. None when the table is not there yet (migration 012)."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        found = cursor.execute(
+            "SELECT to_regclass('deploy_log') IS NOT NULL AS found"
+        ).fetchone()
+        if not found or not found["found"]:
+            return None
+        row = cursor.execute(_DEPLOY_LOG_SQL).fetchone()
+    if row is None:
+        return DeployHistory()
+    return DeployHistory(
+        failed_ids=frozenset(str(item) for item in row["failed_ids"] or []),
+        last_ok_finished_at=_moment(row["last_ok_finished_at"]),
+    )
+
+
 def _todo(
     conn: psycopg.Connection[Any], states: list[StoryState]
 ) -> list[dict[str, Any]]:
@@ -364,7 +408,6 @@ def load_guide(
     *,
     web_public: Path,
     target: Path,
-    last_deploy: DeployRun | None,
     runner: Runner = run_command,
 ) -> Guide:
     """Read everything the panel shows. A down database is shown, never raised."""
@@ -379,6 +422,7 @@ def load_guide(
                     "SELECT count(*) AS n FROM research_leads "
                     "WHERE status = 'needs_primary_source'"
                 ).fetchone()
+            history = read_deploy_history(conn)
             states: list[StoryState] = []
             for article in articles:
                 signed = article["status"] == "published" and bool(
@@ -394,7 +438,7 @@ def load_guide(
                     gates_pass=passing,
                     exported=exported,
                     live=live or set(),
-                    last_deploy=last_deploy,
+                    history=history,
                 )
                 if state is not None:
                     states.append(state)
@@ -415,6 +459,7 @@ def load_guide(
         research_stuck=int(research["n"]) if research else 0,
         todo=todo,
         live_known=live is not None,
+        deploy_log_known=history is not None,
     )
 
 
@@ -424,7 +469,11 @@ def load_guide(
 def register(
     app: FastAPI, templates: Jinja2Templates, *, runner: Runner = run_command
 ) -> None:
-    """GET /guide: the panel as an HTML fragment. There is no write route."""
+    """GET /guide: the panel as an HTML fragment. There is no write route.
+
+    Nothing is read from the deployer's memory: the deploy history comes from
+    the deploy log, so the panel is the same before and after a restart.
+    """
 
     @app.get("/guide", response_class=HTMLResponse)
     def guide_panel(request: Request) -> HTMLResponse:
@@ -433,7 +482,6 @@ def register(
             request.app.state.dsn,
             web_public=deployer.config.web_public,
             target=deployer.config.target,
-            last_deploy=deployer.current,
             runner=runner,
         )
         return templates.TemplateResponse(
