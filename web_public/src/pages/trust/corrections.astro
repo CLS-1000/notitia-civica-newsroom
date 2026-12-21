@@ -21,9 +21,10 @@ import { articleUrl, corrections, formatDate, retractedArticles, withBase } from
     <p>
       <strong>Oregon Legislature, <code>Vetoed</code> field.</strong> On 27 September 2026 the
       field disagreed with the bills' own action histories on 26 of the 27 measures recorded as
-      vetoed since 2007. We sent the finding to the Legislature's help desk on 28 September. By
-      29 September the field read true on all 27. On 30 September the Legislative Help Desk
-      confirmed in writing that the data had been updated; it did not say what prompted the update.
+      vetoed since 2007. We sent the finding to the Legislature's help desk that day. The feed
+      dates its update to all 27 measures 28 September. On 30 September the Legislative Help Desk
+      wrote that it had forwarded our email to its development team, which replied that the data
+      "has now been updated".
     </p>
     <ul>
       <li><a href={withBase("/published/civic-intelligence-brief_OR-001_2026-10-06.html")}>Civic Intelligence Brief OR-001</a> (6 October 2026)</li>
@@ -51,9 +52,27 @@ import { articleUrl, corrections, formatDate, retractedArticles, withBase } from
   }
 
   <h2>Corrections</h2>
+  <section aria-labelledby="or-001-correction-h">
+    <h3 id="or-001-correction-h">[Civic Intelligence Brief OR-001: Oregon's Veto Field]</h3>
+    <p class="meta">Issued 6 October 2026. Corrected 21 December 2026.</p>
+    <p>
+      <strong>Correction.</strong> The brief says we reported the discrepancy to the Legislature on
+      28 September 2026. We sent the report on 27 September.
+    </p>
+    <p>
+      <strong>Clarification.</strong> The brief says the Legislature's reply does not state whether
+      the update was made in response to our report. It should also have said that the help desk
+      forwarded our email to its development team, and that the reply announcing the update came
+      from that team.
+    </p>
+    <p>
+      The findings are unchanged. The <a href={withBase("/published/civic-intelligence-brief_OR-001_2026-10-06.html")}>brief</a>{" "}
+      stays online as issued.
+    </p>
+  </section>
   {
     corrections.length === 0 ? (
-      <p class="empty-state">No corrections have been published.</p>
+      <p class="empty-state">No corrections to signed articles have been published.</p>
     ) : (
       corrections.map((correction) => <CorrectionsDiff correction={correction} />)
     )
