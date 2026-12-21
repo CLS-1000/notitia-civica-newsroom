@@ -469,7 +469,7 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "proc_track",
         "importer",
         "Civic",
-        requires=("PROC_TRACK_PATH", "PROC_TRACK_SESSION"),
+        requires=("PROC_TRACK_PATH",),
         factory=_proc_track,
     ),
     Engine(
@@ -493,7 +493,7 @@ ENGINES: Final[tuple[Engine, ...]] = (
         "gatepost",
         "importer",
         "Civic",
-        requires=("GATEPOST_PACK_PATH", "GATEPOST_PUBKEYS"),
+        requires=("GATEPOST_PACK_PATH",),
         factory=_gatepost,
     ),
     Engine(
