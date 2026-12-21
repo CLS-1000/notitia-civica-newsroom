@@ -3,12 +3,35 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from newsroom.penfield_desk.deploy import DeployConfig, DeployRun, Step
 from scripts.run_publish_sync import ensure_live_branch, run_publish_sync
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run_publish_sync.py"
+
+
+def test_script_starts_when_run_directly_from_another_directory(
+    tmp_path: Path,
+) -> None:
+    """`python scripts/run_publish_sync.py` must find the newsroom package itself.
+
+    -I drops PYTHONPATH and the current directory, as a plain shell run would;
+    --help exits before anything touches the database or the site.
+    """
+    result = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), "--help"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "usage: run_publish_sync.py" in result.stdout
 
 
 def _proc(
