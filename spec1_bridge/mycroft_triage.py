@@ -66,6 +66,7 @@ from spec1_bridge.gatepost_importer import (
 from spec1_bridge.lead_hunter_importer import SUBJECT_DOMAIN as LEAD_HUNTER_DOMAIN
 from spec1_bridge.lead_hunter_importer import LeadHunterError, import_lead_hunter
 from spec1_bridge.moby_runner import INSERT_SOURCE, Connection, allocate_source_id
+from spec1_bridge.page_address import page_address
 from spec1_bridge.pdx1_importer import SUBJECT_DOMAIN as PDX1_DOMAIN
 from spec1_bridge.pdx1_importer import import_pdx1_signals
 from spec1_bridge.proc_track_importer import (
@@ -480,6 +481,7 @@ def triage_packets(
     """
     moment = now if now is not None else datetime.now(UTC)
     report = TriageReport()
+    page_column = research_page_column(conn) if research_lane else False
     seen: set[str] = set()
     for packet in packets:
         gates = run_gates(packet, conn, seen, moment)
@@ -488,7 +490,7 @@ def triage_packets(
         domain = domain_for(packet) if domain_for is not None else subject_domain
         if failed is not None:
             if research_lane and needs_primary_source(failed):
-                _write_research_lead(conn, packet, domain, failed)
+                _write_research_lead(conn, packet, domain, failed, page_column)
                 report.research.append(packet.lead_id)
                 continue
             report.rejected.append(
@@ -500,8 +502,64 @@ def triage_packets(
     return report
 
 
+def research_page_column(conn: Connection) -> bool:
+    """True once migration 013 has added research_leads.page_url and sightings."""
+    row = conn.execute(
+        """
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'research_leads' AND column_name = 'page_url'
+        """
+    ).fetchone()
+    return row is not None
+
+
+def known_pages(conn: Connection) -> set[str]:
+    """Every page already held as a research lead or a sealed source, by address.
+
+    Read once per import. Before migration 013 the research lead's page comes
+    from its receipt, so the check works either way.
+    """
+    rows = conn.execute(
+        """
+        SELECT receipt -> 'artifacts' -> 0 ->> 'origin_url' FROM research_leads
+        UNION
+        SELECT url FROM source_registry
+        """
+    ).fetchall()
+    return {page_address(str(row[0])) for row in rows if row[0]}
+
+
+def record_sightings(conn: Connection, resightings: Counter[str]) -> int:
+    """Add repeat sightings to the research lead kept for each page.
+
+    Returns how many leads were updated; 0 before migration 013, which adds
+    the column. Only the count and last_seen_at change; nothing is deleted.
+    """
+    if not resightings or not research_page_column(conn):
+        return 0
+    updated = 0
+    for page, extra in sorted(resightings.items()):
+        cursor = conn.execute(
+            """
+            UPDATE research_leads
+            SET sightings = sightings + %s, last_seen_at = now()
+            WHERE lead_id = (
+                SELECT lead_id FROM research_leads WHERE page_url = %s
+                ORDER BY created_at, lead_id LIMIT 1
+            )
+            """,
+            (extra, page),
+        )
+        updated += cursor.rowcount
+    return updated
+
+
 def _write_research_lead(
-    conn: Connection, packet: Spec1LeadPacket, subject_domain: str, failed: GateResult
+    conn: Connection,
+    packet: Spec1LeadPacket,
+    subject_domain: str,
+    failed: GateResult,
+    page_column: bool = False,
 ) -> None:
     """Keep a lead that needs a primary source. Re-imports change nothing."""
     receipt: dict[str, Any] = {
@@ -519,6 +577,31 @@ def _write_research_lead(
             for item in packet.source_artifacts
         ],
     }
+    values = (
+        uuid.UUID(packet.lead_id),
+        packet.adapter_name,
+        subject_domain,
+        packet.anomaly_score,
+        failed.gate,
+        failed.reason,
+        packet.public_question.strip(),
+        packet.paste_ready_prompt,
+        Jsonb(receipt),
+    )
+    origin = next((item.origin_url for item in packet.source_artifacts), None)
+    if page_column and origin:
+        conn.execute(
+            """
+            INSERT INTO research_leads
+                (lead_id, adapter_name, subject_domain, anomaly_score, failed_gate,
+                 failed_reason, public_question, paste_ready_prompt, receipt,
+                 page_url)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (lead_id) DO NOTHING
+            """,
+            (*values, page_address(origin)),
+        )
+        return
     conn.execute(
         """
         INSERT INTO research_leads
@@ -527,17 +610,7 @@ def _write_research_lead(
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (lead_id) DO NOTHING
         """,
-        (
-            uuid.UUID(packet.lead_id),
-            packet.adapter_name,
-            subject_domain,
-            packet.anomaly_score,
-            failed.gate,
-            failed.reason,
-            packet.public_question.strip(),
-            packet.paste_ready_prompt,
-            Jsonb(receipt),
-        ),
+        values,
     )
 
 
@@ -714,14 +787,18 @@ def run_spec1(
         lambda: allocate_source_id(conn),
         verdicts_path=verdicts_path,
         is_known=_known_lead(conn),
+        is_known_page=known_pages(conn).__contains__,
         since=since,
         llm_verified_only=llm_verified_only,
     )
     for error in imported.errors:
         logger.warning("spec-1: %s", error)
-    return triage_packets(
+    report = triage_packets(
         imported.packets, SPEC1_DOMAIN, conn, enricher, research_lane=True
     )
+    # After the writes, so a page first seen in this run counts its repeats too.
+    record_sightings(conn, imported.resightings)
+    return report
 
 
 def run_proc_track(

@@ -364,7 +364,13 @@ def test_loader_counts_research_leads_as_stuck_before_draft(
         runner=no_live,
     )  # fmt: skip
     assert loaded.research_stuck == 1
-    assert [item["kind"] for item in loaded.todo] == ["[Research]"]
+    # Research stays out of [What To Do Next] unless asked for.
+    assert loaded.todo == []
+    shown = guide.load_guide(
+        ledger_dsn, web_public=tmp_path, target=tmp_path, runner=no_live,
+        include_research=True,
+    )  # fmt: skip
+    assert [item["kind"] for item in shown.todo] == ["[Research]"]
 
 
 def test_loader_reports_a_down_database_instead_of_raising(tmp_path: Path) -> None:
@@ -492,3 +498,27 @@ def test_guide_titles_are_bracketed() -> None:
         assert re.fullmatch(r"\[[^\[\]]+\]", title.strip()), title
     for label in guide.STAGE_LABELS.values():
         assert re.fullmatch(r"\[[^\[\]]+\]", label), label
+
+
+def test_research_is_one_line_until_shown(desk: TestClient, db: Conn) -> None:
+    db.execute(
+        """
+        INSERT INTO research_leads
+            (lead_id, adapter_name, subject_domain, anomaly_score, failed_gate,
+             failed_reason, public_question, paste_ready_prompt)
+        VALUES (gen_random_uuid(), 'spec1', 'oregon', 1, 'authority',
+                'secondary only', 'Who approved it?', 'Assess this.')
+        """
+    )
+    html = desk.get("/guide").text
+    assert "<b data-research-count>1</b> lead needs a primary source." in html
+    assert 'hx-get="/guide?research=1"' in html and "[Show Research]" in html
+    assert "Find a primary source: Who approved it?" not in html
+
+    shown = desk.get("/guide?research=1").text
+    assert "Find a primary source: Who approved it?" in shown
+    assert "[Hide Research]" in shown
+
+
+def test_no_research_line_when_nothing_needs_a_source(desk: TestClient) -> None:
+    assert "[Show Research]" not in desk.get("/guide").text

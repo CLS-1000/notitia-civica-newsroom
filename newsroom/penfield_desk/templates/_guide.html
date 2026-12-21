@@ -53,6 +53,16 @@
   {% else %}
   <p class="muted">Nothing is waiting on you.</p>
   {% endif %}
+  {% if guide.db_ok and guide.research_stuck %}
+  <p class="guide-research"><span class="guide-kind">[Research]</span>
+    <b data-research-count>{{ guide.research_stuck }}</b> {{ "lead needs" if guide.research_stuck == 1 else "leads need" }} a primary source.
+    {% if show_research %}
+    <button type="button" class="secondary" hx-get="/guide" hx-target="#guide-body" hx-swap="innerHTML">[Hide Research]</button>
+    {% else %}
+    <button type="button" class="secondary" hx-get="/guide?research=1" hx-target="#guide-body" hx-swap="innerHTML">[Show Research]</button>
+    {% endif %}
+  </p>
+  {% endif %}
 </section>
 
 <section class="guide-section" aria-labelledby="guide-how">

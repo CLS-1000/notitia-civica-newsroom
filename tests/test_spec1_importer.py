@@ -47,6 +47,9 @@ GOV_PAGE = (
     "<p>The committee reported the bill with an amendment on October 20.</p></body></html>"
 )
 NEWS_URL = "https://warontherocks.com/cogs-of-war/the-pentagons-ai-edge"
+# A second bill page, so records meant to be separate leads point at different
+# pages: leads are keyed on the page, and a repeat page is only a sighting.
+GOV2_URL = "https://www.congress.gov/bill/119th-congress/house-bill/2"
 NEWS_PAGE = (
     "<html><body><p>The Pentagon's AI edge is being distilled away.</p></body></html>"
 )
@@ -93,6 +96,7 @@ class Web:
         self.pages = {
             GOV_URL: (200, "text/html; charset=utf-8", GOV_PAGE.encode()),
             NEWS_URL: (200, "text/html; charset=utf-8", NEWS_PAGE.encode()),
+            GOV2_URL: (200, "text/html; charset=utf-8", GOV_PAGE.encode()),
         }
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -210,7 +214,9 @@ def test_import_end_to_end_offline(tmp_path: Path) -> None:
         [
             _record(record_id="rec-gov"),
             _record(record_id="rec-news", signal_url=NEWS_URL, signal_excerpt=None),
-            _record(record_id="rec-rule", analysis_tier="rule_based"),
+            _record(
+                record_id="rec-rule", signal_url=GOV2_URL, analysis_tier="rule_based"
+            ),
             _record(record_id="rec-old", analysis_tier=None),
             _record(record_id="rec-wrong"),
             _record(record_id="rec-nourl", signal_url=None),
@@ -554,7 +560,9 @@ def test_second_import_of_the_same_store_adds_nothing(tmp_path: Path) -> None:
         tmp_path / "spec1_intelligence.jsonl",
         [
             _record(record_id="rec-gov"),
-            _record(record_id="rec-rule", analysis_tier="rule_based"),
+            _record(
+                record_id="rec-rule", signal_url=GOV2_URL, analysis_tier="rule_based"
+            ),
         ],
     )
     first = import_spec1_records(
