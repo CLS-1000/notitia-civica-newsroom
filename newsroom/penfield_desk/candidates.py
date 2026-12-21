@@ -22,7 +22,9 @@ from fastapi.templating import Jinja2Templates
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
+from newsroom.penfield_desk import claude_step_pages, claude_steps
+from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, Drafter, DraftError
+from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.cockpit import (
     SERIES_OPTIONS,
     STAGE_OPTIONS,
@@ -88,7 +90,7 @@ class CandidateDraftRefused(Exception):
 def draft_candidate(
     conn: psycopg.Connection[Any],
     candidate: dict[str, Any],
-    drafter: ClaudeDrafter,
+    drafter: Drafter,
     presentation_path: Path,
 ) -> str:
     """Draft a promoted candidate onto the desk and return the article's slug.
@@ -154,7 +156,7 @@ def register(
     app: FastAPI,
     templates: Jinja2Templates,
     *,
-    drafter_factory: Callable[[], ClaudeDrafter],
+    drafter_factory: Callable[[], ClaudeDrafter | None],
     presentation_path: Path,
 ) -> None:
     series_labels = dict(SERIES_OPTIONS)
@@ -193,10 +195,14 @@ def register(
             if candidate is None:
                 raise HTTPException(404, "no such candidate")
             sources = sources_for(conn, list(candidate["source_ids"]))
+            next_box = claude_step_pages.candidate_next_step(
+                conn, candidate, len({s["source_id"] for s in sources})
+            )
         return templates.TemplateResponse(
             request,
             "candidate.html",
             {
+                "next": next_box,
                 "tab": "candidates",
                 "status": status_badge(app.state.dsn),
                 "candidate": candidate,
@@ -232,12 +238,24 @@ def register(
             candidate = store.get_candidate(conn, candidate_id)
             if candidate is None:
                 raise HTTPException(404, "no such candidate")
+            automatic = drafter_factory()
             try:
-                slug = draft_candidate(
-                    conn, candidate, drafter_factory(), presentation_path
-                )
+                if claude_steps.tables_ready(conn):
+                    slug = claude_steps.draft_candidate_step(
+                        conn, candidate_id, presentation_path, automatic=automatic
+                    )
+                elif automatic is not None:
+                    slug = draft_candidate(
+                        conn, candidate, automatic, presentation_path
+                    )
+                else:
+                    raise HTTPException(
+                        503, "The by-hand step isn't set up in this ledger yet."
+                    )
             except CandidateDraftRefused as refusal:
                 raise HTTPException(refusal.status, str(refusal)) from refusal
+            except ClaudeStepPending as pending:
+                return claude_step_pages.go_to_step(pending.step)
             except DraftError as error:
                 raise HTTPException(502, str(error)) from error
         return _go_to(slug)

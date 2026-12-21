@@ -45,6 +45,7 @@ from newsroom.dors_venabili.gatekeeper import (
 )
 from newsroom.harlan_eternity.signoff import load_reply_log, load_sources
 from newsroom.penfield_desk.deploy import LIVE_BRANCH, run_command
+from newsroom.penfield_desk.next_step import NextStep, for_step, for_story
 
 STAGES: Final = ("draft", "sign_ready", "signed", "exported", "live")
 STAGE_LABELS: Final = {
@@ -290,6 +291,47 @@ _ARTICLES_SQL: Final = """
 """
 
 
+_ARTICLE_SQL: Final = _ARTICLES_SQL.replace("ORDER BY a.slug", "WHERE a.slug = %s")
+
+
+def story_next_step(
+    conn: psycopg.Connection[Any],
+    slug: str,
+    *,
+    web_public: Path,
+    target: Path,
+    runner: Runner = run_command,
+) -> NextStep | None:
+    """The [Next Step] box for one article, from the same rules as the panel."""
+    with conn.cursor(row_factory=dict_row) as cursor:
+        article = cursor.execute(_ARTICLE_SQL, (slug,)).fetchone()
+        if article is None:
+            return None
+        pending = cursor.execute(
+            """
+            SELECT 1 FROM article_reply_records
+            WHERE article_id = %s AND response_status = 'pending' LIMIT 1
+            """,
+            (article["article_id"],),
+        ).fetchone()
+    signed = article["status"] == "published" and bool(article["editorial_proof_hash"])
+    passing = (
+        not signed
+        and article["status"] not in {"retracted", "compliance_hold"}
+        and gates_pass(conn, article)
+    )
+    state = classify(
+        article,
+        gates_pass=passing,
+        exported=exported_slugs(web_public) if signed else set(),
+        live=(live_slugs(target, runner) or set()) if signed else set(),
+        history=read_deploy_history(conn) if signed else None,
+    )
+    if state is None:
+        return None
+    return for_story(state.stage, state.reason, reply_pending=pending is not None)
+
+
 _DEPLOY_LOG_SQL: Final = """
     SELECT
         (SELECT coalesce(array_agg(DISTINCT id::text), '{}')
@@ -329,6 +371,7 @@ def _todo(
                     "text": f"Review and sign {state.headline or state.slug}",
                     "href": f"/?article={state.slug}",
                     "since": state.since,
+                    "next": for_story(state.stage, state.reason),
                 }
             )
         elif state.reason == "on_hold":
@@ -338,6 +381,7 @@ def _todo(
                     "text": f"Decide whether to release {state.headline or state.slug}",
                     "href": f"/?article={state.slug}",
                     "since": state.since,
+                    "next": for_story(state.stage, state.reason),
                 }
             )
         elif state.stage in {"signed", "exported"}:
@@ -348,6 +392,7 @@ def _todo(
                     "text": f"{verb} {state.headline or state.slug}",
                     "href": "/publish",
                     "since": state.since,
+                    "next": for_story(state.stage, state.reason),
                 }
             )
     with conn.cursor(row_factory=dict_row) as cursor:
@@ -363,6 +408,7 @@ def _todo(
                     "text": f"Promote, hold or kill: {row['title']}",
                     "href": f"/candidates/{row['candidate_id']}",
                     "since": _moment(row["built_at"]),
+                    "next": NextStep("not_promoted"),
                 }
             )
         for row in cursor.execute(
@@ -379,6 +425,7 @@ def _todo(
                     "text": f"Find a primary source: {question}",
                     "href": "/triage/research",
                     "since": _moment(row["created_at"]),
+                    "next": NextStep("needs_primary_source"),
                 }
             )
         for row in cursor.execute(
@@ -398,9 +445,33 @@ def _todo(
                     "text": f"Waiting on {row['subject_name']} for {row['headline']}{due}",
                     "href": f"/?article={row['slug']}",
                     "since": _moment(row["created_at"]),
+                    "next": NextStep("waiting_on_reply"),
                 }
             )
+    items.extend(_claude_step_items(conn))
     return sort_newest_first(items)
+
+
+def _claude_step_items(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
+    """Claude steps waiting on the editor, with the same box as their page."""
+    from newsroom.penfield_desk import claude_steps
+
+    if not claude_steps.tables_ready(conn):
+        return []
+    items: list[dict[str, Any]] = []
+    for row in claude_steps.waiting_steps(conn, limit=50):
+        step = claude_steps._step(row)
+        box = for_step(step, claude_steps.last_problems(conn, step))
+        items.append(
+            {
+                "kind": "[Claude Step]",
+                "text": f"Do the Claude step for {row['label'] or 'an untitled record'}",
+                "href": f"/claude-steps/{step.step_id}",
+                "since": _moment(row["updated_at"]),
+                "next": box,
+            }
+        )
+    return items
 
 
 def load_guide(

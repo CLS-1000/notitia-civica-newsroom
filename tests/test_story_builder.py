@@ -880,3 +880,49 @@ def test_draft_sources_are_verbatim_record_samples(
     lines = source.text.splitlines()[1:]
     excerpts = {r["excerpt"] for r in candidate["records"]}
     assert lines and all(line in excerpts for line in lines)
+
+
+def test_without_a_key_a_promoted_candidate_waits_for_a_pasted_reply(
+    ledger_dsn: str, tmp_path: Path, built: dict[str, Any], db: Conn
+) -> None:
+    web = tmp_path / "web_public"
+    app = create_app(
+        ledger_dsn,
+        lambda: None,
+        deployer=Deployer(DeployConfig(dsn=ledger_dsn, web_public=web)),
+        archive_root=tmp_path,
+    )
+    client = TestClient(app, base_url=BASE_URL)
+    assert (
+        'data-next-step="not_promoted"' in client.get(f"/candidates/{built['id']}").text
+    )
+    store.decide(db, built["id"], "promoted")
+    assert (
+        'data-next-step="candidate_ready"'
+        in client.get(f"/candidates/{built['id']}").text
+    )
+
+    response = client.post(f"/candidates/{built['id']}/draft", follow_redirects=False)
+    assert response.status_code == 303
+    step = response.headers["location"]
+    assert step.startswith("/claude-steps/")
+    assert db.execute("SELECT count(*) FROM articles").fetchone() == (0,)
+    page = client.get(f"/candidates/{built['id']}").text
+    assert 'data-next-step="by_hand"' in page and step in page
+    packet = client.get(f"{step}/packet").text
+    assert "Measures left in committee at adjournment: 6 measures" in packet
+
+    pasted = client.post(
+        f"{step}/reply",
+        data={
+            "reply": json.dumps(draft_payload(built["source"])),
+            "editor_name": "Desk Editor",
+        },
+        follow_redirects=False,
+    )
+    assert pasted.status_code == 303
+    slug = pasted.headers["location"].removeprefix("/?article=")
+    candidate = store.get_candidate(db, built["id"])
+    assert candidate is not None and candidate["article_slug"] == slug
+    presentation = web / "src" / "data" / "presentation.json"
+    assert load_presentation(presentation)[slug]["series"] == "cib"

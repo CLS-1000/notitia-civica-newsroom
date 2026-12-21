@@ -224,3 +224,15 @@ pre.bytes { max-height: 55vh; overflow: auto; padding: var(--pf-space-3); backgr
 .guide-steps li { margin-bottom: var(--pf-space-2); }
 .guide-controls dt { color: var(--pf-text); font-weight: 600; margin-top: var(--pf-space-2); }
 .guide-controls dd { margin: 2px 0 0; color: var(--pf-text-muted); }
+
+/* [Next Step] box and the Claude step page. */
+.next-step { border: 1px solid var(--pf-accent-deep); border-left: 3px solid var(--pf-accent); padding: var(--pf-space-3); margin: var(--pf-space-3) 0; max-width: 80ch; }
+.next-step h2 { font-size: 13px; margin: 0 0 var(--pf-space-2); }
+.next-step dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; }
+.next-step dt { font-weight: 700; }
+.next-step dd { margin: 0; }
+.next-step-items { margin: var(--pf-space-1) 0 0; padding-left: var(--pf-space-4); }
+.claude-step textarea { width: 100%; font-family: var(--pf-mono, monospace); font-size: 12px; }
+.claude-step .step-actions, .claude-step .paste-back { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); align-items: center; margin: var(--pf-space-3) 0; }
+.claude-step .paste-back label:first-child, .claude-step .paste-back textarea { flex-basis: 100%; }
+.guide-next { display: block; font-size: 11px; }

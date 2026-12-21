@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import patch
 
 import httpx
 import pytest
 
-from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError, DraftSource
+from newsroom.penfield_desk import manual_drafter
+from newsroom.penfield_desk.claude_drafter import ClaudeDrafter
 from spec1_bridge import model_config
 from spec1_bridge.contracts import SourceArtifact, Spec1LeadPacket
 from spec1_bridge.mycroft_triage import OllamaEnricher
@@ -53,28 +52,18 @@ def test_dotenv_precedence_and_licensing(
     assert not model_config.is_model_allowed("Qwen3.5-9B-Uncensored")
 
 
-def test_claude_drafter_refuses_oversized_ollama_prompt_without_sending(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+def test_without_a_key_drafting_is_by_hand_and_never_local(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """No key means no automatic drafter: the step waits for the editor."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setenv("SPEC1_OLLAMA_MAX_CTX", "4096")
-
-    drafter = ClaudeDrafter()
-    huge_sources = [
-        DraftSource(source_id="S-1", tier="tier_1_primary", url=None, text="A" * 30_000)
-    ]
-    with (
-        patch("httpx.Client.post") as mock_post,
-        caplog.at_level(logging.ERROR),
-        pytest.raises(DraftError, match="exceeds context limit"),
-    ):
-        drafter.draft("Investigate oversized source", huge_sources)
-
-    mock_post.assert_not_called()
-    assert any(
-        "Refusing oversized Ollama draft prompt" in rec.message
-        for rec in caplog.records
-    )
+    assert manual_drafter.default_drafter() is None
+    assert manual_drafter.drafter_for("editorial") is None
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-...")
+    assert manual_drafter.default_drafter() is None  # a redacted placeholder
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-" + "x" * 40)
+    assert isinstance(manual_drafter.default_drafter(), ClaudeDrafter)
+    assert not hasattr(ClaudeDrafter, "_draft_via_ollama")
 
 
 def test_mycroft_enricher_sets_num_ctx_and_rejects_server_truncation() -> None:

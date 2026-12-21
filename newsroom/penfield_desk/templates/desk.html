@@ -73,6 +73,7 @@
   {% if article %}
   <section class="pane" aria-label="Draft editor">
     <h1>Draft: {{ article.status }}</h1>
+    {% include "_next_step.html" %}
     <form class="editor" id="draft-form"
           hx-post="/articles/{{ article.slug }}/validate"
           hx-trigger="input delay:150ms, change, input delay:150ms from:.signoff, change from:.signoff"

@@ -293,7 +293,8 @@ def insert_source(conn: Conn, source_id: str = "S-1") -> None:
         pytest.param("TRUNCATE source_registry", id="truncate"),
         pytest.param(
             "TRUNCATE articles, source_registry, article_corrections, "
-            "article_reply_records, story_candidates",
+            "article_reply_records, story_candidates, claude_steps, "
+            "claude_step_replies",
             id="truncate-multi",
         ),
     ],

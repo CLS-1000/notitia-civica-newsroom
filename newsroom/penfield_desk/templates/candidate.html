@@ -3,12 +3,17 @@
 {% block main %}
 <main class="tabpage candidates">
   <p><a href="/candidates">← All candidates</a></p>
+  {% include "_next_step.html" %}
   {% include "_candidate_detail.html" %}
   <div class="candidate-actions">
     {% if candidate.article_slug %}
       <a class="button publish" href="/?article={{ candidate.article_slug }}">Open draft on the desk</a>
     {% elif candidate.decision == "promoted" %}
-      <button type="button" class="publish" hx-post="/candidates/{{ candidate.candidate_id }}/draft" hx-disabled-elt="this">Draft on desk</button>
+      {% if next and next.href %}
+      <a class="button publish" href="{{ next.href }}">[Open Step]</a>
+      {% else %}
+      <button type="button" class="publish" hx-post="/candidates/{{ candidate.candidate_id }}/draft" hx-disabled-elt="this">[Draft]</button>
+      {% endif %}
       <span class="muted">Claude drafts from these records only; the gates and your sign-off decide.</span>
     {% else %}
       <span class="muted">Promote this candidate on the Candidates tab to draft it.</span>

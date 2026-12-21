@@ -390,9 +390,14 @@ def register(
                 """,
                 (record_id,),
             ).fetchone()
-        if lead is None:
-            raise HTTPException(404, "no such lead")
-        return templates.TemplateResponse(request, "_lead_detail.html", {"lead": lead})
+            if lead is None:
+                raise HTTPException(404, "no such lead")
+            from newsroom.penfield_desk.claude_step_pages import lead_next_step
+
+            next_box = lead_next_step(conn, lead)
+        return templates.TemplateResponse(
+            request, "_lead_detail.html", {"lead": lead, "next": next_box}
+        )
 
     # --- Evidence Vault -------------------------------------------------------
 

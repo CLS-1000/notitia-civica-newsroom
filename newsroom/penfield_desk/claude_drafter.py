@@ -12,13 +12,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 import anthropic
-import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from newsroom.dors_venabili.gatekeeper import extract_citations
@@ -140,6 +138,12 @@ class DraftError(RuntimeError):
     """No usable draft was produced."""
 
 
+class Drafter(Protocol):
+    """Anything that turns a lead and its sources into a checked draft."""
+
+    def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult: ...
+
+
 @dataclass(frozen=True, slots=True)
 class DraftSource:
     source_id: str
@@ -191,58 +195,6 @@ class ClaudeDrafter:
             self._client = anthropic.Anthropic()
         return self._client.beta.messages
 
-    def _has_real_anthropic_key(self) -> bool:
-        key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
-        return len(key) >= 20 and not key.endswith("...")
-
-    def _draft_via_ollama(self, lead_prompt: str, sources: list[DraftSource]) -> str:
-        cfg = model_config.load(REPO_ROOT)
-        url = f"{cfg.ollama_url}/api/chat"
-        model = cfg.ollama_chat_model
-        if not model_config.is_model_allowed(model):
-            raise DraftError(f"Model {model!r} is excluded by licensing policy.")
-        user_message = build_user_message(lead_prompt, sources)
-        try:
-            num_ctx = model_config.compute_num_ctx(
-                len(self.system_prompt) + len(user_message),
-                response_reserve=2048,
-                max_ctx=cfg.max_ctx,
-            )
-        except model_config.PromptTooLong as error:
-            logger.error("Refusing oversized Ollama draft prompt: %s", error)
-            raise DraftError(
-                f"Ollama draft prompt exceeds context limit: {error}"
-            ) from error
-        payload = {
-            "model": model,
-            "stream": False,
-            "format": OUTPUT_SCHEMA,
-            "options": {"temperature": 0, "num_ctx": num_ctx},
-            "messages": [
-                {"role": "system", "content": self.system_prompt},
-                {"role": "user", "content": user_message},
-            ],
-        }
-        try:
-            with httpx.Client(timeout=cfg.chat_timeout) as client:
-                resp = client.post(url, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            eval_count = data.get("prompt_eval_count")
-            if isinstance(eval_count, int) and eval_count >= num_ctx:
-                msg = (
-                    f"Ollama truncated draft prompt for model={model}: "
-                    f"prompt_eval_count={eval_count} >= num_ctx={num_ctx}"
-                )
-                logger.error(msg)
-                raise DraftError(msg)
-            text = (data.get("message") or {}).get("content") or data.get("response")
-            if not isinstance(text, str) or not text.strip():
-                raise DraftError("Ollama returned an empty draft response")
-            return text
-        except httpx.HTTPError as error:
-            raise DraftError(f"Ollama draft fallback failed: {error}") from error
-
     def _parse_and_verify(self, text: str, sources: list[DraftSource]) -> DraftResult:
         """Validate a draft against the schema and the provided source IDs."""
         try:
@@ -254,20 +206,15 @@ class ClaudeDrafter:
             raise DraftError(f"draft cited unknown sources: {', '.join(invented)}")
         return draft
 
-    def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
-        """Return a validated draft, or raise DraftError.
+    def complete(self, lead_prompt: str, sources: list[DraftSource]) -> str:
+        """Send the request and return Claude's reply text, unchecked.
 
-        With no injected client, a missing key, rejected credentials, or an
-        exhausted credit balance falls back to the local Ollama model. An injected
-        client never falls back, so its failures surface as DraftError.
+        Failures raise DraftError. There is no local-model fallback: when the
+        API cannot be used, the desk hands the step to the editor instead
+        (newsroom.penfield_desk.claude_steps).
         """
         if not sources:
             raise DraftError("a draft needs at least one source")
-        can_fall_back = self._client is None
-        if can_fall_back and not self._has_real_anthropic_key():
-            return self._parse_and_verify(
-                self._draft_via_ollama(lead_prompt, sources), sources
-            )
         try:
             writer_model = model_config.load(REPO_ROOT).claude_writer_model
             response = self._messages().create(
@@ -287,23 +234,20 @@ class ClaudeDrafter:
                 ],
             )
         except anthropic.AuthenticationError as error:
-            if can_fall_back:
-                return self._parse_and_verify(
-                    self._draft_via_ollama(lead_prompt, sources), sources
-                )
             raise DraftError("Anthropic credentials were rejected") from error
         except anthropic.RateLimitError as error:
             raise DraftError("Anthropic rate limit reached, try again") from error
         except anthropic.APIStatusError as error:
-            if can_fall_back and _is_credit_exhausted(error):
-                return self._parse_and_verify(
-                    self._draft_via_ollama(lead_prompt, sources), sources
-                )
+            if _is_credit_exhausted(error):
+                raise DraftError("the Anthropic credit balance is used up") from error
             raise DraftError(f"Anthropic API error: {error.message}") from error
         except anthropic.APIConnectionError as error:
             raise DraftError("could not reach the Anthropic API") from error
 
         if response.stop_reason != "end_turn":
             raise DraftError(f"draft stopped early: {response.stop_reason}")
-        text = "".join(block.text for block in response.content if block.type == "text")
-        return self._parse_and_verify(text, sources)
+        return "".join(block.text for block in response.content if block.type == "text")
+
+    def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
+        """Return a validated draft, or raise DraftError."""
+        return self._parse_and_verify(self.complete(lead_prompt, sources), sources)

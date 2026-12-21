@@ -15,23 +15,22 @@ analysis_tier 'rule_based' and faces the same gates. The agent drafts and
 decides nothing: it never signs, approves, exports or publishes, and it never
 touches research leads, which have no primary source.
 
-With a real ANTHROPIC_API_KEY it drafts through the API. Without one it works
-in hand mode: it writes each request to data/manual_drafts (MANUAL_DRAFT_DIR),
-and remembers which lead each prompt belongs to in agent_queue.json there. Save
-Claude's JSON reply beside a prompt, run the agent again, and it drafts every
-request that has a reply. --limit caps how many hand-mode prompts may wait at
-once for each kind, so running it again without replies writes no new ones.
+Every draft goes through its Claude step, kept in the ledger
+(newsroom.penfield_desk.claude_steps). With a real ANTHROPIC_API_KEY the step
+runs by itself. Without one it waits for the editor on the desk's [Claude Step —
+By Hand] page, which drafts as soon as a good reply is pasted. A step that is
+still waiting stays in the agent's queue: --limit caps how many may wait at once
+for each kind, so running it again without replies prepares no new ones.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -39,21 +38,16 @@ import psycopg
 from psycopg.rows import dict_row
 
 from newsroom.harlan_eternity.signoff import DEFAULT_DSN
-from newsroom.penfield_desk import lead_drafts
-from newsroom.penfield_desk.candidates import CandidateDraftRefused, draft_candidate
+from newsroom.penfield_desk import claude_steps, lead_drafts
+from newsroom.penfield_desk.candidates import CandidateDraftRefused
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
+from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.deploy import REPO_ROOT
-from newsroom.penfield_desk.manual_drafter import (
-    EDITORIAL,
-    MANUAL_DIR,
-    REPORT,
-    ManualDraftPending,
-)
+from newsroom.penfield_desk.manual_drafter import EDITORIAL, REPORT
 from newsroom.penfield_desk.manual_drafter import drafter_for as default_drafter_for
 from newsroom.story_builder import store
 
 DEFAULT_LIMIT: Final = 5
-QUEUE_FILE: Final = "agent_queue.json"
 DEFAULT_PRESENTATION: Final = (
     REPO_ROOT / "web_public" / "src" / "data" / "presentation.json"
 )
@@ -61,7 +55,8 @@ DEFAULT_PRESENTATION: Final = (
 Kind = Literal["report", "editorial"]
 Origin = Literal["lead", "candidate"]
 Status = Literal["drafted", "waiting", "exists", "skipped", "failed", "planned"]
-DrafterFor = Callable[[str], ClaudeDrafter]
+#: The automatic drafter for a kind, or None when steps are done by hand.
+DrafterFor = Callable[[str], ClaudeDrafter | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,23 +147,19 @@ def _lead_job(kind: Kind, row: dict[str, Any]) -> Job:
     return Job(kind, "lead", str(row["record_id"]), label)
 
 
-# --- Hand-mode queue -----------------------------------------------------------
+# --- Waiting steps ------------------------------------------------------------------
 
 
-def load_queue(path: Path) -> dict[str, Job]:
-    """Prompts written in earlier runs, by file stem, that still wait for a reply."""
-    if not path.exists():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return {stem: Job(**fields) for stem, fields in data.items()}
-
-
-def save_queue(path: Path, queue: dict[str, Job]) -> None:
-    if not queue and not path.exists():
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = {stem: asdict(job) for stem, job in sorted(queue.items())}
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+def waiting_jobs(conn: psycopg.Connection[Any]) -> list[Job]:
+    """Jobs whose Claude step still waits on the editor, oldest first."""
+    rows = conn.execute(
+        """
+        SELECT kind, origin, target_id::text FROM claude_steps
+        WHERE state = ANY(%s) ORDER BY created_at
+        """,
+        (list(claude_steps.WAITING),),
+    ).fetchall()
+    return [Job(row[0], row[1], row[2]) for row in rows]
 
 
 # --- Drafting ------------------------------------------------------------------
@@ -177,23 +168,27 @@ def save_queue(path: Path, queue: dict[str, Job]) -> None:
 def draft_job(
     conn: psycopg.Connection[Any],
     job: Job,
-    drafter: ClaudeDrafter,
+    automatic: ClaudeDrafter | None,
     presentation_path: Path,
 ) -> Outcome:
-    """Draft one job through the desk's own path. Never raises for a bad draft."""
+    """Draft one job through its Claude step. Never raises for a bad draft."""
     try:
         if job.origin == "candidate":
-            return _draft_candidate(conn, job, drafter, presentation_path)
-        return _draft_lead(conn, job, drafter)
-    except ManualDraftPending as pending:
-        stem = pending.prompt_path.name.removesuffix(".prompt.md")
-        return Outcome(job, "waiting", detail=str(pending.prompt_path), stem=stem)
+            return _draft_candidate(conn, job, automatic, presentation_path)
+        return _draft_lead(conn, job, automatic)
+    except ClaudeStepPending as pending:
+        return Outcome(
+            job,
+            "waiting",
+            detail=f"/claude-steps/{pending.step.step_id}",
+            stem=pending.step.step_id,
+        )
     except DraftError as error:
         return Outcome(job, "failed", detail=str(error))
 
 
 def _draft_lead(
-    conn: psycopg.Connection[Any], job: Job, drafter: ClaudeDrafter
+    conn: psycopg.Connection[Any], job: Job, automatic: ClaudeDrafter | None
 ) -> Outcome:
     record_id = uuid.UUID(job.target)
     lead = lead_drafts.fetch_lead(conn, record_id)
@@ -206,22 +201,16 @@ def _draft_lead(
     )
     if existing is not None:
         return Outcome(job, "exists", slug=existing)
-    sources = lead_drafts.lead_sources(conn, list(lead["source_ids"]))
-    if not sources:
+    if not lead_drafts.lead_sources(conn, list(lead["source_ids"])):
         return Outcome(job, "skipped", detail="the lead's sources are not sealed")
-    draft = drafter.draft(lead["paste_ready_prompt"], sources)
-    insert = (
-        lead_drafts.insert_report
-        if job.kind == REPORT
-        else lead_drafts.insert_editorial
-    )
-    return Outcome(job, "drafted", slug=insert(conn, lead, sources, draft))
+    slug = claude_steps.draft_lead(conn, record_id, kind=job.kind, automatic=automatic)
+    return Outcome(job, "drafted", slug=slug)
 
 
 def _draft_candidate(
     conn: psycopg.Connection[Any],
     job: Job,
-    drafter: ClaudeDrafter,
+    automatic: ClaudeDrafter | None,
     presentation_path: Path,
 ) -> Outcome:
     candidate = store.get_candidate(conn, uuid.UUID(job.target))
@@ -230,7 +219,9 @@ def _draft_candidate(
     if candidate["article_slug"]:
         return Outcome(job, "exists", slug=str(candidate["article_slug"]))
     try:
-        slug = draft_candidate(conn, candidate, drafter, presentation_path)
+        slug = claude_steps.draft_candidate_step(
+            conn, uuid.UUID(job.target), presentation_path, automatic=automatic
+        )
     except CandidateDraftRefused as refusal:
         return Outcome(job, "skipped", detail=str(refusal))
     return Outcome(job, "drafted", slug=slug)
@@ -246,9 +237,9 @@ def plan(
     candidates: bool = False,
     queued: Sequence[Job] = (),
 ) -> list[Job]:
-    """The jobs for this run: queued hand-mode work first, then new work.
+    """The jobs for this run: waiting Claude steps first, then new work.
 
-    Waiting hand-mode prompts count toward each kind's limit.
+    Waiting steps count toward each kind's limit.
     """
     jobs: list[Job] = list(dict.fromkeys(queued))
     if leads:
@@ -280,12 +271,9 @@ def run(
     candidates: bool = False,
     dry_run: bool = False,
     drafter_for: DrafterFor = default_drafter_for,
-    queue_path: Path | None = None,
     presentation_path: Path = DEFAULT_PRESENTATION,
 ) -> list[Outcome]:
     """Draft a batch and return what happened to each job."""
-    path = queue_path or (MANUAL_DIR / QUEUE_FILE)
-    queue = load_queue(path)
     jobs = plan(
         conn,
         kinds=kinds,
@@ -293,24 +281,17 @@ def run(
         min_score=min_score,
         leads=leads,
         candidates=candidates,
-        queued=list(queue.values()),
+        queued=waiting_jobs(conn),
     )
     if dry_run:
         return [Outcome(job, "planned") for job in jobs]
 
-    drafters: dict[str, ClaudeDrafter] = {}
+    drafters: dict[str, ClaudeDrafter | None] = {}
     outcomes: list[Outcome] = []
     for job in jobs:
         if job.kind not in drafters:
             drafters[job.kind] = drafter_for(job.kind)
-        drafter = drafters[job.kind]
-        outcome = draft_job(conn, job, drafter, presentation_path)
-        outcomes.append(outcome)
-        for stem in [stem for stem, queued in queue.items() if queued == job]:
-            del queue[stem]
-        if outcome.status == "waiting" and outcome.stem:
-            queue[outcome.stem] = job
-    save_queue(path, queue)
+        outcomes.append(draft_job(conn, job, drafters[job.kind], presentation_path))
     return outcomes
 
 
@@ -336,8 +317,8 @@ def report_lines(outcomes: Sequence[Outcome]) -> list[str]:
     lines.append(f"[Drafting agent] {summary or 'nothing to draft'}")
     if counts.get("waiting"):
         lines.append(
-            "Hand mode: give each waiting .prompt.md to Claude, save its JSON reply "
-            "beside it with the same name ending .reply.json, then run this again."
+            "By hand: open each waiting step on the desk, copy its packet to "
+            "Claude and paste the reply back. A good reply drafts at once."
         )
     if counts.get("drafted"):
         lines.append(
@@ -392,6 +373,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     with psycopg.connect(args.dsn, autocommit=True) as conn:
+        if not claude_steps.tables_ready(conn):
+            print(
+                "claude_steps is missing: apply migrations/014_claude_steps.sql first.",
+                file=sys.stderr,
+            )
+            return 2
         outcomes = run(
             conn,
             kinds=kinds,
