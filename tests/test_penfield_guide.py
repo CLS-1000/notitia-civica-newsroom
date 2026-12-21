@@ -23,7 +23,7 @@ from test_phase2_workstation import BASE_URL, SLUG, FakeAnthropic, drafter, seed
 
 from newsroom.penfield_desk import guide
 from newsroom.penfield_desk.app import create_app
-from newsroom.penfield_desk.deploy import DeployConfig, Deployer, DeployRun, Step
+from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import Fleet
 
 TEMPLATE = (
@@ -34,10 +34,12 @@ TEMPLATE = (
     / "_guide.html"
 )
 SIGNED_AT = "2026-12-01T10:00:00Z"
+ARTICLE_ID = "00000000-0000-4000-8000-000000000001"
 
 
 def article(**overrides: Any) -> dict[str, Any]:
     return {
+        "article_id": ARTICLE_ID,
         "slug": "story",
         "headline": "A story",
         "status": "drafting",
@@ -54,11 +56,12 @@ def signed(**overrides: Any) -> dict[str, Any]:
     )
 
 
-def run(started: str, *, finished: bool = True, ok: bool = True) -> DeployRun:
-    return DeployRun(
-        started_at=started,
-        steps=[Step("Export", "ok" if ok else "failed")],
-        finished_at="2026-12-02T00:00:00+00:00" if finished else None,
+def history(
+    *, failed: set[str] | None = None, last_ok: str | None = None
+) -> guide.DeployHistory:
+    return guide.DeployHistory(
+        failed_ids=frozenset(failed or set()),
+        last_ok_finished_at=datetime.fromisoformat(last_ok) if last_ok else None,
     )
 
 
@@ -68,14 +71,14 @@ def place(
     passing: bool = False,
     exported: set[str] | None = None,
     live: set[str] | None = None,
-    last: DeployRun | None = None,
+    last: guide.DeployHistory | None = None,
 ) -> guide.StoryState | None:
     return guide.classify(
         item,
         gates_pass=passing,
         exported=exported or set(),
         live=live or set(),
-        last_deploy=last,
+        history=last,
     )
 
 
@@ -112,26 +115,44 @@ def test_signed_story_awaiting_its_first_deploy_is_not_stuck() -> None:
     assert (state.stage, state.reason) == ("signed", None)
 
 
-def test_signed_story_missing_after_a_later_deploy_is_sync_failed() -> None:
-    state = place(signed(), last=run("2026-12-01T11:00:00+00:00", ok=False))
+def test_logged_failed_deploy_that_included_the_story_is_sync_failed() -> None:
+    state = place(signed(), last=history(failed={ARTICLE_ID}))
     assert state is not None
     assert (state.stage, state.reason) == ("signed", "sync_failed")
 
 
-def test_deploy_that_started_before_the_signature_does_not_count() -> None:
-    state = place(signed(), last=run("2026-12-01T09:00:00+00:00", ok=False))
+def test_failed_deploy_that_did_not_include_the_story_does_not_count() -> None:
+    other = "00000000-0000-4000-8000-000000000002"
+    state = place(signed(), last=history(failed={other}))
     assert state is not None
     assert state.reason is None
 
 
-def test_deploy_still_running_does_not_count() -> None:
-    state = place(signed(), last=run("2026-12-01T11:00:00+00:00", finished=False))
+def test_successful_deploy_after_signing_without_the_story_live_is_sync_failed() -> (
+    None
+):
+    state = place(signed(), last=history(last_ok="2026-12-01T11:00:00+00:00"))
+    assert state is not None
+    assert (state.stage, state.reason) == ("signed", "sync_failed")
+
+
+def test_successful_deploy_that_finished_before_the_signature_does_not_count() -> None:
+    state = place(signed(), last=history(last_ok="2026-12-01T09:00:00+00:00"))
     assert state is not None
     assert state.reason is None
 
 
-def test_exported_story_not_live_after_a_finished_deploy_is_sync_failed() -> None:
-    state = place(signed(), exported={"story"}, last=run("2026-12-01T11:00:00+00:00"))
+def test_empty_or_missing_deploy_log_marks_nothing() -> None:
+    for last in (history(), None):
+        state = place(signed(), last=last)
+        assert state is not None
+        assert state.reason is None
+
+
+def test_exported_story_not_live_after_a_successful_deploy_is_sync_failed() -> None:
+    state = place(
+        signed(), exported={"story"}, last=history(last_ok="2026-12-01T11:00:00+00:00")
+    )
     assert state is not None
     assert (state.stage, state.reason) == ("exported", "sync_failed")
 
@@ -141,7 +162,7 @@ def test_live_story_is_live_and_never_stuck() -> None:
         signed(),
         exported={"story"},
         live={"story"},
-        last=run("2026-12-01T11:00:00+00:00", ok=False),
+        last=history(failed={ARTICLE_ID}, last_ok="2026-12-01T11:00:00+00:00"),
     )
     assert state is not None
     assert (state.stage, state.reason) == ("live", None)
@@ -264,7 +285,6 @@ def test_loader_counts_the_seeded_draft_as_sign_ready(
         ledger_dsn,
         web_public=tmp_path,
         target=tmp_path,
-        last_deploy=None,
         runner=no_live,
     )
     assert loaded.db_ok
@@ -278,7 +298,7 @@ def test_loader_counts_a_broken_draft_as_rule_based(
 ) -> None:
     seed(db, body="An unsourced claim.")
     loaded = guide.load_guide(
-        ledger_dsn, web_public=tmp_path, target=tmp_path, last_deploy=None,
+        ledger_dsn, web_public=tmp_path, target=tmp_path,
         runner=no_live,
     )  # fmt: skip
     assert loaded.counts["draft"] == 1
@@ -291,7 +311,7 @@ def test_named_subject_without_a_reply_request_is_not_sign_ready(
     seed(db)
     db.execute("UPDATE articles SET allegation_subjects = %s", ('["Example Agency"]',))
     loaded = guide.load_guide(
-        ledger_dsn, web_public=tmp_path, target=tmp_path, last_deploy=None,
+        ledger_dsn, web_public=tmp_path, target=tmp_path,
         runner=no_live,
     )  # fmt: skip
     assert loaded.counts["sign_ready"] == 0
@@ -306,7 +326,7 @@ def test_loader_follows_a_signed_story_through_export_and_live(
 
     def counts(**kwargs: Any) -> dict[str, int]:
         return guide.load_guide(
-            ledger_dsn, web_public=tmp_path, target=tmp_path, last_deploy=None,
+            ledger_dsn, web_public=tmp_path, target=tmp_path,
             **kwargs,
         ).counts  # fmt: skip
 
@@ -340,7 +360,7 @@ def test_loader_counts_research_leads_as_stuck_before_draft(
         """
     )
     loaded = guide.load_guide(
-        ledger_dsn, web_public=tmp_path, target=tmp_path, last_deploy=None,
+        ledger_dsn, web_public=tmp_path, target=tmp_path,
         runner=no_live,
     )  # fmt: skip
     assert loaded.research_stuck == 1
@@ -352,7 +372,6 @@ def test_loader_reports_a_down_database_instead_of_raising(tmp_path: Path) -> No
         "postgresql://nobody@127.0.0.1:1/none",
         web_public=tmp_path,
         target=tmp_path,
-        last_deploy=None,
         runner=no_live,
     )
     assert not loaded.db_ok
@@ -376,7 +395,7 @@ def test_loader_connection_refuses_writes(
 
     monkeypatch.setattr(guide, "gates_pass", try_write)
     guide.load_guide(
-        ledger_dsn, web_public=tmp_path, target=tmp_path, last_deploy=None,
+        ledger_dsn, web_public=tmp_path, target=tmp_path,
         runner=no_live,
     )  # fmt: skip
     assert attempted == [SLUG]

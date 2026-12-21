@@ -7,6 +7,13 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- Deploy log (migration `012_deploy_log.sql`): every Publish & Deploy run, from the desk
+  or either publish-sync runner, adds one row with its times, result (`ok`, `failed`,
+  `skipped`), the signed article IDs it set out to publish and a short error. The
+  [Guide] reads it, read-only, to mark "sync failed", so the mark survives a desk
+  restart: a story is stuck that way when a logged deploy that included it failed, or a
+  successful deploy finished after it was signed and it still isn't live. Until the
+  migration is applied, deploys run as before and the guide says the history isn't set up.
 - Penfield Desk drafting agent (`make drafts`, `python -m newsroom.penfield_desk.drafting_agent`):
   drafts reports and editorials in batches from triage leads that have none, highest
   anomaly score first, and reports from promoted story candidates (`--candidates`).
