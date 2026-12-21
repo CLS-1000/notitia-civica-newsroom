@@ -1,6 +1,78 @@
 [
   {
     "badge_type": "FACT BRIEF",
+    "body_markdown": "The Bering Strait recorded 3 transits in the seven days from Nov. 16 to Nov. 22, 2026, an average of about 0.4 a day, according to the daily chokepoint dataset for portid chokepoint26 [S-1002562].\n\nIn the 30 days before that, from Oct. 17 to Nov. 15, the same dataset recorded 51 transits, an average of 1.7 a day [S-1002562]. The latest week is about 75 percent below that pace [S-1002562].\n\nThe daily counts are small throughout the period. The dataset records zero transits on 9 of the 30 earlier days, and its highest single-day count in the period is 5, on Nov. 10 and Nov. 14 [S-1002562].\n\nThe dataset gives counts only. It does not say what caused the lower count or what traffic, if any, was affected [S-1002562].",
+    "deck": "A daily chokepoint dataset shows 3 transits from Nov. 16 to Nov. 22, 2026, against 51 in the 30 days before; the data do not say why.",
+    "editor_name": "matthew lakamp",
+    "editorial_proof_hash": "7da4d4af031df8bb16567475a8ee6e50bf4fa0cae2ec3401dae7c89424d3b70c",
+    "evidence_bar": 100,
+    "headline": "Recorded Bering Strait transits fall to three in a week, below the prior 30-day pace",
+    "published_at": "2026-11-27T03:13:52.761531-08:00",
+    "replies": [
+      {
+        "contact_method": "formal_letter",
+        "deadline_at": "2026-12-04T19:11:00-08:00",
+        "requested_at": "2026-11-26T19:11:00-08:00",
+        "response_status": "declined_to_comment",
+        "response_summary": null,
+        "statement": "We contacted sa on November 27, 2026 with specific findings; they declined to comment.",
+        "subject_name": "sa",
+        "subject_type": "individual"
+      }
+    ],
+    "retraction": null,
+    "section": "supply_chain",
+    "signed_at": "2026-11-27T11:13:52Z",
+    "slug": "recorded-bering-strait-transits-fall-to-three-in-a-week-belo-a7092c0c",
+    "sources": [
+      {
+        "archive_url": null,
+        "domain": "services9.arcgis.com",
+        "raw_sha256": "a63fb90fecf6d8faec1431b359ed4f7bfd4b3f7ba0e43d897e8c6c4a2edb48d9",
+        "retrieved_at": "2026-11-25T00:24:03.961126-08:00",
+        "source_id": "S-1002562",
+        "tier": "tier_1_primary",
+        "url": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query?where=portid%20%3D%20%27chokepoint26%27&outFields=date,portid,portname,n_total&orderByFields=date+DESC&resultRecordCount=37&f=json"
+      }
+    ],
+    "status": "published",
+    "uncertainty_disclosures": [
+      "The source gives daily counts (field n_total) only. It does not say what was counted (vessel types, direction) or how it was measured.",
+      "The source does not explain the lower count. Seasonal sea ice, weather, routing or data gaps could each explain it; none is in the sources, and none is claimed here.",
+      "The source says nothing about what a lower count would disrupt.",
+      "Daily counts are single digits, so a change of a few transits produces a large percentage swing. The 30-day baseline itself includes 9 zero days.",
+      "The query result is flagged exceededTransferLimit: true; only the 37 most recent days were retrieved, so no longer seasonal comparison is possible from this source.",
+      "Recommendation: treat as a research lead. A same-period comparison with prior years and a primary source on ice or shipping conditions would be needed before this supports a story."
+    ],
+    "verified_claims": [
+      {
+        "claim": "The dataset records 3 Bering Strait transits from Nov. 16 to Nov. 22, 2026 (about 0.4 a day).",
+        "source_ids": [
+          "S-1002562"
+        ]
+      },
+      {
+        "claim": "The dataset records 51 transits from Oct. 17 to Nov. 15, 2026 (1.7 a day).",
+        "source_ids": [
+          "S-1002562"
+        ]
+      },
+      {
+        "claim": "The latest week's daily average is about 75 percent below the prior 30-day average.",
+        "source_ids": [
+          "S-1002562"
+        ]
+      },
+      {
+        "claim": "The dataset records zero transits on 9 of the 30 earlier days, and its highest daily count in the period is 5, on Nov. 10 and Nov. 14.",
+        "source_ids": [
+          "S-1002562"
+        ]
+      }
+    ]
+  },
+  {
+    "badge_type": "FACT BRIEF",
     "body_markdown": "U.S. Customs and Border Protection posted an estimated 80-minute wait for standard passenger vehicles alongside a 5-minute wait for standard commercial vehicles at the Brownsville Veterans International port of entry (port 535502) at 6:00 p.m. CST on Nov. 11, 2026 [S-1000082].\n\nAccording to the agency's port feed, one of eight maximum passenger vehicle lanes was open for standard manual processing with an 80-minute delay, two Ready Lanes were open with an 80-minute delay, and two NEXUS/SENTRI lanes were open with a 30-minute delay [S-1000082].\n\nOn the freight side, two of four maximum commercial vehicle lanes were open under RFID processing with a 5-minute wait and no reported delay, while FAST lanes were listed as closed [S-1000082].\n\nStandard pedestrian processing had one of two maximum lanes open with zero minutes of delay, and Ready Lanes for pedestrians were listed as not applicable; the crossing operates from 6 a.m. to midnight and reported open status with no construction notice [S-1000082].",
     "deck": "A U.S. Customs and Border Protection feed posted a 75-minute gap between passenger and commercial vehicle wait times at the Veterans International crossing in Brownsville on Nov. 11, 2026.",
     "editor_name": "Matthew James Lakamp",
