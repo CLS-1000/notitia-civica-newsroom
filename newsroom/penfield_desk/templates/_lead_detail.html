@@ -1,5 +1,6 @@
 {% set receipt = lead.decomposition_receipt %}
 <div class="lead-detail" data-record="{{ lead.record_id }}">
+  {% include "_next_step.html" %}
   <dl class="public-interest">
     <dt>Core Question</dt>
     <dd>{{ lead.public_question or "Not stated by the lead." }}</dd>
@@ -23,7 +24,11 @@
   {% if lead.slug %}
   <a class="run" href="/?article={{ lead.slug }}">Open on Desk</a>
   {% else %}
+  {% if next and next.href %}
+  <a class="run" href="{{ next.href }}">[Open Step]</a>
+  {% else %}
   <button class="run" type="button" hx-post="/leads/{{ lead.record_id }}/draft" hx-disabled-elt="this" hx-indicator="this">Promote to Desk</button>
   <span class="muted">Drafts with Claude, then opens the 3-pane desk.</span>
+  {% endif %}
   {% endif %}
 </div>

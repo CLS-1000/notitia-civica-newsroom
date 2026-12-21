@@ -1,11 +1,16 @@
-"""Manual drafting: no API key, Claude by hand.
+"""The Claude request, and whether the desk can run it itself.
 
-When ANTHROPIC_API_KEY is unset or still a placeholder, the desk cannot call the
-API. ManualDrafter writes the exact request ClaudeDrafter would have sent (system
-prompt, output schema, sealed sources) to a prompt file for the editor to give
-Claude. The editor saves Claude's JSON reply beside it and clicks Draft again.
-The reply then faces the same checks as an API draft: schema validation and the
-invented-ID check here, then the gates and a human sign-off.
+The desk drafts through one request to Claude: the drafting instructions, the
+output schema, the lead and its sealed sources (render_prompt). With a real
+ANTHROPIC_API_KEY the desk sends it itself; without one there is no automatic
+drafter and the step waits for the editor on [Claude Step — By Hand]
+(newsroom.penfield_desk.claude_steps). Both paths face the same checks.
+
+Before the desk kept steps in the ledger, hand mode wrote each request to a
+prompt file in data/manual_drafts (MANUAL_DRAFT_DIR) and read the reply from a
+file beside it. claude_steps imports those folders once; nothing writes them now.
+request_id is still the name those files used, so an imported request is
+recognized.
 """
 
 from __future__ import annotations
@@ -13,53 +18,30 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 from pathlib import Path
 from typing import Final
-
-from pydantic import ValidationError
 
 from newsroom.penfield_desk.claude_drafter import (
     EDITORIAL_SYSTEM_PROMPT,
     OUTPUT_SCHEMA,
     SYSTEM_PROMPT,
     ClaudeDrafter,
-    DraftError,
-    DraftResult,
     DraftSource,
-    _invented_ids,
     build_user_message,
 )
 
+#: Where hand mode used to write prompt files: read only by the one-time import.
 MANUAL_DIR: Final = Path(os.environ.get("MANUAL_DRAFT_DIR", "data/manual_drafts"))
-_FENCE: Final = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$")
-
-
-def has_api_key() -> bool:
-    """A real key, not empty and not a redacted placeholder like sk-ant-..."""
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    return bool(key) and not key.endswith("...")
-
 
 REPORT: Final = "report"
 EDITORIAL: Final = "editorial"
 SYSTEM_PROMPTS: Final = {REPORT: SYSTEM_PROMPT, EDITORIAL: EDITORIAL_SYSTEM_PROMPT}
 
 
-class ManualDraftPending(DraftError):
-    """The prompt is written and waits for the editor to bring back Claude's reply.
-
-    A DraftError, so the desk shows it as before; the drafting agent tells it
-    apart from a real failure.
-    """
-
-    def __init__(self, prompt_path: Path, reply_path: Path) -> None:
-        super().__init__(
-            f"Manual mode: give {prompt_path} to Claude, save its JSON reply as "
-            f"{reply_path}, then click Draft again."
-        )
-        self.prompt_path = prompt_path
-        self.reply_path = reply_path
+def has_api_key() -> bool:
+    """A real key, not empty and not a redacted placeholder like sk-ant-..."""
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    return bool(key) and not key.endswith("...")
 
 
 def request_id(lead_prompt: str, sources: list[DraftSource], kind: str = REPORT) -> str:
@@ -71,6 +53,7 @@ def request_id(lead_prompt: str, sources: list[DraftSource], kind: str = REPORT)
 
 
 def file_stem(lead_prompt: str, sources: list[DraftSource], kind: str = REPORT) -> str:
+    """The name the old prompt file had: the request ID, prefixed for editorials."""
     rid = request_id(lead_prompt, sources, kind)
     return rid if kind == REPORT else f"{kind}-{rid}"
 
@@ -80,6 +63,7 @@ def render_prompt(
     sources: list[DraftSource],
     system_prompt: str = SYSTEM_PROMPT,
 ) -> str:
+    """The exact request, as one text to give Claude by hand."""
     return (
         f"{system_prompt}\n\n"
         "Reply with only one JSON object matching this schema: no prose before or "
@@ -89,66 +73,15 @@ def render_prompt(
     )
 
 
-class ManualDrafter(ClaudeDrafter):
-    def __init__(self, root: Path = MANUAL_DIR, *, kind: str = REPORT) -> None:
-        if kind not in SYSTEM_PROMPTS:
-            raise ValueError(f"unknown draft kind {kind!r}")
-        super().__init__(system_prompt=SYSTEM_PROMPTS[kind])
-        self._root = root
-        self.kind = kind
-
-    def paths(self, lead_prompt: str, sources: list[DraftSource]) -> tuple[Path, Path]:
-        stem = file_stem(lead_prompt, sources, self.kind)
-        return (
-            (self._root / f"{stem}.prompt.md").resolve(),
-            (self._root / f"{stem}.reply.json").resolve(),
-        )
-
-    def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
-        """Return the editor-supplied draft, or write the prompt and raise.
-
-        With no reply yet, this writes the prompt and raises ManualDraftPending.
-        """
-        if not sources:
-            raise DraftError("a draft needs at least one source")
-        self._root.mkdir(parents=True, exist_ok=True)
-        prompt_path, reply_path = self.paths(lead_prompt, sources)
-
-        raw = (
-            reply_path.read_text(encoding="utf-8").strip()
-            if reply_path.exists()
-            else ""
-        )
-        if not raw:
-            prompt_path.write_text(
-                render_prompt(lead_prompt, sources, self.system_prompt),
-                encoding="utf-8",
-            )
-            print(f"[manual draft] prompt ready: {prompt_path}", flush=True)
-            raise ManualDraftPending(prompt_path, reply_path)
-
-        try:
-            draft = DraftResult.model_validate_json(_FENCE.sub("", raw))
-        except ValidationError as error:
-            raise DraftError(
-                f"reply in {reply_path.name} did not match the schema: {error}"
-            ) from error
-
-        invented = _invented_ids(draft, {source.source_id for source in sources})
-        if invented:
-            raise DraftError(f"reply cited unknown sources: {', '.join(invented)}")
-        return draft
-
-
-def default_drafter() -> ClaudeDrafter:
-    """The API drafter when a real key is set, the manual one otherwise."""
-    return drafter_for(REPORT)
-
-
-def drafter_for(kind: str) -> ClaudeDrafter:
-    """The drafter for a report or an editorial: API with a real key, else manual."""
+def drafter_for(kind: str) -> ClaudeDrafter | None:
+    """The automatic drafter for a report or an editorial, or None with no key."""
     if kind not in SYSTEM_PROMPTS:
         raise ValueError(f"unknown draft kind {kind!r}")
     if has_api_key():
         return ClaudeDrafter(system_prompt=SYSTEM_PROMPTS[kind])
-    return ManualDrafter(kind=kind)
+    return None
+
+
+def default_drafter() -> ClaudeDrafter | None:
+    """The automatic report drafter, or None when the step must be done by hand."""
+    return drafter_for(REPORT)

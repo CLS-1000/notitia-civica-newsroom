@@ -56,8 +56,16 @@ from newsroom.harlan_eternity.signoff import (
     sign_and_promote_article,
 )
 from newsroom.penfield_desk import candidates as candidates_tab
-from newsroom.penfield_desk import cockpit, dossier_desk, guide, lead_drafts
+from newsroom.penfield_desk import (
+    claude_step_pages,
+    claude_steps,
+    cockpit,
+    dossier_desk,
+    guide,
+    lead_drafts,
+)
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
+from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.cockpit import (
     SERIES_CODES,
     SERIES_OPTIONS,
@@ -121,7 +129,8 @@ _WORD: Final = re.compile(r"[a-z0-9$][a-z0-9,.$]*")
 # sentence locator skip it; the records a story uses are shown with its candidate.
 VIEWER_TEXT_LIMIT: Final = 200_000
 
-DrafterFactory = Callable[[], ClaudeDrafter]
+#: The automatic drafter when a key is set; None sends the step to the editor.
+DrafterFactory = Callable[[], ClaudeDrafter | None]
 
 
 def connection(request: Request) -> Iterator[psycopg.Connection[Any]]:
@@ -351,6 +360,12 @@ def create_app(
         or Path(os.environ.get("NOTITIA_ARCHIVE_ROOT", REPO_ROOT)),
     )
     guide.register(app, templates)
+    claude_step_pages.register(
+        app,
+        templates,
+        automatic=drafter_factory,
+        presentation_path=presentation_path,
+    )
     candidates_tab.register(
         app,
         templates,
@@ -581,6 +596,13 @@ def create_app(
                 article, {}
             )
             context["corrections"] = fetch_corrections(conn, row["article_id"])
+            deploy_config = request.app.state.deployer.config
+            context["next"] = guide.story_next_step(
+                conn,
+                article,
+                web_public=deploy_config.web_public,
+                target=deploy_config.target,
+            )
             context.update(reply_context(conn, row))
             context["lead"] = next(
                 (item for item in leads if item["slug"] == article), None
@@ -606,13 +628,26 @@ def create_app(
         if existing is not None:
             return _go_to(existing)
 
-        sources = lead_drafts.lead_sources(conn, lead["source_ids"])
+        automatic = drafter_factory()
+        if not claude_steps.tables_ready(conn):
+            # Before migration 014 there is nowhere to keep a by-hand step.
+            if automatic is None:
+                raise HTTPException(
+                    503, "The by-hand step isn't set up in this ledger yet."
+                )
+            sources = lead_drafts.lead_sources(conn, lead["source_ids"])
+            try:
+                draft = automatic.draft(lead["paste_ready_prompt"], sources)
+            except DraftError as error:
+                raise HTTPException(502, str(error)) from error
+            return _go_to(lead_drafts.insert_report(conn, lead, sources, draft))
         try:
-            draft = drafter_factory().draft(lead["paste_ready_prompt"], sources)
+            slug = claude_steps.draft_lead(conn, record_id, automatic=automatic)
+        except ClaudeStepPending as pending:
+            return claude_step_pages.go_to_step(pending.step)
         except DraftError as error:
-            raise HTTPException(502, str(error)) from error
-
-        return _go_to(lead_drafts.insert_report(conn, lead, sources, draft))
+            raise HTTPException(422, str(error)) from error
+        return _go_to(slug)
 
     def _go_to(slug: str) -> Response:
         return RedirectResponse(

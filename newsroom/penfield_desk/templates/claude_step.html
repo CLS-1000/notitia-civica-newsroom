@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Claude Step · Penfield Desk{% endblock %}
+{% block main %}
+<main class="tabpage claude-step" data-step="{{ step.step_id }}" data-state="{{ step.state }}">
+  <div class="tabhead">
+    <div>
+      <h1>[Claude Step — By Hand]</h1>
+      <p><a href="{{ record_href }}">{{ label or "This record" }}</a>{% if step.kind == "editorial" %} · [Editorial]{% endif %}</p>
+    </div>
+    <a class="chip" href="/claude-steps">[All Waiting Steps]</a>
+  </div>
+
+  {% if step.state == "drafted" and article_slug %}
+  <p>This step is done. <a class="run" href="/?article={{ article_slug }}">[Open Draft]</a></p>
+  {% else %}
+  {% with hide_link = true %}{% include "_next_step.html" %}{% endwith %}
+
+  {% if error == "empty" %}<p class="bad" role="alert">Paste Claude's reply first.</p>{% endif %}
+  {% if error == "editor" %}<p class="bad" role="alert">Use the editor name the desk signs with.</p>{% endif %}
+
+  {% if newer %}
+  <p><a class="run" href="/claude-steps/{{ newer.step_id }}">[Open New Request]</a></p>
+  {% else %}
+  <div class="step-actions">
+    <button type="button" class="run" data-copy-from="#packet-{{ step.step_id }}">[Copy Packet]</button>
+    <span class="muted copy-done" hidden>Copied.</span>
+    {% if can_run %}
+    <button type="button" class="secondary" hx-post="/claude-steps/{{ step.step_id }}/run" hx-disabled-elt="this">[Run By Itself]</button>
+    {% endif %}
+  </div>
+  <details class="packet">
+    <summary>[Show Packet]</summary>
+    <textarea id="packet-{{ step.step_id }}" readonly rows="16">{{ step.request_text }}</textarea>
+  </details>
+
+  <form class="paste-back" method="post" action="/claude-steps/{{ step.step_id }}/reply">
+    <label for="reply-{{ step.step_id }}"><b>[Paste Reply]</b></label>
+    <textarea id="reply-{{ step.step_id }}" name="reply" rows="14" required></textarea>
+    <label>[Editor] <input name="editor_name" value="{{ default_editor() }}" autocomplete="off" required></label>
+    <button type="submit" class="publish">[Check And Draft]</button>
+  </form>
+  {% endif %}
+  {% endif %}
+
+  {% if replies %}
+  <h2>[Replies So Far]</h2>
+  <ul class="step-replies">
+    {% for r in replies %}
+    <li class="{{ 'ok' if r.passed else 'bad' }}">{{ r.received_at.strftime("%b %-d %H:%M") }} ·
+      {% if r.ran_by == "by_hand" %}[By Hand] {{ r.editor_name }}{% elif r.ran_by == "automatic" %}[By Itself]{% else %}[Brought In]{% endif %} ·
+      {{ "[Passed]" if r.passed else "[Not Used]" }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</main>
+{% endblock %}

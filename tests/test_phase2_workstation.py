@@ -624,14 +624,13 @@ def test_drafter_contains_api_failures(error: Exception) -> None:
         drafter(FakeAnthropic(error=error)).draft("lead", SOURCES)
 
 
-def test_drafter_falls_back_to_ollama_when_credit_is_exhausted(
+def test_drafter_never_falls_back_to_a_local_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    anthropic_calls: list[httpx2.Request] = []
-    ollama_calls: list[httpx.Request] = []
+    """A used-up credit balance is a DraftError; the desk then waits by hand."""
+    local_calls: list[httpx.Request] = []
 
     def anthropic_respond(request: httpx2.Request) -> httpx2.Response:
-        anthropic_calls.append(request)
         return httpx2.Response(
             400,
             json={
@@ -645,11 +644,9 @@ def test_drafter_falls_back_to_ollama_when_credit_is_exhausted(
             },
         )
 
-    def ollama_respond(request: httpx.Request) -> httpx.Response:
-        ollama_calls.append(request)
-        return httpx.Response(
-            200, json={"message": {"role": "assistant", "content": json.dumps(DRAFT)}}
-        )
+    def local_respond(request: httpx.Request) -> httpx.Response:
+        local_calls.append(request)
+        return httpx.Response(200, json={"message": {"content": json.dumps(DRAFT)}})
 
     real_anthropic = anthropic.Anthropic
     real_httpx_client = httpx.Client
@@ -668,18 +665,13 @@ def test_drafter_falls_back_to_ollama_when_credit_is_exhausted(
         httpx,
         "Client",
         lambda **kwargs: real_httpx_client(
-            transport=httpx.MockTransport(ollama_respond), **kwargs
+            transport=httpx.MockTransport(local_respond), **kwargs
         ),
     )
 
-    draft = ClaudeDrafter().draft("Assess this.", SOURCES)
-
-    assert draft.headline == DRAFT["headline"]
-    assert len(anthropic_calls) == 1
-    assert len(ollama_calls) == 1
-    sent = json.loads(ollama_calls[0].content)
-    assert sent["format"] == OUTPUT_SCHEMA
-    assert sent["messages"][0]["content"] == SYSTEM_PROMPT
+    with pytest.raises(DraftError, match="credit balance"):
+        ClaudeDrafter().draft("Assess this.", SOURCES)
+    assert local_calls == []
 
 
 def test_injected_client_does_not_fall_back_on_credit_exhaustion() -> None:
@@ -1303,16 +1295,20 @@ def test_drafting_a_lead_twice_reuses_the_article(desk: TestClient, db: Conn) ->
     assert row == (1,)
 
 
-def test_draft_failure_surfaces_and_writes_nothing(ledger_dsn: str, db: Conn) -> None:
+def test_a_bad_automatic_reply_waits_by_hand_and_writes_nothing(
+    ledger_dsn: str, db: Conn
+) -> None:
     record = seed(db, slug="other")
     db.execute("UPDATE articles SET triage_record_id = NULL")
     bad = FakeAnthropic(DRAFT | {"body_markdown": "Claim. [S-9999]"})
     app = create_app(ledger_dsn, lambda: drafter(bad))
     with TestClient(app, base_url=BASE_URL) as client:
-        response = client.post(f"/leads/{record}/draft")
+        response = client.post(f"/leads/{record}/draft", follow_redirects=False)
 
-    assert response.status_code == 502
-    assert "S-9999" in response.text
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/claude-steps/")
+    state = db.execute("SELECT state, state_detail FROM claude_steps").fetchone()
+    assert state == ("reply_rejected", "other_sources")
     row = db.execute("SELECT count(*) FROM articles").fetchone()
     assert row == (1,)
 

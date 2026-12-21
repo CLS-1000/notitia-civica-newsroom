@@ -44,7 +44,10 @@
   <ul class="guide-todo">
     {% for item in guide.todo %}
     <li><span class="guide-kind">{{ item.kind }}</span> <a href="{{ item.href }}">{{ item.text }}</a>
-      {% if item.since %}<span class="muted">{{ item.since.strftime("%b %-d") }}</span>{% endif %}</li>
+      {% if item.since %}<span class="muted">{{ item.since.strftime("%b %-d") }}</span>{% endif %}
+      {% if item.next %}{% set box = item.next.box %}
+      <span class="guide-next" data-next-step="{{ item.next.state }}"><b>{{ box.title }}</b> {{ box.what_happened }}{% if item.next.items %} {{ item.next.items | join(", ") }}{% endif %} <b>[What You Do]</b> {{ box.what_you_do }} <b>[Then]</b> {{ box.then }}</span>
+      {% endif %}</li>
     {% endfor %}
   </ul>
   {% else %}

@@ -1,8 +1,8 @@
 """The drafting agent: report and editorial drafts from leads, in batches.
 
-It runs against the real PostgreSQL fixtures in conftest.py. The drafter is a
-fake that returns a fixed draft, or the desk's own ManualDrafter writing hand-mode
-prompts into a temporary folder, so nothing reaches the network.
+It runs against the real PostgreSQL fixtures in conftest.py. The automatic
+drafter is a fake that returns a fixed reply; with none, every step waits for the
+editor in the ledger's claude_steps, so nothing reaches the network.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from newsroom.harlan_eternity.signoff import (
     SignOffError,
     sign_and_promote_article,
 )
-from newsroom.penfield_desk import drafting_agent, lead_drafts
+from newsroom.penfield_desk import claude_steps, drafting_agent, lead_drafts
 from newsroom.penfield_desk.app import BADGES
 from newsroom.penfield_desk.claude_drafter import (
     EDITORIAL_SYSTEM_PROMPT,
@@ -33,11 +33,8 @@ from newsroom.penfield_desk.claude_drafter import (
     DraftSource,
     build_user_message,
 )
-from newsroom.penfield_desk.manual_drafter import (
-    ManualDrafter,
-    ManualDraftPending,
-    request_id,
-)
+from newsroom.penfield_desk.claude_steps import ClaudeStepPending
+from newsroom.penfield_desk.manual_drafter import request_id
 
 TEXTS = {
     "S-1": "The agency reported 14 closed sites in June.",
@@ -69,16 +66,19 @@ NOW = datetime(2026, 12, 20, 12, 0, 0, tzinfo=UTC)
 
 
 class FakeDrafter(ClaudeDrafter):
-    """Returns a fixed draft and records what it was asked."""
+    """Returns a fixed reply and records what it was asked."""
 
     def __init__(self, payload: dict[str, Any], system_prompt: str) -> None:
         super().__init__(system_prompt=system_prompt)
         self.payload = payload
         self.calls: list[tuple[str, list[DraftSource]]] = []
 
-    def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
+    def complete(self, lead_prompt: str, sources: list[DraftSource]) -> str:
         self.calls.append((lead_prompt, sources))
-        return DraftResult.model_validate(self.payload)
+        return json.dumps(self.payload)
+
+    def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
+        return DraftResult.model_validate_json(self.complete(lead_prompt, sources))
 
 
 class Fakes:
@@ -130,7 +130,6 @@ def run(conn: Conn, tmp_path: Path, drafter: Any = None, **kwargs: Any) -> Any:
     return drafting_agent.run(
         conn,
         drafter_for=drafter or Fakes(),
-        queue_path=tmp_path / "manual" / "agent_queue.json",
         presentation_path=tmp_path / "presentation.json",
         **kwargs,
     )
@@ -214,26 +213,45 @@ def test_dry_run_drafts_nothing(db: Conn, tmp_path: Path) -> None:
     assert db.execute("SELECT count(*) FROM articles").fetchone() == (0,)
 
 
-def test_a_failed_draft_writes_nothing_and_the_batch_goes_on(
+def test_a_rejected_reply_writes_nothing_and_the_batch_goes_on(
     db: Conn, tmp_path: Path
 ) -> None:
     add_lead(db, score=90)
     add_lead(db, score=50)
 
-    class FailsFirst(FakeDrafter):
-        def draft(self, lead_prompt: str, sources: list[DraftSource]) -> DraftResult:
+    class CitesOtherFirst(FakeDrafter):
+        def complete(self, lead_prompt: str, sources: list[DraftSource]) -> str:
             if not self.calls:
                 self.calls.append((lead_prompt, sources))
-                raise DraftError("draft cited unknown sources: S-9")
-            return super().draft(lead_prompt, sources)
+                return json.dumps(REPORT | {"body_markdown": "Claim. [S-9]"})
+            return super().complete(lead_prompt, sources)
 
     def flaky(kind: str) -> ClaudeDrafter:
-        return FailsFirst(REPORT, SYSTEM_PROMPT)
+        return CitesOtherFirst(REPORT, SYSTEM_PROMPT)
 
     outcomes = run(db, tmp_path, flaky)
-    assert [o.status for o in outcomes] == ["failed", "drafted"]
-    assert "S-9" in outcomes[0].detail
+    assert [o.status for o in outcomes] == ["waiting", "drafted"]
+    assert outcomes[0].detail.startswith("/claude-steps/")
+    step = claude_steps.get_step(db, outcomes[0].stem)
+    assert step is not None and step.state == "reply_rejected"
+    (problem,) = claude_steps.last_problems(db, step)
+    assert (problem.kind, problem.items) == ("other_sources", ("S-9",))
     assert db.execute("SELECT count(*) FROM articles").fetchone() == (1,)
+
+
+def test_an_automatic_failure_waits_by_hand(db: Conn, tmp_path: Path) -> None:
+    add_lead(db)
+
+    class Down(FakeDrafter):
+        def complete(self, lead_prompt: str, sources: list[DraftSource]) -> str:
+            raise DraftError("could not reach the Anthropic API")
+
+    (outcome,) = run(db, tmp_path, lambda kind: Down(REPORT, SYSTEM_PROMPT))
+    assert outcome.status == "waiting"
+    step = claude_steps.get_step(db, outcome.stem)
+    assert step is not None and step.state == "automatic_failed"
+    assert "could not reach" in step.state_detail
+    assert db.execute("SELECT count(*) FROM articles").fetchone() == (0,)
 
 
 # --- Editorials -------------------------------------------------------------------
@@ -339,56 +357,49 @@ def test_editorial_without_a_steelman_is_refused_at_sign_off(
     assert article(db, outcome.slug)[0] == "drafting"
 
 
-# --- Hand mode --------------------------------------------------------------------
+# --- By hand (no key) ----------------------------------------------------------------
 
 
-def manual(tmp_path: Path) -> Any:
-    return lambda kind: ManualDrafter(tmp_path / "manual", kind=kind)
+def by_hand(kind: str) -> None:
+    return None
 
 
-def test_hand_mode_writes_prompts_then_drafts_from_replies(
+def test_by_hand_steps_wait_in_the_ledger_then_draft_from_pasted_replies(
     db: Conn, tmp_path: Path
 ) -> None:
     add_lead(db)
-    root = tmp_path / "manual"
 
-    waiting = run(db, tmp_path, manual(tmp_path), kinds=("report", "editorial"))
+    waiting = run(db, tmp_path, by_hand, kinds=("report", "editorial"))
 
     assert [o.status for o in waiting] == ["waiting", "waiting"]
-    prompts = sorted(path.name for path in root.glob("*.prompt.md"))
-    assert len(prompts) == 2
-    assert sum(name.startswith("editorial-") for name in prompts) == 1
-    editorial_prompt = next(root.glob("editorial-*.prompt.md")).read_text()
-    assert editorial_prompt.startswith(EDITORIAL_SYSTEM_PROMPT)
-    queue = json.loads((root / "agent_queue.json").read_text())
-    assert sorted(job["kind"] for job in queue.values()) == ["editorial", "report"]
+    steps = [claude_steps.get_step(db, o.stem) for o in waiting]
+    assert all(step is not None and step.state == "by_hand" for step in steps)
+    editorial = next(s for s in steps if s is not None and s.kind == "editorial")
+    assert editorial.request_text.startswith(EDITORIAL_SYSTEM_PROMPT)
     assert db.execute("SELECT count(*) FROM articles").fetchone() == (0,)
 
-    for outcome in waiting:
-        payload = REPORT if outcome.job.kind == "report" else EDITORIAL
-        (root / f"{outcome.stem}.reply.json").write_text(json.dumps(payload))
+    for step in steps:
+        assert step is not None
+        payload = REPORT if step.kind == "report" else EDITORIAL
+        _, checked, slug = claude_steps.paste_reply(
+            db, step, json.dumps(payload), "Desk Editor", tmp_path / "p.json"
+        )
+        assert checked.passed and slug
 
-    drafted = run(db, tmp_path, manual(tmp_path), kinds=("report", "editorial"))
-
-    assert sorted((o.status, o.job.kind) for o in drafted) == [
-        ("drafted", "editorial"),
-        ("drafted", "report"),
-    ]
-    assert json.loads((root / "agent_queue.json").read_text()) == {}
     assert db.execute("SELECT count(*) FROM articles").fetchone() == (2,)
+    assert run(db, tmp_path, by_hand, kinds=("report", "editorial")) == []
 
 
-def test_hand_mode_limit_caps_waiting_prompts(db: Conn, tmp_path: Path) -> None:
+def test_by_hand_limit_caps_waiting_steps(db: Conn, tmp_path: Path) -> None:
     for score in (90, 80, 70):
         add_lead(db, score=score, prompt=f"Lead {score}.")
-    root = tmp_path / "manual"
 
-    first = run(db, tmp_path, manual(tmp_path), limit=2)
-    again = run(db, tmp_path, manual(tmp_path), limit=2)
+    first = run(db, tmp_path, by_hand, limit=2)
+    again = run(db, tmp_path, by_hand, limit=2)
 
     assert [o.status for o in first] == ["waiting", "waiting"]
     assert {o.job.target for o in again} == {o.job.target for o in first}
-    assert len(list(root.glob("*.prompt.md"))) == 2
+    assert db.execute("SELECT count(*) FROM claude_steps").fetchone() == (2,)
 
 
 def test_report_prompt_keeps_its_old_name() -> None:
@@ -400,13 +411,8 @@ def test_report_prompt_keeps_its_old_name() -> None:
     assert request_id("Assess this.", sources, "editorial") != old
 
 
-def test_hand_mode_pending_is_still_a_draft_error(tmp_path: Path) -> None:
-    sources = [DraftSource("S-1", "tier_1_primary", None, TEXTS["S-1"])]
-    with pytest.raises(ManualDraftPending, match="Manual mode") as pending:
-        ManualDrafter(tmp_path, kind="editorial").draft("Assess this.", sources)
-    assert pending.value.prompt_path.name.startswith("editorial-")
-    with pytest.raises(ValueError, match="unknown draft kind"):
-        ManualDrafter(tmp_path, kind="poem")
+def test_a_waiting_step_is_still_a_draft_error() -> None:
+    assert issubclass(ClaudeStepPending, DraftError)
 
 
 # --- Command line -----------------------------------------------------------------
@@ -419,7 +425,6 @@ def test_cli_dry_run_lists_the_plan(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(drafting_agent, "MANUAL_DIR", tmp_path)
     record = add_lead(db)
     code = drafting_agent.main(["--dsn", ledger_dsn, "--kind", "both", "--dry-run"])
     out = capsys.readouterr().out

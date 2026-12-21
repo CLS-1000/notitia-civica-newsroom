@@ -7,6 +7,20 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- The Claude step, built into the desk (migration `014_claude_steps.sql`). With no API
+  key, [Draft] on a lead or promoted candidate no longer fails with a 502: the record
+  moves to [Claude Step — By Hand], with [Copy Packet] (the exact request and the
+  record's sources) and a paste-back box. A pasted reply is checked (readable, every
+  required field, only the record's sources); a good one creates the draft at once, a bad
+  one is kept and shown with what is wrong. With a key the same step runs by itself
+  under the same checks, and a failure waits by hand. Every reply is kept with its step
+  (`claude_step_replies`, never changed or deleted), and each draft records the step it
+  came from (`articles.claude_step_id`), so the ledger shows whether a person or the API
+  ran it. `python -m newsroom.penfield_desk.claude_steps import DIR ...` brings the old
+  `data/manual_drafts` prompts and replies in (dry run unless `--apply`).
+- [Next Step] box on every lead, candidate and draft: [What Happened], [What You Do] and
+  [Then] for its state. [Guide] → [What To Do Next] shows the same text, and lists the
+  Claude steps waiting on the editor.
 - Deploy log (migration `012_deploy_log.sql`): every Publish & Deploy run, from the desk
   or either publish-sync runner, adds one row with its times, result (`ok`, `failed`,
   `skipped`), the signed article IDs it set out to publish and a short error. The
@@ -36,6 +50,10 @@ Notable changes to the newsroom. The format follows
   scan, whitespace, YAML/TOML/JSON, private keys). CI checks `ruff format`.
 
 ### [Changed]
+- Drafting no longer falls back to the local Ollama model when the API key is missing,
+  rejected or out of credit; the step goes to the editor instead. The drafting agent
+  keeps its waiting work in the ledger's Claude steps, not in prompt files and
+  `agent_queue.json`.
 - `.env.example` names `DATABASE_URL`, which the desk reads; `RADIANT_DSN` is an
   optional override for `platform_api`. `run_publish_sync.py` reads `DATABASE_URL`
   first.

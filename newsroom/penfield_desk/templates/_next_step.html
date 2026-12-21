@@ -1,0 +1,18 @@
+{# The [Next Step] box. Pass `next` (a next_step.NextStep). The same texts feed
+   [Guide] -> [What To Do Next]. #}
+{% if next %}
+{% set box = next.box %}
+<section class="next-step" data-next-step="{{ next.state }}" aria-label="Next Step">
+  <h2>[Next Step] <span class="next-step-state">{{ box.title }}</span></h2>
+  <dl>
+    <dt>[What Happened]</dt>
+    <dd>{{ box.what_happened }}
+      {% if next.items %}<ul class="next-step-items">{% for item in next.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}</dd>
+    <dt>[What You Do]</dt>
+    <dd>{{ box.what_you_do }}</dd>
+    <dt>[Then]</dt>
+    <dd>{{ box.then }}</dd>
+  </dl>
+  {% if next.href and not hide_link %}<a class="chip" href="{{ next.href }}">[Open Step]</a>{% endif %}
+</section>
+{% endif %}

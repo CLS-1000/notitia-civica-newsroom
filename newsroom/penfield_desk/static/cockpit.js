@@ -31,6 +31,28 @@
     }
   });
 
+  // [Copy Packet]: copy the exact request to the clipboard.
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-copy-from]");
+    if (!button) {
+      return;
+    }
+    const source = document.querySelector(button.dataset.copyFrom);
+    if (!source) {
+      return;
+    }
+    const done = button.parentElement.querySelector(".copy-done");
+    const shown = function () { if (done) { done.hidden = false; } };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(source.value).then(shown);
+    } else {
+      source.closest("details").open = true;
+      source.select();
+      document.execCommand("copy");
+      shown();
+    }
+  });
+
   // Errors htmx does not swap (404, 409, 502) would otherwise fail silently.
   document.addEventListener("htmx:responseError", function (event) {
     const toast = document.getElementById("toast");

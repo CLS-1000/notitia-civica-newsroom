@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Claude Steps · Penfield Desk{% endblock %}
+{% block main %}
+<main class="tabpage">
+  <div class="tabhead">
+    <h1>[Claude Steps Waiting]</h1>
+  </div>
+  {% if not ready %}
+  <p class="muted">The by-hand step isn't set up in this ledger yet.</p>
+  {% elif items %}
+  <ul class="step-list">
+    {% for item in items %}
+    <li data-step="{{ item.step.step_id }}"><span class="guide-kind">{{ item.next.box.title }}</span>
+      <a href="/claude-steps/{{ item.step.step_id }}">{{ item.label or "Untitled record" }}</a>
+      <span class="muted">{{ item.since.strftime("%b %-d") }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No Claude step is waiting on you.</p>
+  {% endif %}
+</main>
+{% endblock %}
