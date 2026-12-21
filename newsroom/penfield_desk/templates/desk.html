@@ -148,7 +148,7 @@
       {% endfor %}
       <label><input type="checkbox" form="draft-form" name="no_allegations_attested"{% if article.no_allegations_attested %} checked{% endif %}> This piece contains no adverse findings or allegations against any named individual or institution.</label>
       <label><input type="checkbox" form="draft-form" name="no_open_questions_confirmed"{% if article.no_open_questions_confirmed %} checked{% endif %}> I confirm this draft has no open questions or unverified points</label>
-      <label>Editor name <input type="text" form="draft-form" name="editor_name" autocomplete="name"></label>
+      <label>Editor name <input type="text" form="draft-form" name="editor_name" value="{{ default_editor() }}" autocomplete="off"></label>
     </div>
     {% include "_replies.html" %}
     {% if article.status == "published" %}{% include "_corrections.html" %}{% endif %}

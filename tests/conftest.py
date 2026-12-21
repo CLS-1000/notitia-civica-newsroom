@@ -80,6 +80,16 @@ def _ignore_local_model_settings(
     monkeypatch.setattr(model_config, "load", load)
 
 
+#: The editor the test suite signs as; production lists its own in PENFIELD_EDITORS.
+TEST_EDITOR = "Desk Editor"
+
+
+@pytest.fixture(autouse=True)
+def _test_desk_editor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sign as TEST_EDITOR, whatever PENFIELD_EDITORS the shell has."""
+    monkeypatch.setenv("PENFIELD_EDITORS", TEST_EDITOR)
+
+
 @pytest.fixture(autouse=True)
 def _keep_local_sqlite_out_of_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

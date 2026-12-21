@@ -48,6 +48,7 @@ from newsroom.harlan_eternity.signoff import (
     REQUIRED_CHECKS,
     CorrectionError,
     SignOffError,
+    allowed_editors,
     load_reply_log,
     load_tier_review_flags,
     missing_checks,
@@ -330,6 +331,8 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
     templates = Jinja2Templates(directory=_HERE / "templates")
+    # Sign-off forms start with the desk's first listed editor filled in.
+    templates.env.globals["default_editor"] = lambda: allowed_editors()[0]
     active_deployer = deployer or Deployer(DeployConfig(dsn=database))
     # One token set for the site and the desk: serve the public tokens.css and
     # the fonts it references (its url("../fonts/…") resolves to /fonts/…).
