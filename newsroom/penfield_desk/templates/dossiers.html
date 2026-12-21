@@ -78,7 +78,7 @@
       {% for name, label in required_checks.items() %}
       <label><input type="checkbox" name="check__{{ name }}"> {{ label }}</label>
       {% endfor %}
-      <label>Editor name <input type="text" name="editor_name" autocomplete="name"></label>
+      <label>Editor name <input type="text" name="editor_name" value="{{ default_editor() }}" autocomplete="off"></label>
       <button type="submit"{% if review.issues %} disabled aria-disabled="true"{% endif %}>Sign &amp; publish edition</button>
       {% if review.issues %}<p class="muted">Every gate must pass before this edition can be signed.</p>{% endif %}
     </form>

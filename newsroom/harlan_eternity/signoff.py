@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -47,6 +47,47 @@ REQUIRED_CHECKS: Final = {
 }
 
 CORRECTION_TYPES: Final = ("clarification", "factual_correction", "methodology_update")
+
+#: The desk's editors, separated by ";". A name typed at sign-off is matched
+#: against this list ignoring case and spacing, and the list's spelling is what
+#: is signed and hashed, so one editor always signs the same way.
+EDITORS_ENV: Final = "PENFIELD_EDITORS"
+DEFAULT_EDITORS: Final = ("Matthew James Lakamp",)
+
+
+def _squash(name: str) -> str:
+    return " ".join(name.split())
+
+
+def allowed_editors(env: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """The editors who may sign, from PENFIELD_EDITORS or the default."""
+    raw = (os.environ if env is None else env).get(EDITORS_ENV, "")
+    names = tuple(_squash(part) for part in raw.split(";") if part.strip())
+    return names or DEFAULT_EDITORS
+
+
+def canonical_editor(name: str, editors: Sequence[str] | None = None) -> str | None:
+    """The listed spelling of `name`, or None when it is blank or not listed."""
+    key = _squash(name).casefold()
+    if not key:
+        return None
+    for editor in allowed_editors() if editors is None else editors:
+        if _squash(editor).casefold() == key:
+            return _squash(editor)
+    return None
+
+
+def editor_issues(name: str) -> list[str]:
+    """Why `name` cannot sign, or nothing when it is a listed editor."""
+    if not name.strip():
+        return ["editor name is required"]
+    if canonical_editor(name) is None:
+        return [
+            f"{_squash(name)!r} is not a desk editor; sign as "
+            + " or ".join(repr(editor) for editor in allowed_editors())
+        ]
+    return []
+
 
 Connection = psycopg.Connection[Any]
 
@@ -151,8 +192,7 @@ def _collect_issues(
     now: datetime,
 ) -> list[str]:
     issues = [f"human check not ticked: {name}" for name in missing_checks(checks)]
-    if not editor_name.strip():
-        issues.append("editor name is required")
+    issues.extend(editor_issues(editor_name))
     if article["status"] in {"published", "retracted"}:
         issues.append(f"article is already {article['status']}")
 
@@ -238,6 +278,8 @@ def _sign(
         )
         if issues:
             raise SignOffError(issues)
+        # The listed spelling, never the typed one, is what is signed and hashed.
+        editor_name = canonical_editor(editor_name) or editor_name
 
         signed_at = canonical_timestamp(moment)
         proof_hash = canonical_proof_hash(
@@ -555,9 +597,8 @@ def _sign_dossier(
         f"sign-off check not confirmed: {DOSSIER_REQUIRED_CHECKS[name]}"
         for name in missing_dossier_checks(checks)
     ]
-    editor = " ".join(editor_name.split())
-    if not editor:
-        issues.append("editor name is required")
+    issues += editor_issues(editor_name)
+    editor = canonical_editor(editor_name) or _squash(editor_name)
     edition: Edition | None = review["edition"]
     if issues or edition is None:
         raise SignOffError(issues)
