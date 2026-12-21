@@ -15,9 +15,8 @@ from typing import Any
 
 import psycopg
 
-from pathlib import Path
-import sys
-
+# Run as `python scripts/run_publish_sync.py`, Python puts scripts/ (not the repo
+# root) on sys.path, so the newsroom imports below would fail without this.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
