@@ -23,6 +23,12 @@ gatepost's `gatepost brief` Markdown is not imported: its signal lines name a
 source but carry no URL, so there is nothing to seal and no lead could pass
 the evidence bar.
 
+Leads are keyed on the page, not the spec-1 record. spec-1 writes a new record
+each time a run sees the same article, so one page can appear in hundreds of
+records. A record whose page (page_address) is already known, from an earlier
+import or earlier in this file, is skipped before anything is fetched and
+counted as another sighting of that page instead.
+
 The newsroom packet is still analysis_tier='rule_based'. spec-1's model
 verdict is carried as context, not as the newsroom's own verification.
 """
@@ -55,6 +61,7 @@ from spec1_bridge.adapters.base_adapter import (
     render_prompt,
 )
 from spec1_bridge.contracts import SourceArtifact, Spec1LeadPacket, public_interest
+from spec1_bridge.page_address import page_address
 from spec1_bridge.pdx1_importer import classify_source_tier as classify_civic_tier
 
 logger = logging.getLogger(__name__)
@@ -123,6 +130,8 @@ class Spec1Import:
     packets: list[Spec1LeadPacket] = field(default_factory=list)
     skipped: Counter[str] = field(default_factory=Counter)
     errors: list[str] = field(default_factory=list)
+    #: Extra sightings of each page (page_address) beyond the one lead kept.
+    resightings: Counter[str] = field(default_factory=Counter)
 
 
 def _text(raw: dict[str, Any], name: str) -> str:
@@ -297,6 +306,7 @@ def import_spec1_records(
     *,
     verdicts_path: Path | str | None = None,
     is_known: Callable[[str], bool] = lambda _lead_id: False,
+    is_known_page: Callable[[str], bool] = lambda _page: False,
     archive_dir: Path = DEFAULT_ARCHIVE_DIR,
     transport: httpx.BaseTransport | None = None,
     since: datetime | None = None,
@@ -305,7 +315,9 @@ def import_spec1_records(
     """Read spec1_intelligence.jsonl and emit leads, spec-1's tier kept on each.
 
     Sources are fetched only for new leads that clear every check above, so a
-    re-run over the same store fetches nothing. since, when given, leaves out
+    re-run over the same store fetches nothing. A record whose page is already
+    known (is_known_page, or seen earlier in this file) is skipped as
+    "known_page" before any fetch and counted in resightings. since, when given, leaves out
     records written before it (counted as skipped "before_window").
     """
     result = Spec1Import()
@@ -317,6 +329,7 @@ def import_spec1_records(
         return result
 
     seen: set[str] = set()
+    seen_pages: set[str] = set()
     with file_path.open("r", encoding="utf-8") as handle:
         for number, line in enumerate(handle, start=1):
             if not line.strip():
@@ -347,7 +360,13 @@ def import_spec1_records(
             if lead_id in seen or is_known(lead_id):
                 result.skipped["known"] += 1
                 continue
+            page = page_address(record.signal_url)
+            if page in seen_pages or is_known_page(page):
+                result.skipped["known_page"] += 1
+                result.resightings[page] += 1
+                continue
             seen.add(lead_id)
+            seen_pages.add(page)
 
             tier = classify_source_tier(record.signal_url)
             try:

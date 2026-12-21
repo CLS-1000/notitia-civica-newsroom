@@ -318,8 +318,17 @@ def read_deploy_history(conn: psycopg.Connection[Any]) -> DeployHistory | None:
 
 
 def _todo(
-    conn: psycopg.Connection[Any], states: list[StoryState]
+    conn: psycopg.Connection[Any],
+    states: list[StoryState],
+    *,
+    include_research: bool = False,
 ) -> list[dict[str, Any]]:
+    """Items waiting on the editor, newest first.
+
+    Research leads are left out unless asked for: there can be thousands, and
+    they would push every other item off the list. The panel shows their count
+    on one line with a [Show Research] link instead.
+    """
     items: list[dict[str, Any]] = []
     for state in states:
         if state.stage == "sign_ready":
@@ -365,13 +374,18 @@ def _todo(
                     "since": _moment(row["built_at"]),
                 }
             )
-        for row in cursor.execute(
-            """
-            SELECT lead_id, public_question, subject_domain, created_at
-            FROM research_leads WHERE status = 'needs_primary_source'
-            ORDER BY created_at DESC LIMIT 50
-            """
-        ).fetchall():
+        research_rows = (
+            cursor.execute(
+                """
+                SELECT lead_id, public_question, subject_domain, created_at
+                FROM research_leads WHERE status = 'needs_primary_source'
+                ORDER BY created_at DESC LIMIT 50
+                """
+            ).fetchall()
+            if include_research
+            else []
+        )
+        for row in research_rows:
             question = row["public_question"] or row["subject_domain"]
             items.append(
                 {
@@ -409,6 +423,7 @@ def load_guide(
     web_public: Path,
     target: Path,
     runner: Runner = run_command,
+    include_research: bool = False,
 ) -> Guide:
     """Read everything the panel shows. A down database is shown, never raised."""
     exported = exported_slugs(web_public)
@@ -442,7 +457,7 @@ def load_guide(
                 )
                 if state is not None:
                     states.append(state)
-            todo = _todo(conn, states)
+            todo = _todo(conn, states, include_research=include_research)
     except psycopg.Error:
         return Guide(
             counts={stage: 0 for stage in STAGES},
@@ -476,13 +491,14 @@ def register(
     """
 
     @app.get("/guide", response_class=HTMLResponse)
-    def guide_panel(request: Request) -> HTMLResponse:
+    def guide_panel(request: Request, research: bool = False) -> HTMLResponse:
         deployer = request.app.state.deployer
         guide = load_guide(
             request.app.state.dsn,
             web_public=deployer.config.web_public,
             target=deployer.config.target,
             runner=runner,
+            include_research=research,
         )
         return templates.TemplateResponse(
             request,
@@ -492,5 +508,6 @@ def register(
                 "stages": STAGES,
                 "stage_labels": STAGE_LABELS,
                 "reason_labels": REASON_LABELS,
+                "show_research": research,
             },
         )
