@@ -89,6 +89,7 @@
       <label>Deck <input type="text" name="deck" value="{{ article.deck or '' }}"></label>
       <textarea name="body_markdown" aria-label="Body Markdown">{{ article.body_markdown }}</textarea>
       <div class="preview" id="preview" aria-label="Paragraph citation status">{% include "_paragraphs.html" %}</div>
+      <p class="muted">Government sources come with their role filled in. Change any that is wrong.</p>
       <div class="roles">
         {% for source in sources %}
         <label>{{ source.source_id }} role

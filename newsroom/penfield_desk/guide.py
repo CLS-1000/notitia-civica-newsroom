@@ -34,7 +34,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from psycopg.rows import dict_row
+from psycopg.rows import dict_row, tuple_row
 
 from newsroom.dors_venabili.gatekeeper import (
     extract_citations,
@@ -44,6 +44,7 @@ from newsroom.dors_venabili.gatekeeper import (
     verify_uncertainty_disclosures,
 )
 from newsroom.harlan_eternity.signoff import load_reply_log, load_sources
+from newsroom.penfield_desk import source_roles
 from newsroom.penfield_desk.deploy import LIVE_BRANCH, run_command
 from newsroom.penfield_desk.next_step import NextStep, for_step, for_story
 
@@ -244,15 +245,23 @@ def gates_pass(conn: psycopg.Connection[Any], article: Mapping[str, Any]) -> boo
     """
     body = str(article.get("body_markdown") or "")
     source_ids = list(article.get("source_ids") or [])
-    if not body.strip() or set(extract_citations(body)) != set(source_ids):
+    # Sign-off keeps only the cited sources, so an uncited one is not a failure.
+    cited = set(extract_citations(body))
+    if not cited or not cited <= set(source_ids):
         return False
     texts, tiers = load_sources(conn, sorted(set(source_ids)))
+    urls = conn.cursor(row_factory=tuple_row).execute(
+        "SELECT source_id, url FROM source_registry WHERE source_id = ANY(%s)",
+        (source_ids,),
+    )
+    # The desk page fills the same defaults, so the box and the page agree.
+    roles = source_roles.with_defaults(article.get("source_roles"), urls.fetchall())
     replies = load_reply_log(conn, article["article_id"])
     gates = run_all_gates(
         headline=str(article.get("headline") or ""),
         body=body,
         source_texts=texts,
-        roles=dict(article.get("source_roles") or {}),
+        roles=roles,
         is_private_person=bool(article.get("is_private_person")),
         right_of_reply_logged=has_reply_record(replies),
         badge_type=str(article.get("badge_type") or ""),

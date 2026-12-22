@@ -7,6 +7,14 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- The desk opens a draft with more already filled in. Government sources get their role
+  (`government_record`; IMF PortWatch gets `official`), on new drafts and on older ones
+  that have none; public testimony and unknown hosts stay for the editor. A World State
+  Brief on Tier 1 records starts as a FACT BRIEF. Its drafting request now carries the
+  sealed record behind each lead, not only the matched ID, so the draft can name the
+  product, firm, status and date. A restricted source's text is never sent.
+- [Next Step] no longer says [Draft — Gates Failing] just because a draft leaves one of
+  its sources uncited. Sign-off already allowed that. No migration.
 - [Add Story] in the Triage Queue and [Add Source] in the research queue: the editor
   puts a story on the desk by hand by stating the question, listing up to five sources
   and approving it. It can start from a research lead, from a spec-1 record looked up by
