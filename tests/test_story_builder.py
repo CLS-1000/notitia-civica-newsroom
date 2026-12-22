@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from test_phase2_workstation import BASE_URL, FakeAnthropic, drafter
 
 from newsroom.penfield_desk.app import create_app
+from newsroom.penfield_desk.claude_drafter import ClaudeDrafter
 from newsroom.penfield_desk.cockpit import load_presentation
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.story_builder import (
@@ -868,6 +869,48 @@ def test_drafting_a_candidate_lands_on_the_desk_unpublished(
     assert len(fake.calls) == 1
     # A drafted candidate cannot be killed out from under its article.
     assert not store.decide(db, built["id"], "killed")
+
+
+def test_signing_in_a_candidate_promotes_and_drafts_it(
+    ledger_dsn: str, tmp_path: Path, built: dict[str, Any], db: Conn
+) -> None:
+    """Automated mode: one sign-off promotes the candidate and starts the draft."""
+
+    class Claude(ClaudeDrafter):
+        def ask(self, system: str, message: str, schema: dict[str, Any]) -> str:
+            if "headline" in schema["properties"]:
+                return json.dumps(draft_payload(built["source"]))
+            roles = [{"source_id": built["source"], "role": "government_record"}]
+            return json.dumps({"source_roles": roles, "series": "fin"})
+
+    web = tmp_path / "web_public"
+    app = create_app(
+        ledger_dsn,
+        lambda: None,
+        deployer=Deployer(DeployConfig(dsn=ledger_dsn, web_public=web)),
+        auto_drafter=Claude,
+        auto_submit=lambda job: job(),
+    )
+    client = TestClient(app, base_url=BASE_URL)
+    client.post("/desk-mode", data={"mode": "automated"})
+    page = client.get(f"/candidates/{built['id']}").text
+    assert "[Sign In Story]" in page and ">[Draft]<" not in page
+    assert "[Review And Sign In]" in client.get("/candidates").text
+
+    client.post(
+        f"/candidates/{built['id']}/sign-in", data={"editor_name": "Desk Editor"}
+    )
+
+    candidate = store.get_candidate(db, built["id"])
+    assert candidate is not None and candidate["decision"] == "promoted"
+    slug = candidate["article_slug"]
+    row = db.execute(
+        "SELECT source_roles, status::text FROM articles WHERE slug = %s", (slug,)
+    ).fetchone()
+    assert row == ({built["source"]: "government_record"}, "drafting")
+    # The story builder already chose the series, so the suggestion is not used.
+    framing = load_presentation(web / "src" / "data" / "presentation.json")
+    assert framing[slug]["series"] == "cib"
 
 
 def test_draft_sources_are_verbatim_record_samples(

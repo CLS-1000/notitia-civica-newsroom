@@ -11,6 +11,7 @@
       <label class="check"><input type="checkbox" name="killed"{% if show_killed %} checked{% endif %}> Show killed</label>
     </form>
   </div>
+  {% include "_desk_mode.html" %}
   {% include "_candidate_rows.html" %}
 </main>
 {% endblock %}

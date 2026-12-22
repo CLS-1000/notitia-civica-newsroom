@@ -1,0 +1,14 @@
+{# The first sign-off. Pass `gate` (sign_in_view). Shown in automated mode only. #}
+<section class="sign-in" aria-label="First sign-off">
+  <h2>[First Sign-Off]</h2>
+  {% if gate.admission and gate.admission.state == "filling" %}
+  <p>Signed in by {{ gate.admission.editor_name }}. The desk is drafting it and filling in the form now. It will show under [Waiting For Your Final Sign-Off] on the Triage Queue.</p>
+  {% else %}
+  {% if gate.admission %}<p class="bad" role="alert">{{ gate.admission.detail }}</p>{% endif %}
+  <form hx-post="{{ gate.post }}" hx-swap="none" hx-disabled-elt="find button">
+    <p>{% if gate.admission %}Have the desk try again, or do the Claude step by hand.{% else %}Does this story belong on the desk? Signing it in starts the draft. Nothing is published until you sign it out.{% endif %}</p>
+    <label>[Editor] <input name="editor_name" value="{{ default_editor() }}" autocomplete="off" required></label>
+    <button type="submit" class="run">{{ "[Try Again]" if gate.admission else "[Sign In Story]" }}</button>
+  </form>
+  {% endif %}
+</section>

@@ -3,19 +3,22 @@
 {% block main %}
 <main class="tabpage candidates">
   <p><a href="/candidates">← All candidates</a></p>
-  {% include "_next_step.html" %}
+  {% set gate = sign_in_view("candidate", candidate.candidate_id) %}
+  {% set signing_in = gate.automated and not candidate.article_slug and not (next and next.state == "source_missing") %}
+  {% if not (signing_in and (not next or next.state in ("not_promoted", "candidate_ready"))) %}{% include "_next_step.html" %}{% endif %}
   {% include "_candidate_detail.html" %}
+  {% if signing_in %}{% include "_sign_in.html" %}{% endif %}
   <div class="candidate-actions">
     {% if candidate.article_slug %}
       <a class="button publish" href="/?article={{ candidate.article_slug }}">Open draft on the desk</a>
     {% elif candidate.decision == "promoted" %}
       {% if next and next.href %}
       <a class="button publish" href="{{ next.href }}">[Open Step]</a>
-      {% else %}
+      {% elif not gate.automated %}
       <button type="button" class="publish" hx-post="/candidates/{{ candidate.candidate_id }}/draft" hx-disabled-elt="this">[Draft]</button>
       {% endif %}
       <span class="muted">Claude drafts from these records only; the gates and your sign-off decide.</span>
-    {% else %}
+    {% elif not gate.automated %}
       <span class="muted">Promote this candidate on the Candidates tab to draft it.</span>
     {% endif %}
   </div>

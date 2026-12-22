@@ -143,6 +143,24 @@ def test_the_story_can_be_drafted_but_nothing_is_drafted_or_published(
     assert draft.headers["location"].startswith("/claude-steps/")
 
 
+def test_in_automated_mode_approving_a_story_is_the_first_sign_off(
+    desk: TestClient, db: Conn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: list[Any] = []
+    app: Any = desk.app
+    monkeypatch.setattr(
+        app.state.auto_desk, "start", lambda *story: started.append(story)
+    )
+    desk.post("/desk-mode", data={"mode": "automated"})
+    row = lead(db, add(desk))
+
+    assert started == [("lead", row["record_id"])]
+    signed = db.execute("SELECT editor_name, state FROM desk_admissions").fetchall()
+    assert signed == [("Desk Editor", "filling")]
+    add(desk)
+    assert len(started) == 1
+
+
 def test_sending_the_form_twice_adds_one_story(desk: TestClient, db: Conn) -> None:
     first, second = add(desk), add(desk)
     assert first.headers["location"] == second.headers["location"]
