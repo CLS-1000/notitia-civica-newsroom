@@ -1,0 +1,15 @@
+{# Pieces every tangible uses. #}
+{% macro section(num, title, tag="") %}<div class="section-head"><span class="num">{{ num }}</span><h2>{{ title }}</h2>{% if tag %}<span class="tag">{{ tag }}</span>{% endif %}</div>{% endmacro %}
+{% macro register(sources) %}
+{% if sources %}
+<table class="watch">
+  <thead><tr><th>Source</th><th>Where</th><th>Saved</th><th>SHA-256</th></tr></thead>
+  <tbody>{% for s in sources %}<tr>
+    <td class="mono">{{ s.source_id }}</td>
+    <td>{{ s.domain }}<br>{% if s.restricted %}Editor Eyes Only: address withheld{% elif s.url %}<a href="{{ s.url }}" rel="noreferrer">{{ s.url }}</a>{% endif %}</td>
+    <td class="mono">{{ s.retrieved_at.strftime("%Y-%m-%d") }}</td>
+    <td class="hash">{{ s.raw_sha256 }}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% else %}<p>No sealed sources.</p>{% endif %}
+{% endmacro %}

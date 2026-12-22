@@ -1,0 +1,27 @@
+{# The mode switch, and in automated mode every story between the two sign-offs. #}
+{% set desk = desk_view() %}
+{% if desk.ready %}
+<section id="desk-mode" class="desk-mode" data-mode="{{ desk.mode }}" aria-labelledby="desk-mode-h"{% if desk.filling %} hx-get="/desk-mode" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  <div class="desk-mode-head">
+    <h2 id="desk-mode-h">[Desk Mode]</h2>
+    <div role="group" aria-label="Desk mode">
+      {% for value, label in [("manual", "[Manual]"), ("automated", "[Automated]")] %}
+      <button type="button" class="{{ 'run' if desk.mode == value else 'secondary' }}" aria-pressed="{{ 'true' if desk.mode == value else 'false' }}" hx-post="/desk-mode" hx-vals='{"mode": "{{ value }}"}' hx-swap="none">{{ label }}</button>
+      {% endfor %}
+    </div>
+    <p>{% if desk.mode == "automated" %}You sign a story in, the desk drafts it and fills in the form, and you sign it out.{% else %}You start every step yourself.{% endif %}</p>
+  </div>
+  {% if desk.needs_you %}
+  <h3>[Needs You]</h3>
+  <ul>{% for item in desk.needs_you %}<li><a href="{{ item.href }}">{{ item.label }}</a> {{ item.detail }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if desk.filling %}
+  <h3>[Desk Is Filling In]</h3>
+  <ul>{% for item in desk.filling %}<li>{{ item.label }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if desk.waiting %}
+  <h3>[Waiting For Your Final Sign-Off]</h3>
+  <ul>{% for item in desk.waiting %}<li><a href="{{ item.href }}">{{ item.label }}</a> {% if item.status == "compliance_hold" %}On hold.{% elif item.passes %}Checks pass.{% else %}A check still fails. Open it to see which.{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}

@@ -1,0 +1,58 @@
+{% extends "_tangible.html" %}
+{% import "_tangible_parts.html" as part %}
+{% block title %}[{{ brief.name }} Lane Brief]{% endblock %}
+{% block heading %}<h1 class="doc">[{{ brief.name }} Lane Brief]</h1><div class="series-banner">Before the desk</div>{% endblock %}
+{% block issue %}
+<div class="cell"><span class="k">Lane</span><span class="v">{{ brief.key }}</span></div>
+<div class="cell"><span class="k">From</span><span class="v">{{ brief.since.strftime("%b %-d, %Y") }}</span></div>
+<div class="cell"><span class="k">To</span><span class="v">{{ brief.until.strftime("%b %-d, %Y") }}</span></div>
+<div class="cell"><span class="k">Records</span><span class="v">{{ "{:,}".format(brief.entries | length) }}</span></div>
+{% endblock %}
+{% block banner %}Internal · Unverified leads · Not for publication{% endblock %}
+{% block colophon %}Printed from the desk's ledger{% endblock %}
+{% block body %}
+<section class="section">
+  {{ part.section("01", "[At A Glance]") }}
+  <p>{{ brief.scope.covers }}</p>
+  <div class="meta-box"><div class="box-title">Where the records are now</div><div class="box-grid">
+    <div><span class="k">Taken by the desk</span> {{ brief.taken | length }}</div>
+    <div><span class="k">Of those, signed</span> {{ brief.at("public") | length }}</div>
+    <div><span class="k">Not taken</span> {{ (brief.entries | length) - (brief.taken | length) }}</div>
+  </div></div>
+  {% if brief.groups %}
+  <table class="watch">
+    <thead><tr><th>{{ "Subject" if brief.scope.group == "subject" else "Published by" }}</th><th>Records</th></tr></thead>
+    <tbody>{% for name, count in brief.groups %}<tr><td>{{ name }}</td><td class="mono">{{ count }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+</section>
+<section class="section allow-break">
+  {{ part.section("02", "[What The Desk Took]") }}
+  {% for entry in brief.taken %}
+  <article class="signal">
+    <div class="signal-head"><span class="signal-title">{% if entry.slug %}<a href="{% if entry.place == 'desk' %}/?article={{ entry.slug }}{% else %}/tangibles/stories/{{ entry.slug }}{% endif %}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span><span class="signal-verdict{% if entry.place != 'public' %} hold{% endif %}">{{ entry.place_label }}</span></div>
+    {% if entry.why %}<div class="signal-body">{{ entry.why }}</div>{% endif %}
+    <div class="signal-src">{{ entry.source_ids | join(", ") }} · {{ entry.when.strftime("%b %-d, %Y") }}</div>
+  </article>
+  {% else %}<p>The desk took nothing from this lane in these dates.</p>{% endfor %}
+</section>
+<section class="section allow-break">
+  {{ part.section("03", "[The Excess]", "Not taken by the desk") }}
+  {% for heading, entries, left_out in brief.excess %}
+  <h3>{{ heading }} ({{ "{:,}".format((entries | length) + left_out) }})</h3>
+  <ul class="excess">{% for entry in entries %}<li>{{ entry.label }}
+    {% if entry.why %}<span class="why">{{ entry.why }}</span>{% endif %}
+    <span class="signal-src">{{ entry.when.strftime("%b %-d, %Y") }}{% if entry.source_ids %} · {{ entry.source_ids | join(", ") }}{% endif %}{% for address in entry.addresses %} · <a href="{{ address }}" rel="noreferrer">{{ address }}</a>{% endfor %}</span></li>{% endfor %}</ul>
+  {% if left_out %}<p>{{ "{:,}".format(left_out) }} more are not listed. Choose fewer days to see them.</p>{% endif %}
+  {% else %}<p>Nothing was left over in these dates.</p>{% endfor %}
+</section>
+<section class="section">
+  {{ part.section("04", "[What This Does Not Prove]") }}
+  <p>{{ brief.scope.limits }}</p>
+  <p>This brief starts where records reach the newsroom. Anything the lane discarded before then isn't counted here.</p>
+</section>
+<section class="section allow-break">
+  {{ part.section("05", "[Source Register]") }}
+  {{ part.register(brief.sources) }}
+</section>
+{% endblock %}

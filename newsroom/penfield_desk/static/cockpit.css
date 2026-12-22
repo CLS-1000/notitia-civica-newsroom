@@ -247,3 +247,13 @@ pre.bytes { max-height: 55vh; overflow: auto; padding: var(--pf-space-3); backgr
 .add-story button.run { justify-self: start; }
 .add-story form.find-record { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-2); margin-bottom: var(--pf-space-4); }
 .add-story form.find-record label { flex: 1 1 260px; }
+
+/* Desk mode: the switch, the two sign-offs and what sits between them. */
+.desk-mode, .sign-in { border: 1px solid var(--pf-accent-deep); border-left: 3px solid var(--pf-accent); padding: var(--pf-space-3); margin: var(--pf-space-3) 0; max-width: 100ch; }
+.desk-mode-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); }
+.desk-mode h2, .desk-mode h3, .sign-in h2 { font-size: 13px; margin: 0; }
+.desk-mode h3 { margin-top: var(--pf-space-3); }
+.desk-mode p, .sign-in p { margin: 0; }
+.desk-mode ul { margin: var(--pf-space-1) 0 0; padding-left: var(--pf-space-3); }
+.sign-in form { display: grid; gap: var(--pf-space-2); justify-items: start; margin-top: var(--pf-space-2); }
+.first-signoff { max-width: 80ch; }

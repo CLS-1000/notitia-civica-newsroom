@@ -1,0 +1,25 @@
+{# The frame every tangible shares. Blocks: title, banner, heading, issue, body. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Notitia Civica</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/tangible.css">
+</head>
+<body>
+<div class="print-hint no-print"><a href="/tangibles">[All Tangibles]</a><button type="button" onclick="window.print()">[Print Or Save As PDF]</button></div>
+<div class="sheet">
+  <header class="masthead">
+    <div class="rubric"><span>Public Record</span><span>Open Sources Only</span><span>Evidence-Anchored</span></div>
+    {% block heading %}{% endblock %}
+    <div class="double-rule"></div>
+    <div class="issue-line">{% block issue %}{% endblock %}</div>
+    <div class="dist-banner">{% block banner %}{% endblock %}</div>
+  </header>
+  {% block body %}{% endblock %}
+  <footer class="footer"><div class="colophon"><span>Notitia Civica Newsroom</span><span>{% block colophon %}{% endblock %}</span></div></footer>
+</div>
+</body>
+</html>

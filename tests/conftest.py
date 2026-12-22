@@ -80,6 +80,14 @@ def _ignore_local_model_settings(
     monkeypatch.setattr(model_config, "load", load)
 
 
+@pytest.fixture(autouse=True)
+def _no_claude_on_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer's signed-in Claude Code is never called by a test."""
+    from newsroom.penfield_desk import claude_plan
+
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: None)
+
+
 #: The editor the test suite signs as; production lists its own in PENFIELD_EDITORS.
 TEST_EDITOR = "Desk Editor"
 

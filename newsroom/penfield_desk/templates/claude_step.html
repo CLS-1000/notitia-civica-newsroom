@@ -25,7 +25,8 @@
     <button type="button" class="run" data-copy-from="#packet-{{ step.step_id }}">[Copy Packet]</button>
     <span class="muted copy-done" hidden>Copied.</span>
     {% if can_run %}
-    <button type="button" class="secondary" hx-post="/claude-steps/{{ step.step_id }}/run" hx-disabled-elt="this">[Run By Itself]</button>
+    <button type="button" class="secondary" hx-post="/claude-steps/{{ step.step_id }}/run" hx-disabled-elt="this">{{ "[Run With My Claude Membership]" if on_plan else "[Run By Itself]" }}</button>
+    <span class="muted">{% if on_plan %}Takes a minute or two and counts toward your plan's limits.{% endif %}</span>
     {% endif %}
   </div>
   <details class="packet">

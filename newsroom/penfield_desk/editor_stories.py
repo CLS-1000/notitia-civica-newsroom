@@ -55,7 +55,9 @@ from newsroom.harlan_eternity.custody import (
 from newsroom.harlan_eternity.signoff import canonical_editor, editor_issues
 from newsroom.penfield_desk.claude_step_pages import lead_next_step
 from newsroom.penfield_desk.cockpit import status_badge
+from newsroom.penfield_desk.desk_mode import AUTOMATED, current_mode
 from newsroom.penfield_desk.fleet import DOMAIN_FAMILIES
+from newsroom.penfield_desk.lead_drafts import existing_report
 from spec1_bridge.adapters.base_adapter import read_artifact_text, render_prompt
 from spec1_bridge.contracts import SourceArtifact
 from spec1_bridge.lead_hunter_importer import source_tier_for as host_tier
@@ -620,6 +622,14 @@ def register(
             status_code=code,
         )
 
+    def sign_in_if_automated(record_id: uuid.UUID, editor_name: str) -> None:
+        with connect() as conn:
+            if current_mode(conn) != AUTOMATED:
+                return
+            drafted = existing_report(conn, record_id) is not None
+        if not drafted:
+            app.state.sign_in_story("lead", record_id, editor_name)
+
     @app.get("/stories/new", response_class=HTMLResponse)
     def new_story(
         request: Request, research: str = "", spec1: str = ""
@@ -645,6 +655,8 @@ def register(
             record_id = await run_in_threadpool(save)
         except StoryRefused as refused:
             return form_page(request, entry, refused.issues, 422)
+        # In automated mode the approval on this form is the first sign-off.
+        await run_in_threadpool(sign_in_if_automated, record_id, entry.editor_name)
         return RedirectResponse(f"/stories/{record_id}", status_code=303)
 
     @app.get("/stories/{record_id}", response_class=HTMLResponse)

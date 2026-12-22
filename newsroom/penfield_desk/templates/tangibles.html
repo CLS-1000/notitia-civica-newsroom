@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Tangibles · Penfield Desk{% endblock %}
+{% block main %}
+<main class="tabpage tangibles">
+  <div class="tabhead">
+    <div>
+      <h1>[Tangibles]</h1>
+      <p>A document for each lane before the desk, and for each story after it. They stay on the desk. Only signed stories go to the public site.</p>
+    </div>
+    <form class="filters" method="get" action="/tangibles">
+      <label>Days <input type="number" name="days" min="1" max="365" value="{{ days }}"></label>
+      <button type="submit" class="secondary">[Show]</button>
+    </form>
+  </div>
+  <h2 class="section-title">[Before The Desk]</h2>
+  <table class="dense">
+    <thead><tr><th>Lane brief</th><th>Records</th><th>Taken by the desk</th><th>Not taken</th></tr></thead>
+    <tbody>{% for b in briefs %}<tr>
+      <td><a href="/tangibles/lanes/{{ b.key }}?days={{ days }}">[{{ b.name }} Lane Brief]</a></td>
+      <td>{{ "{:,}".format(b.entries | length) }}</td><td>{{ b.taken | length }}</td><td>{{ "{:,}".format((b.entries | length) - (b.taken | length)) }}</td>
+    </tr>{% else %}<tr><td colspan="4" class="muted">No lane brought anything in over the last {{ days }} days.</td></tr>{% endfor %}</tbody>
+  </table>
+  <h2 class="section-title">[After The Desk]</h2>
+  <table class="dense">
+    <thead><tr><th>Story file</th><th>Signed</th><th>Status</th></tr></thead>
+    <tbody>{% for s in stories %}<tr>
+      <td><a href="/tangibles/stories/{{ s.slug }}">{{ s.headline }}</a></td>
+      <td>{{ s.published_at.strftime("%b %-d, %Y") if s.published_at else "" }}</td><td>{{ "Retracted" if s.status == "retracted" else "Signed" }}</td>
+    </tr>{% else %}<tr><td colspan="3" class="muted">No story has left the desk yet.</td></tr>{% endfor %}</tbody>
+  </table>
+</main>
+{% endblock %}

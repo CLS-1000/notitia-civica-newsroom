@@ -6,6 +6,7 @@
   <section class="pane" aria-label="Leads and sources">
     <div class="queue">
       <h2>SPEC-1 Lead Queue</h2>
+      {% set auto = automated() %}
       {% for item in leads %}
       <div class="lead{% if item.slug and article and item.slug == article.slug %} active{% endif %}">
         <span>
@@ -13,7 +14,9 @@
           <span class="muted">{{ item.subject_domain }}</span>
         </span>
         <span class="score">{{ '%.1f' % item.anomaly_score }}</span>
-        {% if not item.slug %}
+        {% if not item.slug and auto %}
+        <a class="chip" href="/stories/{{ item.record_id }}">[Review And Sign In]</a>
+        {% elif not item.slug %}
         <button class="secondary" hx-post="/leads/{{ item.record_id }}/draft" hx-disabled-elt="this">Draft</button>
         {% endif %}
       </div>
@@ -74,6 +77,11 @@
   <section class="pane" aria-label="Draft editor">
     <h1>Draft: {{ article.status }}</h1>
     {% include "_next_step.html" %}
+    {% if first_signoff %}
+    <p class="first-signoff"><b>[First Sign-Off]</b> {{ first_signoff.editor_name }}, {{ first_signoff.signed_in_at.strftime("%b %-d, %Y") }}.
+      {% if first_signoff.filled_fields %}The desk wrote the draft and filled in: {{ first_signoff.filled_fields | join(", ") }}. Check them before you sign.{% endif %}
+      {{ first_signoff.detail }}</p>
+    {% endif %}
     <form class="editor" id="draft-form"
           hx-post="/articles/{{ article.slug }}/validate"
           hx-trigger="input delay:150ms, change, input delay:150ms from:.signoff, change from:.signoff"
