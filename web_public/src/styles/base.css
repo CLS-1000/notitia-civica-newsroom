@@ -209,7 +209,18 @@ code, kbd, samp, .mono, .hash-value { font-family: var(--nc-font-mono); font-siz
 
 /* ── Section headers (home, series) ─────────────────────────── */
 .section-head { margin: var(--nc-space-5) 0 var(--nc-space-4); }
-.section-head h1 { margin: 0; }
+.section-head h1, .section-head h2 { margin: 0; }
+
+.featured-finding {
+  margin: var(--nc-space-5) 0;
+  padding: var(--nc-space-4) var(--nc-space-5);
+  border-left: 4px solid var(--nc-accent-orange);
+  background: var(--nc-record-bg);
+}
+.featured-finding .eyebrow { margin: 0 0 var(--nc-space-1); color: var(--nc-ink-muted); font: 600 var(--nc-text-xs) var(--nc-font-ui); }
+.featured-finding h2 { margin: 0 0 var(--nc-space-2); }
+.featured-finding p { max-width: var(--nc-measure); }
+
 .section-head p { margin: var(--nc-space-2) 0 0; color: var(--nc-ink-muted); font-family: var(--nc-font-ui); }
 
 .series-masthead {

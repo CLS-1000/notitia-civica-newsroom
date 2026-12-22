@@ -7,6 +7,8 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- The public front page opens with who runs the site and the Oregon veto finding (OR-001),
+  above the story stream. The Ownership page says how to get in touch and how AI is used.
 - The desk opens a draft with more already filled in. Government sources get their role
   (`government_record`; IMF PortWatch gets `official`), on new drafts and on older ones
   that have none; public testimony and unknown hosts stay for the editor. A World State
