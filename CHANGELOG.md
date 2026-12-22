@@ -15,8 +15,8 @@ Notable changes to the newsroom. The format follows
   gates as before. The first sign-off is kept with the editor's name and time and can't
   be changed. The desk never ticks a human check and never overwrites what the editor
   typed. With no API key, automated mode asks Claude through Claude Code (`claude -p`),
-  signed in with the editor's own plan, with no tools and no settings; manual mode does
-  not use it.
+  signed in with the editor's own membership, with no tools and no settings. In manual
+  mode the Claude step offers the same as a button, [Run With My Claude Membership].
 - [Add Story] in the Triage Queue and [Add Source] in the research queue: the editor
   puts a story on the desk by hand by stating the question, listing up to five sources
   and approving it. It can start from a research lead, from a spec-1 record looked up by

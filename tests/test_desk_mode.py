@@ -402,7 +402,7 @@ def fake_claude(
         calls.append((command, options, os.listdir(options["cwd"])))
         return subprocess.CompletedProcess(command, code, stdout, "")
 
-    monkeypatch.setattr(claude_plan.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: "/bin/claude")
     monkeypatch.setattr(claude_plan.subprocess, "run", run)
     return calls
 
@@ -442,11 +442,41 @@ def test_a_plan_call_that_failed_is_never_a_draft(
 
 
 def test_which_claude_automated_mode_uses(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(claude_plan.shutil, "which", lambda name: None)
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: None)
     assert automated_drafter() is None
-    monkeypatch.setattr(claude_plan.shutil, "which", lambda name: "/bin/claude")
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: "/bin/claude")
     assert isinstance(automated_drafter(), ClaudePlanDrafter)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-real")
     assert type(automated_drafter()) is ClaudeDrafter
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-...")
     assert isinstance(automated_drafter(), ClaudePlanDrafter)
+
+
+def test_manual_mode_offers_the_membership_and_uses_it_only_when_asked(
+    ledger_dsn: str, db: Conn, record: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reply = json.dumps({"is_error": False, "result": json.dumps(DRAFT)})
+    calls = fake_claude(monkeypatch, reply)
+    http = TestClient(create_app(ledger_dsn, lambda: None), base_url=BASE_URL)
+
+    step = http.post(f"/leads/{record}/draft", follow_redirects=False).headers[
+        "location"
+    ]
+    page = http.get(step).text
+    assert "[Run With My Claude Membership]" in page and "[Copy Packet]" in page
+    assert calls == []
+
+    done = http.post(f"{step}/run", follow_redirects=False)
+    assert done.headers["location"].startswith("/?article=")
+    assert len(calls) == 1 and draft_of(db, record) is not None
+
+
+def test_without_claude_code_the_step_is_by_hand_only(
+    ledger_dsn: str, db: Conn, record: str
+) -> None:
+    http = TestClient(create_app(ledger_dsn, lambda: None), base_url=BASE_URL)
+    step = http.post(f"/leads/{record}/draft", follow_redirects=False).headers[
+        "location"
+    ]
+    assert "Membership]" not in http.get(step).text
+    assert http.post(f"{step}/run").status_code == 409

@@ -84,7 +84,9 @@ starts in manual mode and remembers your choice.
 
 The desk uses your API key if one is set. Without one it uses Claude Code (`claude`) on
 the same computer, signed in with your Claude plan, and that counts toward the plan's
-limits. With neither, the Claude step waits for you to do by hand.
+limits. With neither, the Claude step waits for you to do by hand. In manual mode the
+membership is your choice each time: click **[Run With My Claude Membership]** on the
+Claude step, or copy and paste as before.
 
 A ledger that already exists needs one migration first:
 
