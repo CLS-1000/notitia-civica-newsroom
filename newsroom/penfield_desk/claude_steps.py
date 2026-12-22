@@ -608,7 +608,7 @@ class _Target:
 
 def _targets(conn: psycopg.Connection[Any]) -> dict[str, _Target]:
     """Every request the desk would make today, by its old file name."""
-    from newsroom.penfield_desk.candidates import sources_for
+    from newsroom.penfield_desk.candidates import drafting_sources
     from newsroom.story_builder import drafting, store
 
     found: dict[str, _Target] = {}
@@ -644,7 +644,7 @@ def _targets(conn: psycopg.Connection[Any]) -> dict[str, _Target]:
         full = store.get_candidate(conn, candidate["candidate_id"])
         if full is None:
             continue
-        sealed = sources_for(conn, list(full["source_ids"]))
+        sealed = drafting_sources(conn, full)
         if not sealed:
             continue
         draft_sources = drafting.draft_sources(full, sealed)

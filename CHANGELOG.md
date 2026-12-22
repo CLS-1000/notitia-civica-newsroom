@@ -7,6 +7,14 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- The desk opens a draft with more already filled in. Government sources get their role
+  (`government_record`; IMF PortWatch gets `official`), on new drafts and on older ones
+  that have none; public testimony and unknown hosts stay for the editor. A World State
+  Brief on Tier 1 records starts as a FACT BRIEF. Its drafting request now carries the
+  sealed record behind each lead, not only the matched ID, so the draft can name the
+  product, firm, status and date. A restricted source's text is never sent.
+- [Next Step] no longer says [Draft — Gates Failing] just because a draft leaves one of
+  its sources uncited. Sign-off already allowed that. No migration.
 - [Tangibles]: a printable [Lane Brief] for every lane, listing what the desk took and
   [The Excess] it didn't, and a [Story File] for every signed story, with both sign-offs,
   claims, sources, replies and corrections. All share one layout, taken from the public

@@ -65,6 +65,7 @@ from newsroom.penfield_desk import (
     editor_stories,
     guide,
     lead_drafts,
+    source_roles,
     tangibles,
 )
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
@@ -587,6 +588,9 @@ def create_app(
                 source["sentences"] = split_sentences(source["text"])
                 source["large"] = len(source["text"]) > VIEWER_TEXT_LIMIT
                 source["length"] = len(source["text"])
+            row["source_roles"] = source_roles.with_defaults(
+                row["source_roles"], ((s["source_id"], s["url"]) for s in sources)
+            )
             form = {
                 "headline": row["headline"],
                 "body_markdown": row["body_markdown"],

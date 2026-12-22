@@ -22,7 +22,8 @@ from fastapi.templating import Jinja2Templates
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from newsroom.penfield_desk import claude_step_pages, claude_steps
+from newsroom.dors_venabili.gatekeeper import PRIMARY_TIER
+from newsroom.penfield_desk import claude_step_pages, claude_steps, source_roles
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, Drafter, DraftError
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.cockpit import (
@@ -79,6 +80,39 @@ def sources_for(conn: psycopg.Connection[Any], ids: list[str]) -> list[dict[str,
         ).fetchall()
 
 
+def drafting_sources(
+    conn: psycopg.Connection[Any], candidate: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The candidate's sources as the drafter needs them.
+
+    For builders in RECORD_TEXT_BUILDERS each source also has its sealed text as
+    record_text. A restricted source's text is never read.
+    """
+    sources = sources_for(conn, list(candidate["source_ids"]))
+    if candidate["builder"] not in drafting.RECORD_TEXT_BUILDERS:
+        return sources
+    texts = dict(
+        conn.execute(
+            """
+            SELECT s.source_id, COALESCE(s.verbatim_text, '')
+            FROM source_registry s
+            LEFT JOIN restricted_sources r USING (source_id)
+            WHERE s.source_id = ANY(%s) AND r.source_id IS NULL
+            """,
+            (list(candidate["source_ids"]),),
+        ).fetchall()
+    )
+    return [{**s, "record_text": texts.get(s["source_id"], "")} for s in sources]
+
+
+def badge_for(candidate: dict[str, Any], sources: list[dict[str, Any]]) -> str:
+    """FACT BRIEF for one source, or a World State Brief built on primary records."""
+    records_only = candidate["builder"] == "world_state_brief" and all(
+        source["tier"] == PRIMARY_TIER for source in sources
+    )
+    return "FACT BRIEF" if len(sources) == 1 or records_only else "ANALYSIS"
+
+
 class CandidateDraftRefused(Exception):
     """The candidate cannot be drafted as it stands."""
 
@@ -104,7 +138,7 @@ def draft_candidate(
     if candidate["decision"] != "promoted":
         raise CandidateDraftRefused(409, "promote the candidate before drafting it")
     candidate_id = candidate["candidate_id"]
-    sources = sources_for(conn, list(candidate["source_ids"]))
+    sources = drafting_sources(conn, candidate)
     if {s["source_id"] for s in sources} != set(candidate["source_ids"]):
         raise CandidateDraftRefused(
             409, "a source of this candidate is not in the ledger"
@@ -113,15 +147,15 @@ def draft_candidate(
     result = drafter.draft(drafting.lead_prompt(candidate), draft_sources)
 
     slug = _slug_for(result.headline, candidate_id)
-    badge = "FACT BRIEF" if len(sources) == 1 else "ANALYSIS"
+    badge = badge_for(candidate, sources)
     with conn.transaction():
         row = conn.execute(
             """
             INSERT INTO articles
                 (slug, section, badge_type, headline, deck, body_markdown,
                  source_ids, verified_claims, uncertainty_disclosures,
-                 public_question, public_interest_reason)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 public_question, public_interest_reason, source_roles)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING article_id
             """,
             (
@@ -142,6 +176,11 @@ def draft_candidate(
                 ),
                 drafting.public_question(candidate),
                 candidate["why_news"],
+                Jsonb(
+                    source_roles.with_defaults(
+                        None, ((s["source_id"], s["url"]) for s in sources)
+                    )
+                ),
             ),
         ).fetchone()
         assert row is not None

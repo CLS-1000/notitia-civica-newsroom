@@ -5,7 +5,9 @@ claude_drafter.ClaudeDrafter is reused as it is. It receives:
 - as the lead, the candidate's numbers (already computed from records), its
   method notes and caveats, marked as unverified input; and
 - as sources, each sealed dataset the candidate rests on, holding a sample of
-  its records exactly as they appear in the sealed bytes.
+  its records exactly as they appear in the sealed bytes. A World State Brief's
+  leads often quote only an ID from their record, so its sources also carry the
+  sealed record around that ID; without it the drafter cannot say what happened.
 
 The drafter can cite only those source IDs, and its draft then faces the desk's
 gates and the editor's sign-off like any other.
@@ -14,6 +16,7 @@ gates and the editor's sign-off like any other.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from typing import Any, Final
 
@@ -23,6 +26,11 @@ from newsroom.story_builder.models import INPUT_LABEL
 RECORDS_PER_NUMBER: Final = 4
 MAX_SAMPLE_RECORDS: Final = 160
 MAX_LISTED_IDS: Final = 6
+#: Builders whose leads quote a span of a record rather than the whole record.
+RECORD_TEXT_BUILDERS: Final = frozenset({"world_state_brief"})
+MAX_RECORD_CHARS: Final = 8_000
+#: Shared by a request's sources, so the by-hand packet stays small enough to paste.
+MAX_REQUEST_RECORD_CHARS: Final = 120_000
 
 BUILDER_SECTIONS: Final = {
     "oregon_session": "oregon_legislature",
@@ -36,6 +44,12 @@ INSTRUCTIONS: Final = (
     "records do not state. Use the figures exactly as computed and compute no new "
     "ones. Cite the dataset source in every paragraph. Put the method notes and "
     "caveats that matter to a reader in uncertainty_disclosures."
+)
+
+BRIEF_INSTRUCTIONS: Final = (
+    "For each item, say what the record shows: who acted, on what, its status and "
+    "the date the record gives. Say so when an event happened before the week. "
+    "Several source IDs can hold the same dataset; that is one source, not several."
 )
 
 
@@ -79,6 +93,13 @@ def lead_prompt(candidate: dict[str, Any]) -> str:
     notes = caveat_notes(candidate)
     if notes:
         lines += ["", "Method notes and caveats:"] + [f"- {note}" for note in notes]
+    if candidate["builder"] in RECORD_TEXT_BUILDERS:
+        lines += ["", "Which source each lead rests on:"]
+        lines += [
+            f"- {record['record_id']} ({record['provenance'].get('family', 'unsorted')}): "
+            f"{record['source_id']}"
+            for record in candidate["records"]
+        ]
     lines += [
         "",
         (
@@ -88,6 +109,8 @@ def lead_prompt(candidate: dict[str, Any]) -> str:
         "",
         INSTRUCTIONS,
     ]
+    if candidate["builder"] in RECORD_TEXT_BUILDERS:
+        lines.append(BRIEF_INSTRUCTIONS)
     return "\n".join(lines)
 
 
@@ -104,10 +127,59 @@ def sample_records(candidate: dict[str, Any]) -> list[dict[str, Any]]:
     return list(chosen.values())
 
 
+def _find(text: str, excerpt: str) -> int | None:
+    """Where the excerpt starts, ignoring differences in whitespace."""
+    words = excerpt.split()
+    if not words:
+        return None
+    match = re.search(r"\s+".join(map(re.escape, words)), text)
+    return match.start() if match else None
+
+
+def _enclosing_object(text: str, at: int, limit: int) -> str | None:
+    """The largest JSON object around a position that fits the limit."""
+    decoder = json.JSONDecoder()
+    best = None
+    start = text.rfind("{", max(0, at - limit), at + 1)
+    while start != -1:
+        try:
+            value, end = decoder.raw_decode(text, start)
+        except ValueError:
+            pass
+        else:
+            if end > at and end - start <= limit and isinstance(value, dict):
+                best = text[start:end]
+        start = text.rfind("{", max(0, at - limit), start)
+    return best
+
+
+def record_passage(text: str, excerpt: str, limit: int) -> str:
+    """The sealed record behind an excerpt, cut from the text and never reworded.
+
+    A short document comes whole. From a long one: the JSON record holding the
+    excerpt, else the lines around it, else (no excerpt) the opening.
+    """
+    if len(text) <= limit:
+        return text.strip()
+    at = _find(text, excerpt)
+    if at is None:
+        return text[:limit].strip()
+    record = _enclosing_object(text, at, limit)
+    if record is not None:
+        return record
+    start = max(0, at - limit // 4)
+    return text[start : start + limit].strip()
+
+
 def draft_sources(
     candidate: dict[str, Any], sources: list[dict[str, Any]]
 ) -> list[DraftSource]:
-    """One DraftSource per sealed dataset, its text the sampled verbatim records."""
+    """One DraftSource per sealed dataset, its text the sampled verbatim records.
+
+    A source given with record_text (see RECORD_TEXT_BUILDERS) also carries the
+    sealed record behind its excerpt.
+    """
+    limit = min(MAX_RECORD_CHARS, MAX_REQUEST_RECORD_CHARS // max(1, len(sources)))
     sample = sample_records(candidate)
     result: list[DraftSource] = []
     for source in sources:
@@ -118,12 +190,20 @@ def draft_sources(
             f"Records sampled from sealed dataset {source['source_id']} "
             f"(sha256 {source['raw_sha256']}), one per line, verbatim:"
         )
+        parts = [header, *excerpts]
+        text = str(source.get("record_text") or "")
+        if text.strip():
+            passages = dict.fromkeys(
+                record_passage(text, excerpt, limit // max(1, len(excerpts)))
+                for excerpt in excerpts or [""]
+            )
+            parts += ["", "The sealed record, verbatim (a long one is cut):", *passages]
         result.append(
             DraftSource(
                 source["source_id"],
                 source["tier"],
                 source["url"],
-                "\n".join([header, *excerpts]),
+                "\n".join(parts),
             )
         )
     return result

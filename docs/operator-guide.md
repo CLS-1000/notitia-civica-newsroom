@@ -76,6 +76,8 @@ starts in manual mode and remembers your choice.
 
 - Nothing starts until you sign a story in, and nothing is published until you sign it out.
 - The desk never ticks a check for you, and it only fills in blanks. What you typed stays.
+- In both modes, a government source gets its role from its web address. Claude suggests
+  roles only for the other sources. You can change any of them.
 - Approving a story on [Add Story] or [Add Source] counts as the first sign-off.
 - Stories between the two sign-offs are listed under [Desk Mode]. If the desk gets stuck,
   the story shows under **[Needs You]** with the reason.

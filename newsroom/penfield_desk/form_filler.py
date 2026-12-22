@@ -4,6 +4,8 @@ After a story is drafted, the editor would still set each source's role, the
 series, stage, place and topics, and note any private person or anyone the story
 accuses. Claude suggests those; this module keeps only the suggestions the form
 itself allows and writes only into blanks, so nothing the editor set is changed.
+Nor is a role the desk set from the source's host (source_roles.py): Claude suggests
+roles only for hosts the desk does not know.
 
 It never ticks a human check. The five sign-off checks, "no allegations" and "no
 open questions" are the editor's word, and only the editor gives it. It marks a

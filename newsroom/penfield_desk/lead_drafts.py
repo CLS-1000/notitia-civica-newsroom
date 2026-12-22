@@ -27,6 +27,7 @@ from newsroom.dors_venabili.gatekeeper import (
     EDITORIAL_LABEL,
     has_editorial_label,
 )
+from newsroom.penfield_desk import source_roles
 from newsroom.penfield_desk.claude_drafter import DraftResult, DraftSource
 
 REPORT_BADGE: Final = "ANALYSIS"
@@ -120,8 +121,9 @@ def _insert(
         INSERT INTO articles
             (slug, section, badge_type, headline, deck, body_markdown,
              triage_record_id, source_ids, verified_claims,
-             uncertainty_disclosures, public_question, public_interest_reason)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             uncertainty_disclosures, public_question, public_interest_reason,
+             source_roles)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """,
         (
             slug,
@@ -136,6 +138,11 @@ def _insert(
             Jsonb(draft.uncertainty_disclosures),
             lead["public_question"],
             lead["public_interest_reason"],
+            Jsonb(
+                source_roles.with_defaults(
+                    None, ((s.source_id, s.url or "") for s in sources)
+                )
+            ),
         ),
     )
     return slug
