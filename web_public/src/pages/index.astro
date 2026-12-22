@@ -9,6 +9,8 @@ import {
   withBase,
 } from "../lib/data";
 import type { SeriesCode, StageCode } from "../lib/data";
+import { listedArchive } from "../lib/series";
+import { bracketTitle } from "../lib/titles";
 import oregon from "../data/oregon/2025R1/summary.json";
 
 const threadCounts = new Map<string, number>();
@@ -29,6 +31,9 @@ for (const article of liveArticles) {
 }
 
 const homeHref = withBase("/");
+
+// The finding shown above the stream. It disappears if the brief is unlisted.
+const vetoBrief = listedArchive.find((item) => item.id === "cib-or-001");
 ---
 
 <Base
@@ -37,8 +42,43 @@ const homeHref = withBase("/");
   section="latest"
 >
   <div class="section-head">
-    <h1>Latest</h1>
-    <p>Signed reporting only, newest first. Every item was checked against sealed primary sources and signed off by a named editor.</p>
+    <h1>Public records, checked, with the proof attached</h1>
+    <p>
+      Built and run by one person, Matthew J. Lakamp, in Portland, Oregon.{" "}
+      <a href={withBase("/trust/ownership/")}>Who I am, how I use AI and how to reach me</a>
+    </p>
+  </div>
+
+  {vetoBrief && (
+    <section class="featured-finding" aria-labelledby="featured-finding-h">
+      <p class="eyebrow">Featured finding · October 2026</p>
+      <h2 id="featured-finding-h">
+        <a href={withBase(vetoBrief.path)}>{bracketTitle("Oregon's official bill data missed 26 of 27 vetoes")}</a>
+      </h2>
+      <p>
+        The Legislature's public data has a field that says whether a bill was vetoed. On
+        September 27, 2026, it disagreed with the bills' own histories on 26 of the 27 measures
+        recorded as vetoed since 2007. Three of those 26 became law anyway, after lawmakers
+        overrode the veto.
+      </p>
+      <p>
+        I emailed the Legislature that day. Its help desk forwarded my email to the development
+        team, which wrote back on September 30 that the data "has now been updated". All 27 now
+        show as vetoed.
+      </p>
+      <p>
+        <a href={withBase(vetoBrief.path)}>Read the brief</a>{" · "}
+        <a href={withBase("/evidence/or_veto_pack_2026-10-01/README.txt")}>Check the evidence yourself</a>{" · "}
+        <a href="https://github.com/CLS-1000/proc_track">How it was found (proc_track)</a>{" · "}
+        <a href="https://github.com/CLS-1000/gatepost">How it was sealed (Gatepost)</a>{" · "}
+        <a href={withBase("/trust/corrections/#or-001-correction-h")}>Correction to the brief</a>
+      </p>
+    </section>
+  )}
+
+  <div class="section-head">
+    <h2>Latest</h2>
+    <p>Newest first. I check every item against saved copies of its original sources, then sign it.</p>
   </div>
 
   <nav class="stream-filters" aria-label="Filter stream">
