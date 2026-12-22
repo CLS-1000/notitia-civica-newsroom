@@ -1,0 +1,481 @@
+/* [Lane Brief] and [Story File]: the Notitia Civica print look.
+   Taken from templates/print/world-state-brief.html in CLS-1000/notitia-civica-ux,
+   so the desk's documents match what it publishes. Change the look there first. */
+
+:root {
+  --ink:        #191510;   /* near-black, warm */
+  --ink-soft:   #3d3831;   /* secondary text */
+  --ink-faint:  #6e675c;   /* captions, footnotes */
+  --paper:      #f6f1e6;   /* warm off-white stock */
+  --paper-deep: #efe8d9;   /* recessed panels */
+  --rule:       #191510;   /* hairline rules — same ink */
+  --serif: "Libre Caslon Text", "Iowan Old Style", Georgia, serif;
+  --mono:  "Courier Prime", "Courier New", Courier, monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: #d8d2c4; }
+
+body {
+  font-family: var(--serif);
+  color: var(--ink);
+  font-size: 10.5pt;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Page sheet (screen preview mimics US Letter) ---------- */
+.sheet {
+  background: var(--paper);
+  width: 8.5in;
+  min-height: 11in;
+  margin: 0.35in auto;
+  padding: 0.75in 0.85in 0.9in;
+  box-shadow: 0 1px 3px rgba(0,0,0,.28), 0 12px 32px rgba(0,0,0,.14);
+  position: relative;
+}
+/* subtle paper grain — screen only, drops out in print */
+.sheet::before {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(25,21,16,.028) 1px, transparent 1px),
+    radial-gradient(rgba(25,21,16,.018) 1px, transparent 1px);
+  background-size: 3px 3px, 7px 7px;
+  background-position: 0 0, 2px 3px;
+}
+.sheet > * { position: relative; }
+
+/* ============================================================
+   MASTHEAD
+   ============================================================ */
+.masthead { text-align: center; }
+
+.masthead .rubric {
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 3px 0;
+  display: flex;
+  justify-content: space-between;
+}
+
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 42pt;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin: 22px 0 6px;
+  line-height: 1;
+}
+.masthead h1 .sep { font-weight: 400; padding: 0 .08em; }
+
+.masthead .subtitle {
+  font-family: var(--mono);
+  font-size: 8.5pt;
+  letter-spacing: .42em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 12px;
+}
+.masthead .series-banner {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 8pt;
+  letter-spacing: .34em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule);
+  padding: 4px 18px 5px;
+  margin-bottom: 18px;
+}
+
+/* double rule beneath masthead — classic bulletin device */
+.double-rule {
+  border-top: 2.5px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  height: 5px;
+}
+
+/* ---- Issue metadata strip ---------------------------------- */
+.issue-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  border-left: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  margin-top: 0;
+  font-family: var(--mono);
+}
+.issue-line .cell {
+  border-right: 1px solid var(--rule);
+  padding: 7px 12px 8px;
+}
+.issue-line .k {
+  display: block;
+  font-size: 6.5pt;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 2px;
+}
+.issue-line .v {
+  font-size: 9pt;
+  letter-spacing: .05em;
+}
+
+/* ---- Distribution / classification-style banner (civic) ---- */
+.dist-banner {
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 5px 0 6px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-soft);
+}
+
+/* ============================================================
+   SECTION HEADINGS
+   ============================================================ */
+.section { margin-top: 34px; page-break-inside: avoid; }
+.section.allow-break { page-break-inside: auto; }
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 5px;
+  margin-bottom: 14px;
+}
+.section-head .num {
+  font-family: var(--mono);
+  font-size: 9pt;
+  color: var(--ink-faint);
+  letter-spacing: .1em;
+}
+.section-head h2 {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 12.5pt;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+}
+.section-head .tag {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 6.5pt;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ============================================================
+   BODY / EXEC SUMMARY
+   ============================================================ */
+p.lede {
+  font-size: 11.5pt;
+  line-height: 1.7;
+}
+p.lede::first-letter {
+  font-size: 27pt;
+  line-height: .85;
+  float: left;
+  padding: 3px 7px 0 0;
+  font-weight: 700;
+}
+p + p { margin-top: 9px; text-indent: 1.6em; }
+
+.summary-points {
+  margin-top: 14px;
+  border-top: 1px dotted var(--ink-faint);
+  padding-top: 10px;
+  list-style: none;
+}
+.summary-points li {
+  padding-left: 26px;
+  position: relative;
+  margin-bottom: 7px;
+  font-size: 10pt;
+}
+.summary-points li::before {
+  content: "§";
+  position: absolute;
+  left: 4px;
+  font-family: var(--mono);
+  color: var(--ink-faint);
+}
+
+/* ============================================================
+   METADATA BOX (bordered, reusable)
+   ============================================================ */
+.meta-box {
+  border: 1px solid var(--rule);
+  margin: 16px 0;
+}
+.meta-box .box-title {
+  font-family: var(--mono);
+  font-size: 6.5pt;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-deep);
+}
+.meta-box .box-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-family: var(--mono);
+}
+.meta-box .box-grid > div {
+  padding: 6px 10px 7px;
+  border-right: 1px dotted var(--ink-faint);
+  font-size: 8.5pt;
+}
+.meta-box .box-grid > div:last-child { border-right: none; }
+.meta-box .k {
+  display: block;
+  font-size: 6pt;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ============================================================
+   SIGNALS — numbered entries, field-report register
+   ============================================================ */
+.signal {
+  border-left: 2px solid var(--rule);
+  padding: 2px 0 10px 16px;
+  margin-bottom: 18px;
+  page-break-inside: avoid;
+}
+.signal-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.signal-id {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 9.5pt;
+  letter-spacing: .08em;
+}
+.signal-title {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 11pt;
+}
+.signal-verdict {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule);
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.signal-verdict.hold { border-style: dashed; color: var(--ink-soft); }
+.signal-body { margin-top: 6px; font-size: 10pt; }
+.signal-src {
+  font-family: var(--mono);
+  font-size: 7.5pt;
+  color: var(--ink-faint);
+  margin-top: 6px;
+  letter-spacing: .04em;
+}
+.signal-src::before { content: "SRC · "; letter-spacing: .2em; }
+
+/* gate score micro-table inside a signal */
+.gates {
+  display: inline-flex;
+  margin-top: 8px;
+  border: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 7pt;
+}
+.gates span {
+  padding: 3px 12px 4px;
+  text-transform: uppercase;
+  border-right: 1px solid var(--rule);
+  letter-spacing: .12em;
+}
+.gates span:last-child { border-right: none; background: var(--paper-deep); font-weight: 700; }
+
+/* ============================================================
+   SIGNAL ASSESSMENT — two-column analytic memo
+   ============================================================ */
+.assessment {
+  column-count: 2;
+  column-gap: 30px;
+  column-rule: 1px dotted var(--ink-faint);
+  font-size: 9.8pt;
+  text-align: justify;
+  hyphens: auto;
+}
+.assessment p { text-indent: 1.6em; margin-top: 0; margin-bottom: 8px; }
+.assessment p:first-child { text-indent: 0; }
+.confidence-note {
+  font-family: var(--mono);
+  font-size: 7.5pt;
+  letter-spacing: .1em;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  margin-top: 10px;
+  padding-top: 6px;
+}
+
+.not-prove-body {
+  padding: 10px 14px 12px;
+  font-size: 9.8pt;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* ============================================================
+   STORY LEADS
+   ============================================================ */
+.lead-row {
+  display: grid;
+  grid-template-columns: 88px 1fr 120px;
+  gap: 0 16px;
+  padding: 9px 0;
+  border-bottom: 1px dotted var(--ink-faint);
+  page-break-inside: avoid;
+}
+.lead-row:last-child { border-bottom: 1px solid var(--rule); }
+.lead-id { font-family: var(--mono); font-size: 8.5pt; font-weight: 700; }
+.lead-desc { font-size: 9.8pt; }
+.lead-desc .angle {
+  display: block;
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-top: 2px;
+}
+.lead-status {
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+/* ============================================================
+   WATCH LIST — ruled table
+   ============================================================ */
+table.watch {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+}
+table.watch th {
+  font-family: var(--mono);
+  font-size: 6.5pt;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 5px 10px;
+}
+table.watch td {
+  padding: 7px 10px 8px;
+  border-bottom: 1px dotted var(--ink-faint);
+  vertical-align: top;
+}
+table.watch tr:last-child td { border-bottom: 1px solid var(--rule); }
+table.watch .mono { font-family: var(--mono); font-size: 8.5pt; }
+table.watch .trigger { font-style: italic; color: var(--ink-soft); }
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+.footer {
+  margin-top: 44px;
+  border-top: 2.5px solid var(--rule);
+  padding-top: 8px;
+}
+.footer .colophon {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.footer .method {
+  margin-top: 10px;
+  font-size: 8pt;
+  color: var(--ink-faint);
+  line-height: 1.5;
+  border-top: 1px dotted var(--ink-faint);
+  padding-top: 8px;
+}
+.footer .seal {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 7pt;
+  letter-spacing: .5em;
+  margin-top: 14px;
+  color: var(--ink-soft);
+}
+
+/* ============================================================
+   PRINT
+   ============================================================ */
+@page { size: letter; margin: 0.6in 0.7in; }
+
+@media print {
+  html, body { background: var(--paper); }
+  .sheet {
+    width: auto; min-height: 0;
+    margin: 0; padding: 0;
+    box-shadow: none;
+  }
+  .sheet::before { display: none; }
+  .no-print { display: none !important; }
+  a { color: var(--ink); text-decoration: none; }
+}
+
+/* screen-only print hint */
+.print-hint {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 8pt;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: #7a7365;
+  padding: 14px 0 2px;
+}
+
+/* The desk's own documents: long lists, links and hashes. */
+a { color: var(--ink); }
+.section p { font-size: 10pt; }
+.section h3 { font-family: var(--mono); font-size: 8.5pt; letter-spacing: .16em; text-transform: uppercase; margin: 18px 0 6px; }
+.signal-src { overflow-wrap: anywhere; display: block; }
+table.watch td.mono { white-space: nowrap; }
+.excess { list-style: none; }
+.excess li { padding: 5px 0; border-bottom: 1px dotted var(--ink-faint); font-size: 9.5pt; page-break-inside: avoid; }
+.excess .why { display: block; font-size: 8.5pt; color: var(--ink-soft); }
+table.watch td { overflow-wrap: anywhere; }
+table.watch .hash { font-family: var(--mono); font-size: 7pt; }
+.masthead h1.doc { font-size: 25pt; letter-spacing: .06em; margin: 20px 0 10px; line-height: 1.15; }
+.masthead h1.story { text-transform: none; letter-spacing: 0; }
+.print-hint a, .print-hint button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: #3d3831; background: none; border: 1px solid #7a7365; padding: 3px 10px; margin: 0 6px; cursor: pointer; }
+@media screen and (max-width: 860px) { .sheet { width: auto; margin: 0; padding: 24px 18px; } .issue-line { grid-template-columns: 1fr 1fr; } }

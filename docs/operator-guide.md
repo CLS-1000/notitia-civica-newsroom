@@ -94,6 +94,26 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/015_desk_modes.sql
 
 ---
 
+## [Tangibles]
+
+Open **[Tangibles]** from the Triage Queue, or **[Lane Brief]** on any Fleet Control card.
+Every page prints, or saves as a PDF, from the browser.
+
+| Document | When | What it holds |
+|---|---|---|
+| **[Lane Brief]** | Before the desk, one per lane | What the desk took, and [The Excess]: leads still waiting, leads that need a primary source, and leads set aside. |
+| **[Story File]** | After the desk, one per signed story | The signed text, both sign-offs, claims and sources, replies and corrections. |
+
+Every lane uses the same layout, in the look of the public site's print template. The
+scope, the grouping and [What This Does Not Prove] differ by lane; they are set in
+`newsroom/penfield_desk/tangibles.py`.
+
+These stay on the desk. Only signed stories go to the public site. A lane brief starts
+where records reach the newsroom, so it doesn't count what a tool such as spec-1
+discarded before then. A source kept for Editor Eyes Only is listed without its address.
+
+---
+
 ## [What It Produces]
 
 | Output | What it is | Who reads it |

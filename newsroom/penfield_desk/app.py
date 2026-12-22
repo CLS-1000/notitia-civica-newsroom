@@ -65,6 +65,7 @@ from newsroom.penfield_desk import (
     editor_stories,
     guide,
     lead_drafts,
+    tangibles,
 )
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
 from newsroom.penfield_desk.claude_plan import automated_drafter
@@ -368,6 +369,7 @@ def create_app(
     )
     editor_stories.register(app, templates, archive_root=evidence_root)
     guide.register(app, templates)
+    tangibles.register(app, templates)
     claude_step_pages.register(
         app,
         templates,
