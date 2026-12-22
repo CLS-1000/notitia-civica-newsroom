@@ -6,6 +6,7 @@ stand-in, and the background worker runs at once, so nothing reaches the network
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -18,7 +19,7 @@ import psycopg
 import pytest
 from conftest import Conn
 from fastapi.testclient import TestClient
-from test_phase2_workstation import BASE_URL, DRAFT, ROLES, SOURCES, seed
+from test_phase2_workstation import BASE_URL, DRAFT, ROLES, SOURCES, TEXTS, seed
 
 from newsroom.penfield_desk import claude_plan, desk_mode, form_filler
 from newsroom.penfield_desk.app import create_app
@@ -107,7 +108,21 @@ def desk(ledger_dsn: str, db: Conn, tmp_path: Path) -> Iterator[Desk]:
 
 @pytest.fixture
 def record(db: Conn) -> str:
-    """A lead with two sealed sources and no draft yet."""
+    """A lead with two sealed sources and no draft yet.
+
+    S-1 is on a host the desk does not know, so its role is Claude's to suggest.
+    S-2 is on a government host, so the desk sets its role itself.
+    """
+    db.execute(
+        """
+        INSERT INTO source_registry
+            (source_id, url, domain, tier, raw_sha256, archive_path,
+             verbatim_text, retrieved_at)
+        VALUES ('S-1', 'https://example.org/x', 'example.org', 'tier_1_primary',
+                %s, 'archive/x.blob', %s, now())
+        """,
+        (hashlib.sha256(TEXTS["S-1"].encode()).hexdigest(), TEXTS["S-1"]),
+    )
     found = seed(db, slug="other")
     db.execute("UPDATE articles SET triage_record_id = NULL")
     return found
@@ -222,6 +237,24 @@ def test_what_the_editor_typed_while_claude_worked_is_kept(
     assert draft["source_roles"] == ROLES | {"S-1": "advocacy"}
 
 
+def test_claude_cannot_change_a_role_the_host_settles(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    """Relabeling a government record could slip a draft past the role ceiling."""
+    form = FORM | {
+        "source_roles": [
+            {"source_id": "S-1", "role": "industry"},
+            {"source_id": "S-2", "role": "independent_expert"},
+        ]
+    }
+    desk.claude = FakeClaude(form=form)
+    desk.automated()
+    desk.sign_in(record)
+    draft = draft_of(db, record)
+    assert draft is not None
+    assert draft["source_roles"] == {"S-1": "industry", "S-2": "government_record"}
+
+
 def test_a_story_signed_in_twice_is_drafted_once(
     desk: Desk, db: Conn, record: str
 ) -> None:
@@ -280,7 +313,7 @@ def test_a_failed_form_still_leaves_the_draft(
     desk.automated()
     desk.sign_in(record)
     draft = draft_of(db, record)
-    assert draft is not None and draft["source_roles"] == {}
+    assert draft is not None and draft["source_roles"] == {"S-2": "government_record"}
     page = desk.http.get(f"/?article={draft['slug']}").text
     assert "the form is yours to fill in" in page
 
