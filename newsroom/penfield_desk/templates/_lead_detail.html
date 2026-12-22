@@ -1,6 +1,7 @@
 {% set receipt = lead.decomposition_receipt %}
 <div class="lead-detail" data-record="{{ lead.record_id }}">
-  {% include "_next_step.html" %}
+  {% set gate = sign_in_view("lead", lead.record_id) %}
+  {% if not (gate.automated and not lead.slug and (not next or next.state == "ready_to_draft")) %}{% include "_next_step.html" %}{% endif %}
   <dl class="public-interest">
     <dt>Core Question</dt>
     <dd>{{ lead.public_question or "Not stated by the lead." }}</dd>
@@ -24,9 +25,10 @@
   {% if lead.slug %}
   <a class="run" href="/?article={{ lead.slug }}">Open on Desk</a>
   {% else %}
+  {% if gate.automated and not (next and next.state == "source_missing") %}{% include "_sign_in.html" %}{% endif %}
   {% if next and next.href %}
   <a class="run" href="{{ next.href }}">[Open Step]</a>
-  {% else %}
+  {% elif not gate.automated %}
   <button class="run" type="button" hx-post="/leads/{{ lead.record_id }}/draft" hx-disabled-elt="this" hx-indicator="this">Promote to Desk</button>
   <span class="muted">Drafts with Claude, then opens the 3-pane desk.</span>
   {% endif %}

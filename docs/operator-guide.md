@@ -48,7 +48,8 @@ desk shows it.
 **3. The Penfield Desk: where the editor works.**
 A private workstation that runs on the editor's own computer
 (`http://127.0.0.1:8000`). Claude can write a first draft from the saved sources. A
-draft is only a suggestion. It still has to clear every gate and the sign-off.
+draft is only a suggestion. It still has to clear every gate and the sign-off. The desk
+has a manual and an automated mode; see [Desk Modes](#desk-modes).
 
 **4. Gates: fixed rule checks.**
 Before anything can publish, code checks the headline, quotes against their sources,
@@ -59,6 +60,39 @@ publishing.
 **5. Sign-off: a human signs.**
 Publishing has exactly one door. The sign-off runs every check again at the moment of
 publishing, and the database itself refuses anything that wasn't properly signed.
+
+---
+
+## [Desk Modes]
+
+Switch between them with **[Desk Mode]** on the Triage Queue or Candidates tab. The desk
+starts in manual mode and remembers your choice.
+
+| | [Manual] | [Automated] |
+|---|---|---|
+| **A story arrives** | You start the draft. | **First sign-off:** you sign it in, which says it belongs on the desk. |
+| **Draft and form** | You run each step and fill in the form. | The desk writes the draft and fills in the blanks: source roles, series, stage, place, topics, and any private person or accused subject. |
+| **It leaves the desk** | You sign it. | **Final sign-off:** you read it, tick the checks and sign it, exactly as in manual mode. |
+
+- Nothing starts until you sign a story in, and nothing is published until you sign it out.
+- The desk never ticks a check for you, and it only fills in blanks. What you typed stays.
+- Approving a story on [Add Story] or [Add Source] counts as the first sign-off.
+- Stories between the two sign-offs are listed under [Desk Mode]. If the desk gets stuck,
+  the story shows under **[Needs You]** with the reason.
+- The desk works on one story at a time. If you close it halfway, it picks the story up
+  the next time it starts.
+
+The desk uses your API key if one is set. Without one it uses Claude Code (`claude`) on
+the same computer, signed in with your Claude plan, and that counts toward the plan's
+limits. With neither, the Claude step waits for you to do by hand. In manual mode the
+membership is your choice each time: click **[Run With My Claude Membership]** on the
+Claude step, or copy and paste as before.
+
+A ledger that already exists needs one migration first:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/015_desk_modes.sql
+```
 
 ---
 

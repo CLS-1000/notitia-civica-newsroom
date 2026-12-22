@@ -184,7 +184,7 @@ executed. A blank value turns that part off.
 | Desk | `PENFIELD_PORT` | Moving the desk off port 8000 |
 | Gateway | `PLATFORM_ROLE`, `PLATFORM_DESK_TOKEN`, `PUBLIC_API_URL`, `CORS_ORIGINS` | `make api` |
 | Edge sync | `SYNC_INGEST_TOKEN`, `EDGE_SYNC_URL` | Pushing signed items to the VM |
-| Drafting | `ANTHROPIC_API_KEY` (optional) | Claude first drafts; without it the desk writes the request to a file for you to relay |
+| Drafting | `ANTHROPIC_API_KEY` (optional) | Claude first drafts; without it you do the Claude step by hand, or with Claude Code signed in with your Claude membership |
 | Engines and importers | `OLIS_SESSION_KEY`, `PDX1_*`, `PROC_TRACK_*`, `SPEC1_*`, `GATEPOST_*`, … | Each Fleet Control engine; see [engine inputs](docs/fleet-inputs.md) |
 
 ---

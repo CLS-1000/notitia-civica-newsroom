@@ -1,6 +1,7 @@
 <div id="candidate-rows">
   {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
   <p class="muted count">{{ candidates | length }} candidate{{ '' if candidates|length == 1 else 's' }}</p>
+  {% set auto = automated() %}
   <table class="dense">
     <thead><tr><th>Candidate</th><th>Trigger</th><th>Series · Stage</th><th>Records</th><th>Sources</th><th>Decision</th><th>Action</th></tr></thead>
     <tbody>
@@ -21,11 +22,13 @@
           <a class="chip" href="/?article={{ c.article_slug }}">On desk · {{ c.article_status }}</a>
         {% else %}
           {% for value, label in [("promoted", "Promote"), ("held", "Hold"), ("killed", "Kill")] %}
-          {% if c.decision != value %}
+          {% if c.decision != value and not (auto and value == "promoted") %}
           <button type="button" class="{{ 'publish' if value == 'promoted' else 'secondary' }}" hx-post="/candidates/{{ c.candidate_id }}/decision" hx-vals='{"decision": "{{ value }}"{% if show_killed %}, "killed": "on"{% endif %}}' hx-target="#candidate-rows" hx-swap="outerHTML">{{ label }}</button>
           {% endif %}
           {% endfor %}
-          {% if c.decision == "promoted" %}
+          {% if auto %}
+          <a class="chip" href="/candidates/{{ c.candidate_id }}">[Review And Sign In]</a>
+          {% elif c.decision == "promoted" %}
           <button type="button" class="publish" hx-post="/candidates/{{ c.candidate_id }}/draft" hx-disabled-elt="this">Draft on desk</button>
           {% endif %}
         {% endif %}

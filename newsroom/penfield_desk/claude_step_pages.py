@@ -6,7 +6,8 @@ GET  /claude-steps/{id}            [Claude Step — By Hand]: [Next Step], [Copy
 GET  /claude-steps/{id}/packet     the exact request, as plain text
 POST /claude-steps/{id}/reply      a pasted reply: a good one drafts at once and
                                    opens the draft; a bad one shows what's missing
-POST /claude-steps/{id}/run        with a key set, run the step again by itself
+POST /claude-steps/{id}/run        run the step again by itself, with the key or with
+                                   the editor's Claude membership
 
 The pages never sign or publish. A draft made here is an ordinary 'drafting'
 article that faces the gates and the editor's sign-off.
@@ -31,8 +32,10 @@ from fastapi.templating import Jinja2Templates
 
 from newsroom.penfield_desk import claude_steps, lead_drafts, next_step
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter
+from newsroom.penfield_desk.claude_plan import ClaudePlanDrafter
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending, Step
 from newsroom.penfield_desk.cockpit import status_badge
+from newsroom.penfield_desk.manual_drafter import SYSTEM_PROMPTS
 
 AutomaticFactory = Callable[[], ClaudeDrafter | None]
 
@@ -153,7 +156,8 @@ def register(
             "replies": claude_steps.replies(conn, step),
             "newer": newer,
             "article_slug": article_slug,
-            "can_run": automatic() is not None,
+            "can_run": (drafter := automatic()) is not None,
+            "on_plan": isinstance(drafter, ClaudePlanDrafter),
         } | extra
 
     @app.get("/claude-steps", response_class=HTMLResponse)
@@ -241,9 +245,14 @@ def register(
     def run_again(step_id: uuid.UUID) -> Response:
         drafter = automatic()
         if drafter is None:
-            raise HTTPException(409, "No key is set, so this step is done by hand.")
+            raise HTTPException(
+                409,
+                "No key is set and Claude Code isn't installed, so this step is "
+                "done by hand.",
+            )
         with connect() as conn:
             step = load(conn, step_id)
+            drafter.system_prompt = SYSTEM_PROMPTS[step.kind]
             try:
                 if step.origin == "lead":
                     slug = claude_steps.draft_lead(

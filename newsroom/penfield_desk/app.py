@@ -60,12 +60,14 @@ from newsroom.penfield_desk import (
     claude_step_pages,
     claude_steps,
     cockpit,
+    desk_mode,
     dossier_desk,
     editor_stories,
     guide,
     lead_drafts,
 )
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
+from newsroom.penfield_desk.claude_plan import automated_drafter
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.cockpit import (
     SERIES_CODES,
@@ -77,6 +79,7 @@ from newsroom.penfield_desk.cockpit import (
 )
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import Fleet
+from newsroom.penfield_desk.form_filler import SOURCE_ROLES
 from newsroom.penfield_desk.manual_drafter import default_drafter
 from newsroom.penfield_desk.reply_log import ReplyLogError, add_reply, update_reply
 from newsroom.story_builder import drafting as candidate_drafting
@@ -94,14 +97,6 @@ ALLOWED_ORIGINS: Final = frozenset(
         f"http://{HOST}:{PORT}",
         f"http://localhost:{PORT}",
     }
-)
-SOURCE_ROLES: Final = (
-    "government_record",
-    "official",
-    "independent_expert",
-    "affected_party",
-    "industry",
-    "advocacy",
 )
 BADGES: Final = (
     "ANALYSIS",
@@ -331,6 +326,8 @@ def create_app(
     deployer: Deployer | None = None,
     archive_root: Path | None = None,
     dossier_dir: Path | None = None,
+    auto_drafter: DrafterFactory = automated_drafter,
+    auto_submit: desk_mode.Submit | None = None,
 ) -> FastAPI:
     database = dsn or os.environ.get("DATABASE_URL", DEFAULT_DSN)
     app = FastAPI(
@@ -362,12 +359,19 @@ def create_app(
         deployer=active_deployer,
         archive_root=evidence_root,
     )
+    desk_mode.register(
+        app,
+        templates,
+        auto_desk=desk_mode.AutoDesk(
+            database, auto_drafter, presentation_path, auto_submit
+        ),
+    )
     editor_stories.register(app, templates, archive_root=evidence_root)
     guide.register(app, templates)
     claude_step_pages.register(
         app,
         templates,
-        automatic=drafter_factory,
+        automatic=lambda: drafter_factory() or auto_drafter(),
         presentation_path=presentation_path,
     )
     candidates_tab.register(
@@ -599,6 +603,9 @@ def create_app(
             context["presentation"] = load_presentation(presentation_path).get(
                 article, {}
             )
+            context["first_signoff"] = desk_mode.article_admission(
+                conn, row["article_id"]
+            )
             context["corrections"] = fetch_corrections(conn, row["article_id"])
             deploy_config = request.app.state.deployer.config
             context["next"] = guide.story_next_step(
@@ -817,7 +824,13 @@ def create_app(
 
 
 def main() -> None:
-    uvicorn.run(create_app(), host=HOST, port=PORT)
+    app = create_app()
+    try:
+        app.state.auto_desk.resume()
+    except psycopg.Error as error:
+        # A ledger that is down is shown on the page, so the desk still opens.
+        print(f"The desk could not read the ledger yet: {error}")
+    uvicorn.run(app, host=HOST, port=PORT)
 
 
 if __name__ == "__main__":

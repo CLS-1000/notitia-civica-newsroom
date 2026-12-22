@@ -57,6 +57,7 @@
     </details>
     <label>[Editor] <input name="editor_name" value="{{ entry.editor_name or default_editor() }}" autocomplete="off" required></label>
     <label class="check"><input type="checkbox" name="approved"{% if entry.approved %} checked{% endif %} required> I approve this story, and each source is what I say it is.</label>
+    {% if automated() %}<p>The desk is in [Automated] mode, so your approval here is the first sign-off. The desk starts the draft right away.</p>{% endif %}
     <button type="submit" class="run">[Add Story]</button>
   </form>
 </main>

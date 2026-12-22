@@ -215,6 +215,12 @@ class ClaudeDrafter:
         """
         if not sources:
             raise DraftError("a draft needs at least one source")
+        return self.ask(
+            self.system_prompt, build_user_message(lead_prompt, sources), OUTPUT_SCHEMA
+        )
+
+    def ask(self, system: str, message: str, schema: dict[str, Any]) -> str:
+        """Send one request and return the reply text, unchecked."""
         try:
             writer_model = model_config.load(REPO_ROOT).claude_writer_model
             response = self._messages().create(
@@ -222,16 +228,9 @@ class ClaudeDrafter:
                 max_tokens=MAX_TOKENS,
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
-                system=self.system_prompt,
-                output_config={
-                    "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}
-                },
-                messages=[
-                    {
-                        "role": "user",
-                        "content": build_user_message(lead_prompt, sources),
-                    }
-                ],
+                system=system,
+                output_config={"format": {"type": "json_schema", "schema": schema}},
+                messages=[{"role": "user", "content": message}],
             )
         except anthropic.AuthenticationError as error:
             raise DraftError("Anthropic credentials were rejected") from error
