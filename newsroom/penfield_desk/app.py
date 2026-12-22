@@ -61,6 +61,7 @@ from newsroom.penfield_desk import (
     claude_steps,
     cockpit,
     dossier_desk,
+    editor_stories,
     guide,
     lead_drafts,
 )
@@ -351,14 +352,17 @@ def create_app(
     presentation_path = (
         active_deployer.config.web_public / "src" / "data" / "presentation.json"
     )
+    evidence_root = archive_root or Path(
+        os.environ.get("NOTITIA_ARCHIVE_ROOT", REPO_ROOT)
+    )
     cockpit.register(
         app,
         templates,
         fleet=fleet or Fleet(database, DEFAULT_RUN_LOG),
         deployer=active_deployer,
-        archive_root=archive_root
-        or Path(os.environ.get("NOTITIA_ARCHIVE_ROOT", REPO_ROOT)),
+        archive_root=evidence_root,
     )
+    editor_stories.register(app, templates, archive_root=evidence_root)
     guide.register(app, templates)
     claude_step_pages.register(
         app,

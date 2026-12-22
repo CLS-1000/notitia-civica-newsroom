@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Add Story · Penfield Desk{% endblock %}
+{% macro source_row(n, row) %}
+<fieldset class="source-row">
+  <legend>[Source {{ n }}]</legend>
+  <label>Web address <input type="url" name="url_{{ n }}" value="{{ row.url }}" placeholder="https://" autocomplete="off"></label>
+  <label>What it is
+    <select name="tier_{{ n }}">
+      {% for value, label in kinds %}<option value="{{ value }}"{% if value == row.tier %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Note <input name="note_{{ n }}" value="{{ row.note }}" placeholder="Needed if it isn't a government site: what it is and why it counts" autocomplete="off"></label>
+  <label>Saved copy, only if the site blocks the desk <input type="file" name="file_{{ n }}"></label>
+</fieldset>
+{% endmacro %}
+{% block main %}
+<main class="tabpage add-story">
+  <p><a href="/triage">← Triage Queue</a></p>
+  <div class="tabhead">
+    <div>
+      <h1>[Add Story]</h1>
+      <p>List your sources and approve the story. The desk saves a copy of each source, then you can draft it. The usual checks and your signature still decide what gets published.</p>
+    </div>
+  </div>
+  {% if issues %}
+  <div class="bad" role="alert">
+    <p>The story wasn't added yet:</p>
+    <ul>{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+    <p>If you attached a file, attach it again.</p>
+  </div>
+  {% endif %}
+  {% if entry.research_id or entry.spec1_id %}
+  <p class="notice">[Found By] {% if entry.spec1_id %}SPEC-1, record <code>{{ entry.spec1_id }}</code>{% else %}an engine, waiting in the research queue{% endif %}. Add the source it needs, then approve it.</p>
+  {% else %}
+  <form method="get" action="/stories/new" class="find-record">
+    <label>Did SPEC-1 find it? Enter its record ID <input name="spec1" placeholder="rec-..." autocomplete="off"></label>
+    <button type="submit" class="secondary">[Find Record]</button>
+  </form>
+  {% endif %}
+  <form method="post" action="/stories" enctype="multipart/form-data">
+    <input type="hidden" name="research_id" value="{{ entry.research_id }}">
+    <input type="hidden" name="spec1_id" value="{{ entry.spec1_id }}">
+    <label>The question this story answers <input name="question" value="{{ entry.question }}" autocomplete="off" required></label>
+    <label>Why it matters to the public <input name="reason" value="{{ entry.reason }}" autocomplete="off" required></label>
+    {% if not (entry.research_id or entry.spec1_id) %}
+    <label>Subject
+      <select name="subject_domain">
+        {% for d in domains %}<option value="{{ d }}"{% if d == entry.subject_domain %} selected{% endif %}>{{ d | replace("_", " ") | title }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {{ source_row(1, rows[0]) }}
+    {{ source_row(2, rows[1]) }}
+    <details{% if listed > 2 %} open{% endif %}>
+      <summary>[More Sources]</summary>
+      {% for row in rows[2:] %}{{ source_row(loop.index + 2, row) }}{% endfor %}
+    </details>
+    <label>[Editor] <input name="editor_name" value="{{ entry.editor_name or default_editor() }}" autocomplete="off" required></label>
+    <label class="check"><input type="checkbox" name="approved"{% if entry.approved %} checked{% endif %} required> I approve this story, and each source is what I say it is.</label>
+    <button type="submit" class="run">[Add Story]</button>
+  </form>
+</main>
+{% endblock %}

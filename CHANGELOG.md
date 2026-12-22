@@ -7,6 +7,15 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- [Add Story] in the Triage Queue and [Add Source] in the research queue: the editor
+  puts a story on the desk by hand by stating the question, listing up to five sources
+  and approving it. It can start from a research lead, from a spec-1 record looked up by
+  ID in `SPEC1_STORE_PATH`, or from the editor's own idea. The desk seals each source, or a
+  copy the editor attaches when a site blocks the desk, and the story becomes a triage
+  lead that drafts, checks and signs like any other. The lead keeps the engine that found
+  it and names the editor who sourced and approved it. The sources face the engines' authority and corroboration bar, so news
+  coverage alone is refused; an original record off a government host, or an
+  institution's source, needs a note, which is kept. No migration.
 - The Claude step, built into the desk (migration `014_claude_steps.sql`). With no API
   key, [Draft] on a lead or promoted candidate no longer fails with a 502: the record
   moves to [Claude Step — By Hand], with [Copy Packet] (the exact request and the

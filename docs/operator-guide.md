@@ -129,6 +129,33 @@ Some parts of the code have nicknames. Here is what each one does:
 
 ---
 
+## [Add a Story Yourself]
+
+Start from any of these:
+
+- **A lead waiting for a source:** in **Needs primary source**, click **[Add Source]**.
+- **A SPEC-1 record:** in the Triage Queue, click **[Add Story]** and enter its record ID.
+  The desk looks it up in the store named by `SPEC1_STORE_PATH`.
+- **Your own idea:** click **[Add Story]** and fill in the form.
+
+Then:
+
+1. Write the question it answers and why it matters.
+2. List up to five sources and say what each one is.
+3. Tick the approval box and click **[Add Story]**. The desk saves a copy of every source.
+
+It then drafts, checks and signs like any other story. The record shows what
+found it, and that you sourced and approved it.
+
+- **At least one source must be an original record or an institution.** News coverage
+  alone is refused, the same as for the engines.
+- **Off a government site?** Write a note saying what the source is and why it counts.
+  The note stays with the story.
+- **Site blocks the desk?** Save the page or PDF yourself and attach it. The record says
+  you supplied the file.
+
+---
+
 ## [Fleet Control: the Engines]
 
 The desk's Fleet Control tab lists every source of leads. An engine missing its inputs

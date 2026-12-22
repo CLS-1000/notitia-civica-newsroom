@@ -4,6 +4,7 @@
 <main class="tabpage">
   <div class="tabhead">
     <h1>Triage Queue</h1>
+    <a class="run" href="/stories/new">[Add Story]</a>
     <a class="chip" href="/triage/research">Needs primary source ({{ research_count }})</a>
     <form class="filters" hx-get="/triage" hx-target="#triage-rows" hx-swap="outerHTML" hx-trigger="change, input delay:200ms from:#min-score" hx-push-url="true">
       <label>Domain
