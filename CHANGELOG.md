@@ -7,6 +7,12 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- [Tangibles]: a printable [Lane Brief] for every lane, listing what the desk took and
+  [The Excess] it didn't, and a [Story File] for every signed story, with both sign-offs,
+  claims, sources, replies and corrections. All share one layout, taken from the public
+  site's print template; scope, grouping and limits differ by lane. They are read from the
+  ledger, stay on the desk, and leave out the address of any restricted source. No
+  migration.
 - Manual and automated desk modes (migration `015_desk_modes.sql`), switched with
   [Desk Mode] on the Triage Queue and Candidates tabs. The desk starts in manual mode,
   which is unchanged. In automated mode the editor signs a story in, the desk drafts it

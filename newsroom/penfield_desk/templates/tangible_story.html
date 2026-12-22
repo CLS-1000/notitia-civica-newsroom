@@ -1,0 +1,58 @@
+{% extends "_tangible.html" %}
+{% import "_tangible_parts.html" as part %}
+{% block title %}[Story File] {{ article.headline }}{% endblock %}
+{% block heading %}<h1 class="doc story">{{ article.headline }}</h1><div class="series-banner">[Story File] · After the desk</div>{% endblock %}
+{% block issue %}
+<div class="cell"><span class="k">Signed</span><span class="v">{{ article.published_at.strftime("%b %-d, %Y") if article.published_at else "Not recorded" }}</span></div>
+<div class="cell"><span class="k">Editor</span><span class="v">{{ article.editor_name }}</span></div>
+<div class="cell"><span class="k">Found by</span><span class="v">{{ found_by or "Not recorded" }}</span></div>
+<div class="cell"><span class="k">Type</span><span class="v">{{ article.badge_type }}</span></div>
+{% endblock %}
+{% block banner %}{% if article.status_text == "retracted" %}Retracted · {{ article.retraction_reason }}{% else %}Signed by the editor · Cleared for the public site{% endif %}{% endblock %}
+{% block colophon %}{{ article.slug }}{% endblock %}
+{% block body %}
+<section class="section">
+  {{ part.section("01", "[Why It Ran]") }}
+  <p><b>{{ article.public_question or "No question recorded." }}</b></p>
+  {% if article.public_interest_reason %}<p>{{ article.public_interest_reason }}</p>{% endif %}
+</section>
+<section class="section">
+  {{ part.section("02", "[Sign-Offs]") }}
+  <table class="watch"><tbody>
+    <tr><td>First sign-off: it belongs on the desk</td><td>{% if first %}{{ first.editor_name }}, {{ first.signed_in_at.strftime("%b %-d, %Y") }}{% else %}Not recorded. The story was started in manual mode.{% endif %}</td></tr>
+    <tr><td>Final sign-off: it may leave the desk</td><td>{{ article.editor_name }}{% if article.published_at %}, {{ article.published_at.strftime("%b %-d, %Y") }}{% endif %}</td></tr>
+    <tr><td>Proof of the signed text</td><td class="hash">{{ article.editorial_proof_hash }}</td></tr>
+  </tbody></table>
+</section>
+<section class="section allow-break">
+  {{ part.section("03", "[The Signed Text]") }}
+  {% if article.deck %}<p><i>{{ article.deck }}</i></p>{% endif %}
+  {% for paragraph in paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+</section>
+<section class="section allow-break">
+  {{ part.section("04", "[Claims And Their Sources]") }}
+  {% if article.verified_claims %}
+  <table class="watch"><thead><tr><th>Claim</th><th>Sources</th></tr></thead><tbody>
+  {% for item in article.verified_claims %}<tr>{% if item is mapping %}<td>{{ item.claim }}</td><td class="mono">{{ (item.source_ids or []) | join(", ") }}</td>{% else %}<td>{{ item }}</td><td></td>{% endif %}</tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p>No claims were listed.</p>{% endif %}
+</section>
+<section class="section">
+  {{ part.section("05", "[What Is Not Known]") }}
+  {% if article.uncertainty_disclosures %}<ul class="summary-points">{% for item in article.uncertainty_disclosures %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% else %}<p>The editor confirmed there were no open questions.</p>{% endif %}
+  <h3>Right Of Reply</h3>
+  {% if replies %}<ul class="excess">{% for r in replies %}<li>{{ r.subject_name }}: {{ r.response_status | replace("_", " ") }}</li>{% endfor %}</ul>
+  {% elif article.no_allegations_attested %}<p>The editor attested that the story makes no allegation against anyone.</p>
+  {% else %}<p>No request is logged.</p>{% endif %}
+</section>
+<section class="section">
+  {{ part.section("06", "[Corrections]") }}
+  {% if corrections %}<ul class="excess">{% for c in corrections %}<li>{{ c.corrected_at.strftime("%b %-d, %Y") }} · {{ c.correction_type | replace("_", " ") }}: {{ c.explanation }}</li>{% endfor %}</ul>
+  {% else %}<p>None.</p>{% endif %}
+</section>
+<section class="section allow-break">
+  {{ part.section("07", "[Source Register]") }}
+  {{ part.register(sources) }}
+</section>
+{% endblock %}

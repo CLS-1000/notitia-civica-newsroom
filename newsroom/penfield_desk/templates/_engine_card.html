@@ -12,6 +12,7 @@
     <dt>Triage pass rate</dt><dd>{{ c.pass_rate or "—" }}{% if c.run and c.run.status == "ok" %} <span class="muted">({{ c.run.written }}/{{ c.screened }} last run{% if c.run.research %}, {{ c.run.research }} to research{% endif %})</span>{% endif %}</dd>
     <dt>Newest lead</dt><dd>{{ c.latest_lead or "—" }}</dd>
   </dl>
+  <p><a class="chip" href="/tangibles/lanes/{{ e.key }}">[Lane Brief]</a></p>
   {% if c.status == "ERROR" and c.run %}<p class="err">{{ c.run.errors | join("; ") }}</p>{% endif %}
   {% if c.run and c.run.status == "ok" and c.run.errors %}<p class="warn">{{ c.run.errors | length }} source error{{ '' if c.run.errors|length == 1 else 's' }}: {{ c.run.errors[0] }}</p>{% endif %}
   {% if c.notice %}<p class="warn">{{ c.notice }}</p>{% endif %}
