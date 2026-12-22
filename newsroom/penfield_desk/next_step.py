@@ -144,8 +144,8 @@ NEXT_STEPS: Final[dict[str, Box]] = {
     "needs_primary_source": Box(
         "[Needs Primary Source]",
         "This lead has only secondary sources.",
-        "Find a primary source, or dismiss the lead.",
-        "With a primary source, it can go through triage again.",
+        "Find a primary source and click [Add Source], or dismiss the lead.",
+        "With a primary source you approve, it can be drafted.",
     ),
 }
 

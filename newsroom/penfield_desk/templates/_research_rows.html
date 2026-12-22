@@ -14,7 +14,8 @@
       </td>
       <td>{% for url in row.sources %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ url | truncate(48, True) }}</a>{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
       <td class="muted">{{ row.failed_reason }}</td>
-      <td><button type="button" class="secondary" hx-post="/research/{{ row.lead_id }}/dismiss" hx-target="#research-rows" hx-swap="outerHTML">Dismiss</button></td>
+      <td><a class="run" href="/stories/new?research={{ row.lead_id }}">[Add Source]</a>
+        <button type="button" class="secondary" hx-post="/research/{{ row.lead_id }}/dismiss" hx-target="#research-rows" hx-swap="outerHTML">Dismiss</button></td>
     </tr>
     {% else %}
     <tr><td colspan="7" class="muted">No leads are waiting on a primary source.</td></tr>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ lead.public_question }} · Penfield Desk{% endblock %}
+{% block main %}
+<main class="tabpage">
+  <p><a href="/triage">← Triage Queue</a></p>
+  <div class="tabhead"><h1>[{{ lead.public_question }}]</h1></div>
+  {% include "_lead_detail.html" %}
+</main>
+{% endblock %}

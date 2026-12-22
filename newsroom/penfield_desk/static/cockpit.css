@@ -236,3 +236,14 @@ pre.bytes { max-height: 55vh; overflow: auto; padding: var(--pf-space-3); backgr
 .claude-step .step-actions, .claude-step .paste-back { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); align-items: center; margin: var(--pf-space-3) 0; }
 .claude-step .paste-back label:first-child, .claude-step .paste-back textarea { flex-basis: 100%; }
 .guide-next { display: block; font-size: 11px; }
+
+/* [Add Story]: the editor lists sources by hand. */
+.add-story form { display: grid; gap: var(--pf-space-3); max-width: 80ch; }
+.add-story label { display: grid; gap: var(--pf-space-1); }
+.add-story label.check { display: flex; align-items: center; gap: var(--pf-space-2); }
+.add-story input:not([type="checkbox"], [type="file"]), .add-story select { width: 100%; padding: var(--pf-space-2); background: var(--pf-bg-input); color: var(--pf-text); border: 1px solid var(--pf-border); border-radius: var(--pf-radius); font: inherit; }
+.add-story .source-row { display: grid; gap: var(--pf-space-2); border: 1px solid var(--pf-border); padding: var(--pf-space-3); margin: 0; min-width: 0; }
+.add-story details .source-row { margin-top: var(--pf-space-3); }
+.add-story button.run { justify-self: start; }
+.add-story form.find-record { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-2); margin-bottom: var(--pf-space-4); }
+.add-story form.find-record label { flex: 1 1 260px; }
