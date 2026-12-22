@@ -1,4 +1,7 @@
-"""Claude through the editor's own Claude plan, for the desk's automated mode.
+"""Claude through the editor's own Claude membership, with no API key.
+
+Automated mode uses it by itself. In manual mode the editor chooses it on a Claude
+step with [Run With My Claude Membership].
 
 `claude -p` is Claude Code run once with no screen. It is signed in with the
 editor's plan, so it needs no API key and counts against that plan's limits.
@@ -32,11 +35,16 @@ TIMEOUT_SECONDS: Final = 600
 _API_CREDENTIALS: Final = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
+def claude_command() -> str | None:
+    """Where Claude Code is on this computer, or None."""
+    return shutil.which("claude")
+
+
 class ClaudePlanDrafter(ClaudeDrafter):
     """The desk's drafter, with `claude -p` in place of the API."""
 
     def ask(self, system: str, message: str, schema: dict[str, Any]) -> str:
-        executable = shutil.which("claude")
+        executable = claude_command()
         if executable is None:
             raise DraftError("Claude Code isn't installed on this computer")
         command = [
@@ -103,6 +111,6 @@ def automated_drafter() -> ClaudeDrafter | None:
     system_prompt = SYSTEM_PROMPTS[REPORT]
     if has_api_key():
         return ClaudeDrafter(system_prompt=system_prompt)
-    if shutil.which("claude") is not None:
+    if claude_command() is not None:
         return ClaudePlanDrafter(system_prompt=system_prompt)
     return None

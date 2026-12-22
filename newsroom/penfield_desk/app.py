@@ -373,7 +373,7 @@ def create_app(
     claude_step_pages.register(
         app,
         templates,
-        automatic=drafter_factory,
+        automatic=lambda: drafter_factory() or auto_drafter(),
         presentation_path=presentation_path,
     )
     candidates_tab.register(
