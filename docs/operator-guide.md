@@ -71,11 +71,16 @@ starts in manual mode and remembers your choice.
 | | [Manual] | [Automated] |
 |---|---|---|
 | **A story arrives** | You start the draft. | **First sign-off:** you sign it in, which says it belongs on the desk. |
-| **Draft and form** | You run each step and fill in the form. | The desk writes the draft and fills in the blanks: source roles, series, stage, place, topics, and any private person or accused subject. |
+| **Draft and form** | You run each step and fill in the form. | The desk writes the draft, fixes what the checks catch, and fills in the blanks: source roles, badge, series, stage, place, topics, and any private person or accused subject. |
 | **It leaves the desk** | You sign it. | **Final sign-off:** you read it, tick the checks and sign it, exactly as in manual mode. |
 
 - Nothing starts until you sign a story in, and nothing is published until you sign it out.
 - The desk never ticks a check for you, and it only fills in blanks. What you typed stays.
+- If the draft fails a check that rewording can fix, such as a quote that isn't word for
+  word, the desk has Claude fix it, up to twice, and lists what changed under
+  **[First Sign-Off]**. It can't drop an accusation or a cited source to do that.
+- A report built only on primary records becomes a FACT BRIEF, the badge that allows it.
+- A right of reply, a private person and the checks beside your name stay yours.
 - In both modes, a government source gets its role from its web address. Claude suggests
   roles only for the other sources. You can change any of them.
 - Approving a story on [Add Story] or [Add Source] counts as the first sign-off.

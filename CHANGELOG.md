@@ -7,6 +7,12 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- Automated mode hands over drafts that are ready to sign. When a draft fails a check that
+  rewording can fix (headline, loaded words, citations, quotes, personal details, missing
+  disclosures), the desk has Claude fix it, at most twice, and shows what it fixed. A fix
+  that drops an adverse term or a cited source is refused, and so is one over the editor's
+  own edits. A report built only on primary records becomes a FACT BRIEF. Every reply is
+  kept with its Claude step. The gates and both sign-offs are unchanged. No migration.
 - The public front page opens with who runs the site and the Oregon veto finding (OR-001),
   above the story stream. The Ownership page says how to get in touch and how AI is used.
 - The desk opens a draft with more already filled in. Government sources get their role
