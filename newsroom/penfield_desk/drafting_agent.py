@@ -16,8 +16,8 @@ decides nothing: it never signs, approves, exports or publishes, and it never
 touches research leads, which have no primary source.
 
 Every draft goes through its Claude step, kept in the ledger
-(newsroom.penfield_desk.claude_steps). With a real ANTHROPIC_API_KEY the step
-runs by itself. Without one it waits for the editor on the desk's [Claude Step —
+(newsroom.penfield_desk.claude_steps). The step runs by itself on the editor's
+own Claude plan (Claude Code, signed in), else with a real ANTHROPIC_API_KEY. Without one it waits for the editor on the desk's [Claude Step —
 By Hand] page, which drafts as soon as a good reply is pasted. A step that is
 still waiting stays in the agent's queue: --limit caps how many may wait at once
 for each kind, so running it again without replies prepares no new ones.
@@ -41,10 +41,10 @@ from newsroom.harlan_eternity.signoff import DEFAULT_DSN
 from newsroom.penfield_desk import claude_steps, lead_drafts
 from newsroom.penfield_desk.candidates import CandidateDraftRefused
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
+from newsroom.penfield_desk.claude_plan import drafter_for as default_drafter_for
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.deploy import REPO_ROOT
 from newsroom.penfield_desk.manual_drafter import EDITORIAL, REPORT
-from newsroom.penfield_desk.manual_drafter import drafter_for as default_drafter_for
 from newsroom.story_builder import store
 
 DEFAULT_LIMIT: Final = 5

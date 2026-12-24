@@ -475,14 +475,38 @@ def test_a_plan_call_that_failed_is_never_a_draft(
 
 
 def test_which_claude_automated_mode_uses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The editor's plan first (rule of 2026-12-23), the API key only without it."""
     monkeypatch.setattr(claude_plan, "claude_command", lambda: None)
     assert automated_drafter() is None
-    monkeypatch.setattr(claude_plan, "claude_command", lambda: "/bin/claude")
-    assert isinstance(automated_drafter(), ClaudePlanDrafter)
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-real")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-" + "x" * 40)
     assert type(automated_drafter()) is ClaudeDrafter
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-...")
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: "/bin/claude")
+    assert isinstance(automated_drafter(), ClaudePlanDrafter)  # the plan beats the key
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
     assert isinstance(automated_drafter(), ClaudePlanDrafter)
+
+
+def test_batch_agent_drafts_on_the_plan_for_both_kinds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: "/bin/claude")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-" + "x" * 40)
+    for kind in ("report", "editorial"):
+        assert isinstance(claude_plan.drafter_for(kind), ClaudePlanDrafter)
+    with pytest.raises(ValueError):
+        claude_plan.drafter_for("poem")
+
+
+def test_manual_draft_button_never_spends_the_key_when_the_plan_is_here(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-" + "x" * 40)
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: "/bin/claude")
+    assert (
+        claude_plan.manual_button_drafter() is None
+    )  # the step page offers the membership
+    monkeypatch.setattr(claude_plan, "claude_command", lambda: None)
+    assert type(claude_plan.manual_button_drafter()) is ClaudeDrafter
 
 
 def test_manual_mode_offers_the_membership_and_uses_it_only_when_asked(

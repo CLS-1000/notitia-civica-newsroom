@@ -106,11 +106,35 @@ class ClaudePlanDrafter(ClaudeDrafter):
         return text
 
 
-def automated_drafter() -> ClaudeDrafter | None:
-    """The API with a real key, else the editor's plan, else None (by hand)."""
-    system_prompt = SYSTEM_PROMPTS[REPORT]
-    if has_api_key():
-        return ClaudeDrafter(system_prompt=system_prompt)
+# Matthew's rule (2026-12-23), the default for now in every CLS-1000 repo: Claude
+# writes from his own Claude subscription. The editor's plan comes first; the API
+# key only answers where Claude Code is not installed and signed in.
+
+
+def drafter_for(kind: str) -> ClaudeDrafter | None:
+    """The editor's plan, else the API with a real key, else None (by hand)."""
+    if kind not in SYSTEM_PROMPTS:
+        raise ValueError(f"unknown draft kind {kind!r}")
     if claude_command() is not None:
-        return ClaudePlanDrafter(system_prompt=system_prompt)
+        return ClaudePlanDrafter(system_prompt=SYSTEM_PROMPTS[kind])
+    if has_api_key():
+        return ClaudeDrafter(system_prompt=SYSTEM_PROMPTS[kind])
     return None
+
+
+def automated_drafter() -> ClaudeDrafter | None:
+    """Automated mode's drafter: the editor's plan, else the API, else None (by hand)."""
+    return drafter_for(REPORT)
+
+
+def manual_button_drafter() -> ClaudeDrafter | None:
+    """What the Draft button runs by itself in manual mode.
+
+    With Claude Code here, nothing: the step page offers [Run With My Claude
+    Membership] and the editor's click runs it, so manual mode never spends the
+    API key behind the editor's back. Without Claude Code, the API with a real
+    key, else None (by hand).
+    """
+    if claude_command() is not None:
+        return None
+    return drafter_for(REPORT)
