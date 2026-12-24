@@ -481,6 +481,8 @@ def draft_lead(
     automatic: ClaudeDrafter | None = None,
 ) -> str:
     """Draft a lead through its step and return the slug; ClaudeStepPending if waiting."""
+    from newsroom.penfield_desk.draft_fixer import tidy_draft
+
     lead = lead_drafts.fetch_lead(conn, record_id)
     if lead is None:
         raise LookupError("no such lead")
@@ -502,6 +504,7 @@ def draft_lead(
     )
     slug = insert(conn, lead, sources, draft)
     drafter.finish(slug)
+    tidy_draft(conn, slug)
     return slug
 
 
@@ -514,6 +517,7 @@ def draft_candidate_step(
 ) -> str:
     """Draft a promoted candidate through its step; ClaudeStepPending if waiting."""
     from newsroom.penfield_desk.candidates import draft_candidate
+    from newsroom.penfield_desk.draft_fixer import tidy_draft
     from newsroom.story_builder import store
 
     candidate = store.get_candidate(conn, candidate_id)
@@ -527,6 +531,7 @@ def draft_candidate_step(
     )
     slug = draft_candidate(conn, candidate, drafter, presentation_path)
     drafter.finish(slug)
+    tidy_draft(conn, slug)
     return slug
 
 

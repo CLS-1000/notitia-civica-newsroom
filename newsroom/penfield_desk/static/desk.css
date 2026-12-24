@@ -176,6 +176,9 @@ textarea.disclosures,
 .gate ul { margin: var(--pf-space-1) 0 0; padding-left: var(--pf-space-4); color: var(--pf-fail); font-size: 12px; }
 .gate.ok.warned .gate-name::before { content: "!  "; color: var(--pf-warn); }
 .gate ul.warnings { color: var(--pf-warn); }
+.gate[data-waiting] .gate-name::before { content: "\2610  "; color: var(--pf-warn); }
+.gate[data-waiting] ul { color: var(--pf-warn); }
+.ticks-left { color: var(--pf-pass); }
 
 .signoff label { padding: var(--pf-space-1) 0; color: var(--pf-text); font-size: 13px; }
 

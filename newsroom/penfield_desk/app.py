@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -80,6 +81,7 @@ from newsroom.penfield_desk.cockpit import (
     save_presentation_entry,
 )
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
+from newsroom.penfield_desk.draft_fixer import fix_draft, tidy_draft
 from newsroom.penfield_desk.fleet import Fleet
 from newsroom.penfield_desk.form_filler import SOURCE_ROLES
 from newsroom.penfield_desk.reply_log import ReplyLogError, add_reply, update_reply
@@ -471,6 +473,16 @@ def create_app(
         )
         checks = checks_from_form(form)
         unticked = missing_checks(checks)
+        # Red means the draft needs work. When only the editor's own tick is missing,
+        # the reply gate still blocks signing but is shown as waiting on the editor.
+        needs_tick = not gates[-1].passed and not verify_right_of_reply_log(
+            replies,
+            subjects_from_form(form, article),
+            no_allegations_attested=True,
+            body=body,
+            badge_type=badge_from_form(form, article),
+        )
+        draft_passes = all(gate.passed for gate in gates[:-1])
         sentences = {key: split_sentences(value) for key, value in texts.items()}
         editable = article["status"] in EDITABLE_STATUSES
         return {
@@ -480,7 +492,15 @@ def create_app(
             "steelman": steelman_paragraphs(body),
             "gates": gates,
             "gates_passed": all(gate.passed for gate in gates),
-            "unticked": len(unticked),
+            "needs_tick": needs_tick,
+            "only_ticks_left": (
+                editable
+                and draft_passes
+                and (needs_tick or gates[-1].passed)
+                and bool(unticked or needs_tick)
+            ),
+            "can_fix": article["status"] == "drafting" and not draft_passes,
+            "unticked": len(unticked) + needs_tick,
             "paragraphs": _preview_paragraphs(body, texts, sentences),
             "can_sign": (
                 editable and not unticked and all(gate.passed for gate in gates)
@@ -704,6 +724,29 @@ def create_app(
             raise HTTPException(409, f"article is {article['status']}")
         save_form(conn, article, dict(await request.form()))
         return Response(status_code=204)
+
+    @app.post("/articles/{slug}/fix")
+    async def fix(request: Request, slug: str, conn: DbConn) -> Response:
+        """Have the desk fix what it can in a draft. It never ticks or signs."""
+        article = fetch_article(conn, slug)
+        if article["status"] != "drafting":
+            raise HTTPException(409, f"article is {article['status']}")
+        save_form(conn, article, dict(await request.form()))
+
+        def work() -> list[str]:
+            changed = tidy_draft(conn, slug)
+            drafter = auto_drafter()
+            if drafter is not None:
+                changed += fix_draft(conn, slug, drafter) + tidy_draft(conn, slug)
+            return changed
+
+        if not await run_in_threadpool(work):
+            raise HTTPException(
+                409,
+                "The desk couldn't fix this one. Your edits are saved. "
+                "The failing checks say what to change.",
+            )
+        return _go_to(slug)
 
     @app.post("/articles/{slug}/sign", response_class=HTMLResponse)
     async def sign(

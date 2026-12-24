@@ -79,7 +79,13 @@ starts in manual mode and remembers your choice.
 - If the draft fails a check that rewording can fix, such as a quote that isn't word for
   word, the desk has Claude fix it, up to twice, and lists what changed under
   **[First Sign-Off]**. It can't drop an accusation or a cited source to do that.
-- A report built only on primary records becomes a FACT BRIEF, the badge that allows it.
+- In both modes, and for open drafts each time the desk starts, a report built only on
+  primary records becomes a FACT BRIEF, the badge that allows it. A quote that differs from
+  its source only in punctuation is put right. No word changes.
+- **[Fix This Draft]** shows on the Editorial Desk while a check on the draft fails. It
+  saves your edits and has Claude fix what it can. It never ticks a box or signs.
+- When only your boxes are left, the desk says so. Tick the ones that are true, and
+  **Sign & Publish** turns on.
 - A right of reply, a private person and the checks beside your name stay yours.
 - In both modes, a government source gets its role from its web address. Claude suggests
   roles only for the other sources. You can change any of them.

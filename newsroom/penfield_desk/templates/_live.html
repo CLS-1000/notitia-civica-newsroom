@@ -1,7 +1,7 @@
 <div id="live">
   <h2>dors_venabili Gates</h2>
   {% for gate in gates %}
-  <div class="gate{% if gate.passed %} ok{% endif %}{% if gate.warnings %} warned{% endif %}" data-gate="{{ gate.name }}">
+  <div class="gate{% if gate.passed %} ok{% endif %}{% if gate.warnings %} warned{% endif %}" data-gate="{{ gate.name }}"{% if needs_tick and gate.name == "right_of_reply" %} data-waiting{% endif %}>
     <span class="gate-name">{{ gate.label }}</span>
     {% if gate.issues %}<ul>{% for issue in gate.issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
     {% if gate.warnings %}<ul class="warnings" role="status">{% for warning in gate.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
@@ -9,6 +9,8 @@
   {% endfor %}
   {% if refused %}<p class="refused" role="alert">Publication refused.{% for issue in sign_issues %} {{ issue }}{% endfor %}</p>{% endif %}
   <p class="muted">{{ unticked }} human check{{ '' if unticked == 1 else 's' }} remaining</p>
+  {% if only_ticks_left %}<p class="ticks-left" role="status">The draft is ready. Tick the boxes below that are true, and Sign &amp; Publish turns on.</p>{% endif %}
+  {% if can_fix %}<p><button type="button" class="secondary" hx-post="/articles/{{ article.slug }}/fix" hx-include="#draft-form" hx-swap="none" hx-disabled-elt="this">[Fix This Draft]</button> <span class="muted">Can take a few minutes.</span></p>{% endif %}
   <button class="publish" id="sign-button" type="button"
           hx-post="/articles/{{ article.slug }}/sign" hx-include="#draft-form"
           hx-target="#live" hx-swap="outerHTML"{% if not can_sign %} disabled{% endif %}>Sign &amp; Publish</button>
