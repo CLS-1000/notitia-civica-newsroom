@@ -30,6 +30,7 @@ from newsroom.penfield_desk.claude_drafter import (
 )
 from newsroom.penfield_desk.claude_plan import ClaudePlanDrafter, automated_drafter
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
+from newsroom.penfield_desk.draft_fixer import FIX_PROMPT
 from newsroom.penfield_desk.form_filler import parse_suggestions
 
 EDITOR = "Desk Editor"
@@ -52,18 +53,28 @@ class FakeClaude(ClaudeDrafter):
         draft: Any = DRAFT,
         form: Any = FORM,
         during_form: Any = None,
+        fixes: list[Any] | None = None,
+        during_fix: Any = None,
     ) -> None:
         super().__init__()
         self.replies = {"draft": draft, "form": form}
+        self.fixes = list(fixes or [])
+        self.during_fix = during_fix
+        self.messages: list[str] = []
         self.during_form = during_form
         self.asked: list[str] = []
 
     def ask(self, system: str, message: str, schema: dict[str, Any]) -> str:
         which = "draft" if schema == OUTPUT_SCHEMA else "form"
+        if system == FIX_PROMPT:
+            which = "fix"
         self.asked.append(which)
+        self.messages.append(message)
+        if which == "fix" and self.during_fix is not None:
+            self.during_fix()
         if which == "form" and self.during_form is not None:
             self.during_form()
-        reply = self.replies[which]
+        reply = self.fixes.pop(0) if which == "fix" else self.replies[which]
         if isinstance(reply, Exception):
             raise reply
         return reply if isinstance(reply, str) else json.dumps(reply)
@@ -271,6 +282,133 @@ def test_a_candidate_page_offers_the_first_sign_off(desk: Desk) -> None:
     )
     assert missing.status_code == 404
     assert desk.http.get("/candidates").status_code == 200
+
+
+# --- Ready to sign --------------------------------------------------------------
+
+BAD_BODY = (
+    'The director said "we will bring the program back" at a hearing. [S-1]\n\n'
+    "County records list 14 closed sites."
+)
+BAD = DRAFT | {
+    "headline": "Will the program return?",
+    "body_markdown": BAD_BODY,
+    "uncertainty_disclosures": [],
+}
+
+
+def test_the_desk_fixes_what_the_checks_catch(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    desk.claude = FakeClaude(draft=BAD, fixes=[DRAFT])
+    desk.automated()
+    desk.sign_in(record)
+    assert desk.claude.asked == ["draft", "fix", "form"]
+    sent = json.loads(desk.claude.messages[1])
+    assert "headline contains a question mark" in sent["problems"]
+    assert len(sent["problems"]) == 4
+
+    draft = draft_of(db, record)
+    assert draft is not None
+    assert draft["headline"] == DRAFT["headline"]
+    assert draft["body_markdown"] == DRAFT["body_markdown"]
+    assert draft["status"] == "drafting" and not draft["no_allegations_attested"]
+    assert "Checks pass." in desk.http.get("/desk-mode").text
+    page = desk.http.get(f"/?article={draft['slug']}").text
+    assert "The desk reworded the draft to fix" in page
+    # The first draft stays on record beside the fix.
+    count = db.execute("SELECT count(*) FROM claude_step_replies").fetchone()
+    assert count == (2,)
+
+
+def test_a_clean_draft_is_not_sent_back(desk: Desk, db: Conn, record: str) -> None:
+    desk.automated()
+    desk.sign_in(record)
+    assert desk.claude is not None and desk.claude.asked == ["draft", "form"]
+
+
+def test_the_desk_stops_after_two_tries_and_leaves_the_draft(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    desk.claude = FakeClaude(draft=BAD, fixes=[BAD, "not json", DRAFT])
+    desk.automated()
+    desk.sign_in(record)
+    assert desk.claude.asked == ["draft", "fix", "fix", "form"]
+    draft = draft_of(db, record)
+    assert draft is not None and draft["body_markdown"] == BAD_BODY
+    assert "A check still fails." in desk.http.get("/desk-mode").text
+
+
+def test_a_failed_fix_still_fills_in_the_form(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    desk.claude = FakeClaude(draft=BAD, fixes=[DraftError("over the limit")])
+    desk.automated()
+    desk.sign_in(record)
+    draft = draft_of(db, record)
+    assert draft is not None
+    assert draft["body_markdown"] == BAD_BODY and draft["source_roles"] == ROLES
+
+
+@pytest.mark.parametrize(
+    "fix",
+    [
+        DRAFT,  # the accusation is gone
+        DRAFT | {"body_markdown": "Records list theft at 14 sites. [S-2]"},
+    ],
+    ids=["drops the accusation", "drops a source"],
+)
+def test_a_fix_may_not_soften_the_story(
+    desk: Desk, db: Conn, record: str, fix: dict[str, Any]
+) -> None:
+    body = "The Department reported theft. [S-1]\n\nRecords list 14 closed sites. [S-2]"
+    bad = DRAFT | {"headline": "Was it theft?", "body_markdown": body}
+    desk.claude = FakeClaude(draft=bad, fixes=[fix, fix])
+    desk.automated()
+    desk.sign_in(record)
+    draft = draft_of(db, record)
+    assert draft is not None and draft["body_markdown"] == body
+
+
+def test_a_fix_never_replaces_what_the_editor_typed(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    def type_a_headline() -> None:
+        db.execute(
+            "UPDATE articles SET headline = 'Mine' WHERE triage_record_id = %s",
+            (record,),
+        )
+
+    desk.claude = FakeClaude(draft=BAD, fixes=[DRAFT], during_fix=type_a_headline)
+    desk.automated()
+    desk.sign_in(record)
+    draft = draft_of(db, record)
+    assert draft is not None
+    assert draft["headline"] == "Mine" and draft["body_markdown"] == BAD_BODY
+
+
+def test_a_report_on_records_alone_becomes_a_fact_brief(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    form = FORM | {"source_roles": [{"source_id": "S-1", "role": "government_record"}]}
+    desk.claude = FakeClaude(form=form)
+    desk.automated()
+    desk.sign_in(record)
+    draft = draft_of(db, record)
+    assert draft is not None and draft["badge_type"] == "FACT BRIEF"
+    assert "Checks pass." in desk.http.get("/desk-mode").text
+    assert "badge" in desk.http.get(f"/?article={draft['slug']}").text
+
+
+def test_the_badge_stays_when_a_fact_brief_would_not_pass_either(
+    desk: Desk, db: Conn, record: str
+) -> None:
+    desk.claude = FakeClaude(form=FORM | {"source_roles": []})
+    desk.automated()
+    desk.sign_in(record)
+    draft = draft_of(db, record)
+    assert draft is not None and draft["badge_type"] == "ANALYSIS"
+    assert "A check still fails." in desk.http.get("/desk-mode").text
 
 
 # --- When the desk can't finish -----------------------------------------------------

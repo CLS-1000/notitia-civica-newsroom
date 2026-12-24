@@ -4,9 +4,10 @@ Manual: the editor starts every step. This is how the desk has always worked and
 it is where the desk starts.
 
 Automated: the editor signs a story in ("this belongs on the desk"). The desk
-then drafts it through the same Claude step as [Draft] and fills the blanks on
-its form (form_filler). The editor signs it out on the Editorial Desk, through
-the same sign-off and the same gates as in manual mode.
+then drafts it through the same Claude step as [Draft], fixes what the checks
+catch (draft_fixer) and fills the blanks on its form (form_filler). The editor signs
+it out on the Editorial Desk, through the same sign-off and the same gates as in
+manual mode.
 
     first sign-off   desk_admissions: who let the story in, and when
     final sign-off   signoff.sign_and_promote_article, unchanged
@@ -41,6 +42,7 @@ from newsroom.penfield_desk import claude_steps, lead_drafts
 from newsroom.penfield_desk.candidates import CandidateDraftRefused, sources_for
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending, Origin
+from newsroom.penfield_desk.draft_fixer import fix_draft, settle_badge
 from newsroom.penfield_desk.form_filler import fill_form
 from newsroom.penfield_desk.guide import gates_pass
 from newsroom.story_builder import store
@@ -58,6 +60,7 @@ NO_CLAUDE: Final = (
     "installed. Do the Claude step by hand."
 )
 FORM_BY_HAND: Final = "The draft is ready, but the form is yours to fill in: "
+FIXED: Final = "The desk reworded the draft to fix: "
 
 
 # --- The ledger ---------------------------------------------------------------
@@ -151,7 +154,7 @@ def fill_story(
     drafter: ClaudeDrafter | None,
     presentation_path: Path,
 ) -> None:
-    """Draft a signed-in story and fill in its form. Records what happened."""
+    """Draft a signed-in story and get it ready to sign. Records what happened."""
     try:
         if origin == "lead":
             slug = claude_steps.draft_lead(conn, target_id, automatic=drafter)
@@ -180,12 +183,18 @@ def fill_story(
     if drafter is None:
         _finish(conn, origin, target_id, "filled", FORM_BY_HAND + "no Claude here.")
         return
+    # Fix first: the form is then filled in from the words the editor will sign.
+    fixed = fix_draft(conn, slug, drafter)
+    detail = f"{FIXED}{'; '.join(fixed)}." if fixed else ""
     try:
         filled = fill_form(conn, slug, drafter, presentation_path)
     except DraftError as error:
-        _finish(conn, origin, target_id, "needs_you", f"{FORM_BY_HAND}{error}.")
+        detail = f"{FORM_BY_HAND}{error}. {detail}".strip()
+        _finish(conn, origin, target_id, "needs_you", detail)
         return
-    _finish(conn, origin, target_id, "filled", "", filled)
+    if settle_badge(conn, slug):
+        filled.append("badge")
+    _finish(conn, origin, target_id, "filled", detail, filled)
 
 
 class AutoDesk:
