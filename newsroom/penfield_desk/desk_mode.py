@@ -42,7 +42,7 @@ from newsroom.penfield_desk import claude_steps, lead_drafts
 from newsroom.penfield_desk.candidates import CandidateDraftRefused, sources_for
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending, Origin
-from newsroom.penfield_desk.draft_fixer import fix_draft, settle_badge
+from newsroom.penfield_desk.draft_fixer import fix_draft, tidy_all, tidy_draft
 from newsroom.penfield_desk.form_filler import fill_form
 from newsroom.penfield_desk.guide import gates_pass
 from newsroom.story_builder import store
@@ -189,11 +189,12 @@ def fill_story(
     try:
         filled = fill_form(conn, slug, drafter, presentation_path)
     except DraftError as error:
+        tidy_draft(conn, slug)
         detail = f"{FORM_BY_HAND}{error}. {detail}".strip()
         _finish(conn, origin, target_id, "needs_you", detail)
         return
-    if settle_badge(conn, slug):
-        filled.append("badge")
+    # Again, now that every source has a role.
+    filled += tidy_draft(conn, slug)
     _finish(conn, origin, target_id, "filled", detail, filled)
 
 
@@ -246,8 +247,9 @@ class AutoDesk:
             logger.exception("auto desk: the ledger is unreachable")
 
     def resume(self) -> int:
-        """Pick up stories the desk was working on when it was last closed."""
+        """Tidy the open drafts, and pick up stories left half done at the last close."""
         with psycopg.connect(self.dsn, autocommit=True) as conn:
+            tidy_all(conn)
             if not tables_ready(conn):
                 return 0
             rows = conn.execute(

@@ -166,7 +166,8 @@ def test_reports_come_from_the_highest_scored_undrafted_leads(
         db, outcomes[0].slug
     )
     assert (status, tier, approved) == ("drafting", "rule_based", False)
-    assert (badge, headline) == ("ANALYSIS", REPORT["headline"])
+    # Both sources are primary records, so the badge is settled for the editor.
+    assert (badge, headline) == ("FACT BRIEF", REPORT["headline"])
     assert str(record) == high and sources == ["S-1", "S-2"]
     assert question == "Why did 14 sites close?"
     assert lead_drafts.existing_report(db, uuid.UUID(low)) is None

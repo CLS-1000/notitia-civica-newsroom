@@ -7,6 +7,13 @@ Notable changes to the newsroom. The format follows
 ## [Unreleased]
 
 ### [Added]
+- Drafts are ready to sign in both modes, not only automated. Every new draft, and every
+  open one when the desk starts, has its badge settled (a report on Tier 1 records alone
+  becomes a FACT BRIEF) and its quote punctuation put right: a period the source doesn't
+  have moves outside the marks, and an apostrophe or dash becomes the one the source
+  prints. No word changes. [Fix This Draft] has Claude fix what still fails. The desk now
+  shows a missing no-allegations tick as waiting on the editor, not as a failed check.
+  The gates and the sign-off boxes are unchanged. No migration.
 - Automated mode hands over drafts that are ready to sign. When a draft fails a check that
   rewording can fix (headline, loaded words, citations, quotes, personal details, missing
   disclosures), the desk has Claude fix it, at most twice, and shows what it fixed. A fix
