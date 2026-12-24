@@ -11,9 +11,12 @@ interface Props {
   title: string;
   description: string;
   section?: "latest" | "series" | "tracker" | "threads" | "methodology" | "corrections" | "ownership";
+  // "front" lets the page lay out its own full-width bands (the homepage);
+  // "page" puts the content in one band at reading width.
+  layout?: "front" | "page";
 }
 
-const { title, description, section } = Astro.props;
+const { title, description, section, layout = "page" } = Astro.props;
 // Astro.url.pathname already carries the configured base, so the canonical is
 // site + base + path. `site` comes from NC_SITE (astro.config.mjs).
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -43,59 +46,62 @@ const current = (key: Props["section"]) => (section === key ? "page" : undefined
         </p>
       )
     }
-    <header class="site-header">
-      <div class="masthead-band">
-        <div class="page masthead-inner">
-          <a class="wordmark" href={withBase("/")}>
-            <BrandMark size={44} />
-            <span class="wordmark-text">
-              <span class="wordmark-name">Notitia Civica</span>
-              <span class="wordmark-tagline">Civic knowledge, posted in public.</span>
-            </span>
-          </a>
-          <p class="edition">
-            {edition ? (
-              <>Edition of <time datetime={edition}>{formatDate(edition)}</time></>
-            ) : (
-              "First edition in preparation"
-            )}
-          </p>
-        </div>
+    <header class="site-header topbar">
+      <div class="topbar-inner">
+        <a class="wordmark" href={withBase("/")}>
+          <BrandMark size={30} />
+          <span class="wordmark-name">[Notitia Civica]</span>
+        </a>
+        <p class="edition">
+          {edition ? (
+            <>Edition of <time datetime={edition}>{formatDate(edition)}</time></>
+          ) : (
+            "First edition in preparation"
+          )}
+        </p>
+        <nav class="site-nav" aria-label="Main">
+          <ul>
+            <li><a href={withBase("/")} aria-current={current("latest")}>Latest</a></li>
+            <li class="nav-menu">
+              <details>
+                <summary aria-current={current("series")}>Series</summary>
+                <ul>
+                  {SERIES.map((item) => (
+                    <li>
+                      <a href={withBase(`/series/${item.slug}/`)}>
+                        <span class:list={["series-dot", `series-fill-${item.code}`]} aria-hidden="true"></span>
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                  <li><a href={withBase("/series/")}>All series</a></li>
+                </ul>
+              </details>
+            </li>
+            <li><a href={withBase("/oregon-civic-tracker/")} aria-current={current("tracker")}>Oregon Tracker</a></li>
+            <li><a href={withBase("/stories/")} aria-current={current("threads")}>Threads</a></li>
+            <li><a href={withBase("/trust/methodology/")} aria-current={current("methodology")}>Methodology</a></li>
+            <li><a href={withBase("/trust/corrections/")} aria-current={current("corrections")}>Corrections</a></li>
+            <li><a href={withBase("/trust/ownership/")} aria-current={current("ownership")}>Ownership</a></li>
+            <li class="nav-theme"><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">[SPEC-1] Executive</button></li>
+          </ul>
+        </nav>
       </div>
-      <nav class="site-nav" aria-label="Main">
-        <ul class="page">
-          <li><a href={withBase("/")} aria-current={current("latest")}>Latest</a></li>
-          <li class="nav-menu">
-            <details>
-              <summary aria-current={current("series")}>Series</summary>
-              <ul>
-                {SERIES.map((item) => (
-                  <li>
-                    <a href={withBase(`/series/${item.slug}/`)}>
-                      <span class:list={["series-dot", `series-fill-${item.code}`]} aria-hidden="true"></span>
-                      {item.label}
-                    </a>
-                  </li>
-                ))}
-                <li><a href={withBase("/series/")}>All series</a></li>
-              </ul>
-            </details>
-          </li>
-          <li><a href={withBase("/oregon-civic-tracker/")} aria-current={current("tracker")}>Oregon Tracker</a></li>
-          <li><a href={withBase("/stories/")} aria-current={current("threads")}>Threads</a></li>
-          <li><a href={withBase("/trust/methodology/")} aria-current={current("methodology")}>Methodology</a></li>
-          <li><a href={withBase("/trust/corrections/")} aria-current={current("corrections")}>Corrections</a></li>
-          <li><a href={withBase("/trust/ownership/")} aria-current={current("ownership")}>Ownership</a></li>
-          <li class="nav-theme"><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">[SPEC-1] Executive</button></li>
-        </ul>
-      </nav>
     </header>
-    <main id="content" class="page" tabindex="-1">
-      <slot />
-    </main>
+    {layout === "front" ? (
+      <main id="content" class="front" tabindex="-1">
+        <slot />
+      </main>
+    ) : (
+      <main id="content" class="band page-band" tabindex="-1">
+        <div class="page">
+          <slot />
+        </div>
+      </main>
+    )}
     <footer class="site-footer">
       <div class="page">
-        <p class="footer-mark"><BrandMark size={28} /> <strong>Notitia Civica</strong> — published by Matthew J. Lakamp.</p>
+        <p class="footer-mark"><BrandMark size={28} /> <strong>[Notitia Civica]</strong> — civic knowledge, posted in public. Published by Matthew J. Lakamp.</p>
         <p>This site uses no trackers, analytics or third-party scripts.</p>
         <p>
           <a href={withBase("/feed.json")}>JSON feed</a>{" · "}
