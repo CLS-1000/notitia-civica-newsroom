@@ -84,11 +84,13 @@ starts in manual mode and remembers your choice.
 - The desk works on one story at a time. If you close it halfway, it picks the story up
   the next time it starts.
 
-The desk uses your API key if one is set. Without one it uses Claude Code (`claude`) on
-the same computer, signed in with your Claude plan, and that counts toward the plan's
-limits. With neither, the Claude step waits for you to do by hand. In manual mode the
-membership is your choice each time: click **[Run With My Claude Membership]** on the
-Claude step, or copy and paste as before.
+The desk uses Claude Code (`claude`) on the same computer first, signed in with your Claude
+plan, and that counts toward the plan's limits. This is the default for now in every
+CLS-1000 repo: Claude writes from your own subscription. Only without Claude Code does it
+use an API key, if one is set. With neither, the Claude step waits for you to do by hand.
+In manual mode the membership is your choice each time: click **[Run With My Claude
+Membership]** on the Claude step, or copy and paste as before. With Claude Code there,
+the Draft button never spends the API key on its own.
 
 A ledger that already exists needs one migration first:
 

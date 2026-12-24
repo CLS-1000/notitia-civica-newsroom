@@ -69,7 +69,7 @@ from newsroom.penfield_desk import (
     tangibles,
 )
 from newsroom.penfield_desk.claude_drafter import ClaudeDrafter, DraftError
-from newsroom.penfield_desk.claude_plan import automated_drafter
+from newsroom.penfield_desk.claude_plan import automated_drafter, manual_button_drafter
 from newsroom.penfield_desk.claude_steps import ClaudeStepPending
 from newsroom.penfield_desk.cockpit import (
     SERIES_CODES,
@@ -82,7 +82,6 @@ from newsroom.penfield_desk.cockpit import (
 from newsroom.penfield_desk.deploy import DeployConfig, Deployer
 from newsroom.penfield_desk.fleet import Fleet
 from newsroom.penfield_desk.form_filler import SOURCE_ROLES
-from newsroom.penfield_desk.manual_drafter import default_drafter
 from newsroom.penfield_desk.reply_log import ReplyLogError, add_reply, update_reply
 from newsroom.story_builder import drafting as candidate_drafting
 from newsroom.story_builder import store as candidate_store
@@ -322,7 +321,7 @@ def checks_from_form(form: dict[str, Any]) -> dict[str, bool]:
 
 def create_app(
     dsn: str | None = None,
-    drafter_factory: DrafterFactory = default_drafter,
+    drafter_factory: DrafterFactory = manual_button_drafter,
     *,
     fleet: Fleet | None = None,
     deployer: Deployer | None = None,
