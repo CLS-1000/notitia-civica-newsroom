@@ -915,11 +915,12 @@ def run_claim_matcher(
     """
     moment = now if now is not None else datetime.now(UTC)
     clusters = load_narrative_clusters(conn, moment)
+    options: dict[str, Any] = {"clock": lambda: moment, **adapter_options}
     adapter = ClaimMatcherAdapter(
         clusters,
         api_key,
         cache_path=Path(cache_path),
-        **({"clock": lambda: moment} | adapter_options),
+        **options,
     )
     cached = adapter.cache.count()
     if adapter.syncs:
