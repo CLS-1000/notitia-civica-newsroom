@@ -507,7 +507,7 @@ class EsotericPhilosophyAdapter(BaseAdapter):
             response.content, response.headers.get("content-type")
         )
         matches = match_lineages(text or "")
-        enriched = {
+        enriched: dict[str, Any] = {
             **raw_record,
             "lineages": matches,
             "entheogenic": mentions_entheogens(text or ""),
